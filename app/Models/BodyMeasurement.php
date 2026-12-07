@@ -28,6 +28,7 @@ class BodyMeasurement extends Model
         'left_calf',
         'right_calf',
         'notes',
+        'posture_notes',
         'photo_front',
         'photo_back',
         'photo_side',

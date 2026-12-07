@@ -419,8 +419,9 @@
 
   .pricing-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 24px;
+    grid-template-columns: repeat(2, minmax(0, 360px));
+    justify-content: center;
+    gap: 28px;
     align-items: start;
   }
 
@@ -711,8 +712,63 @@
 
   .fade-up.visible { opacity: 1; transform: translateY(0); }
 
+  /* ── ASSESSOR WHATSAPP ── */
+  #assessor { background: #050505; border-top: 1px solid rgba(37,211,102,0.15); }
+  .assessor-inner { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 64px; align-items: center; }
+  #assessor .assessor-inner { align-items: start; }
+  #assessor .assessor-text { position: sticky; top: 110px; }
+  .assessor-lead { color: var(--gray); font-size: 18px; line-height: 1.7; margin: 20px 0 24px; }
+  .assessor-list { list-style: none; display: grid; gap: 14px; }
+  .assessor-list li { padding-left: 34px; position: relative; color: #ddd; font-size: 16px; line-height: 1.5; }
+  .assessor-list li::before { content: '✓'; position: absolute; left: 0; top: -1px; width: 24px; height: 24px; border-radius: 50%; background: rgba(37,211,102,0.15); color: #25D366; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+  .assessor-list strong { color: #fff; }
+  .wa-phone { background: #0b141a; border: 1px solid rgba(255,255,255,0.08); border-radius: 28px; overflow: hidden; box-shadow: 0 30px 80px rgba(37,211,102,0.12); max-width: 400px; justify-self: center; width: 100%; }
+  .wa-head { display: flex; align-items: center; gap: 12px; background: #1f2c34; padding: 16px 18px; }
+  .wa-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--gradient); display: flex; align-items: center; justify-content: center; font-weight: 800; }
+  .wa-name { font-weight: 700; font-size: 15px; }
+  .wa-status { font-size: 12px; color: #25D366; }
+  .wa-chat { padding: 18px 14px 22px; display: flex; flex-direction: column; gap: 10px; }
+  .wa-msg { max-width: 85%; padding: 10px 13px; border-radius: 12px; font-size: 14px; line-height: 1.5; }
+  .wa-msg.me { align-self: flex-end; background: #005c4b; border-top-right-radius: 3px; }
+  .wa-msg.bot { align-self: flex-start; background: #1f2c34; border-top-left-radius: 3px; }
+  .wa-file { margin-top: 8px; background: rgba(255,255,255,0.06); border-radius: 8px; padding: 10px 12px; font-weight: 600; }
+
+  .wa-audio { display: flex; align-items: center; gap: 10px; min-width: 210px; }
+  .wa-play { font-size: 14px; }
+  .wa-wave { display: flex; align-items: center; gap: 3px; flex: 1; height: 22px; }
+  .wa-wave i { display: block; width: 3px; border-radius: 2px; background: rgba(255,255,255,0.75); }
+  .wa-wave i:nth-child(3n+1) { height: 8px; } .wa-wave i:nth-child(3n+2) { height: 18px; } .wa-wave i:nth-child(3n) { height: 12px; }
+  .wa-dur { font-size: 12px; opacity: 0.8; }
+
+  /* ── AREA DO ALUNO ── */
+  #aluno { background: #000; }
+  .aluno-inner { grid-template-columns: 0.9fr 1.1fr; }
+  .aluno-list li::before { background: rgba(0,229,255,0.12); color: var(--neon); }
+  .st-phone { background: #0d0d12; border: 1px solid rgba(123,47,190,0.35); border-radius: 28px; padding: 22px 18px; max-width: 380px; width: 100%; justify-self: center; display: grid; gap: 12px; box-shadow: 0 30px 80px rgba(123,47,190,0.18); }
+  .st-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .st-hello { font-weight: 800; font-size: 18px; }
+  .st-sub { color: var(--gray); font-size: 13px; margin-top: 2px; }
+  .st-streak { background: rgba(255,140,0,0.12); color: #ffa94d; font-weight: 700; font-size: 13px; padding: 6px 12px; border-radius: 100px; }
+  .st-card { background: #16161e; border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 14px 16px; }
+  .st-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .st-ex-name { font-weight: 700; font-size: 15px; }
+  .st-ex-meta { color: var(--gray); font-size: 13px; margin-top: 3px; }
+  .st-video { margin-top: 10px; font-size: 13px; color: var(--neon); font-weight: 600; }
+  .st-sets { display: flex; gap: 8px; margin-top: 12px; }
+  .st-sets span { width: 34px; height: 34px; border-radius: 10px; background: rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; color: var(--gray); }
+  .st-sets .done { background: rgba(37,211,102,0.15); color: #25D366; }
+  .st-sets .now { background: var(--gradient); color: #fff; }
+  .st-rest { text-align: center; background: var(--gradient); border-radius: 16px; padding: 14px; }
+  .st-rest-time { font-family: monospace; font-size: 34px; font-weight: 900; line-height: 1; }
+  .st-rest-label { font-size: 12px; opacity: 0.85; margin-top: 4px; }
+  .st-bar { width: 90px; height: 8px; border-radius: 8px; background: rgba(255,255,255,0.08); overflow: hidden; flex-shrink: 0; }
+  .st-bar span { display: block; height: 100%; background: #25D366; }
+  .st-down { color: #25D366; font-weight: 800; font-size: 18px; }
+
   /* ── RESPONSIVE ── */
   @media (max-width: 768px) {
+    .assessor-inner { grid-template-columns: 1fr; gap: 40px; }
+    #assessor .assessor-text { position: static; }
     nav { padding: 16px 24px; }
     section { padding: 80px 24px; }
     .pain-inner { grid-template-columns: 1fr; gap: 40px; }
@@ -758,13 +814,13 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
   <div class="hero-bg"></div>
   <div class="hero-grid"></div>
   <div class="hero-content">
-    <div class="hero-badge">Plataforma para Personal Trainers</div>
+    <div class="hero-badge">Agora também no seu WhatsApp</div>
     <h1 class="hero-title">
       Escale sua consultoria online<br>
       <span>sem abrir mão da sua vida.</span>
     </h1>
     <p class="hero-sub">
-      A plataforma com IA que monta o protocolo completo do seu aluno em <strong>40 segundos.</strong>
+      A plataforma com IA que monta o protocolo completo do seu aluno em <strong>40 segundos</strong>, com um <strong>assessor no seu WhatsApp</strong> que faz tudo por mensagem.
     </p>
     <a href="#pricing" class="btn-primary">Quero começar agora</a>
     <div class="hero-stats">
@@ -773,12 +829,12 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
         <span class="stat-label">Por protocolo</span>
       </div>
       <div class="stat-item">
-        <span class="stat-number">1.000+</span>
-        <span class="stat-label">Alunos escaláveis</span>
+        <span class="stat-number">∞</span>
+        <span class="stat-label">Alunos ilimitados</span>
       </div>
       <div class="stat-item">
-        <span class="stat-number">10x</span>
-        <span class="stat-label">Mais produtivo</span>
+        <span class="stat-number">24h</span>
+        <span class="stat-label">Assessor no WhatsApp</span>
       </div>
     </div>
   </div>
@@ -810,6 +866,52 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
   </div>
 </section>
 
+<!-- ASSESSOR NO WHATSAPP -->
+<section id="assessor">
+  <div class="container">
+    <div class="assessor-inner">
+      <div class="assessor-text fade-up">
+        <span class="section-label" style="color:#25D366;">Novo</span>
+        <h2 class="section-title">Seu assessor Apex <span>no WhatsApp</span></h2>
+        <p class="assessor-lead">Sem abrir computador. Na correria, é só tirar o celular do bolso e mandar uma mensagem ou um áudio: o Apex cadastra, calcula, monta e te devolve pronto. Nada é salvo sem você aprovar.</p>
+        <ul class="assessor-list">
+          <li><strong>Cadastra alunos</strong> por mensagem</li>
+          <li><strong>Calcula o percentual de gordura</strong> a partir das medidas e dobras</li>
+          <li><strong>Faz a avaliação postural</strong> com 4 fotos</li>
+          <li><strong>Monta treino e dieta</strong> e te manda o PDF</li>
+          <li><strong>Compara fotos</strong> de antes e depois</li>
+          <li><strong>Lança pagamentos por áudio</strong> e mostra quem está devendo</li>
+        </ul>
+        <a href="#pricing" class="btn-primary" style="margin-top:32px;">Quero meu assessor Apex</a>
+      </div>
+      <div class="wa-phone fade-up" aria-label="Exemplo de conversa com o assessor Apex">
+        <div class="wa-head">
+          <div class="wa-avatar">A</div>
+          <div><div class="wa-name">Assessor Apex</div><div class="wa-status">online</div></div>
+        </div>
+        <div class="wa-chat">
+          <div class="wa-msg me">Monta um treino 3x na semana pro Lucas, iniciante, foco em hipertrofia</div>
+          <div class="wa-msg bot">Pronto! Treino A/B/C com 6 exercícios por dia, ajustado ao nível iniciante do Lucas. 💪<br><br>Quer que eu ajuste alguma coisa ou posso registrar?</div>
+          <div class="wa-msg me">Tira agachamento livre, ele tem dor no joelho</div>
+          <div class="wa-msg bot">Troquei por leg press 45° e cadeira extensora com carga moderada. ✅</div>
+          <div class="wa-msg me">Aprovar</div>
+          <div class="wa-msg bot">Registrado no perfil do Lucas. Aqui está o PDF 👇<div class="wa-file">📄 Treino-Lucas.pdf</div></div>
+          <div class="wa-msg me">Agora monta a dieta dele: 2.200 kcal, sem lactose</div>
+          <div class="wa-msg bot">Dieta pronta 🥗 5 refeições, 2.200 kcal e 160 g de proteína, tudo sem lactose.<br><br>Quer trocar algum alimento ou posso registrar?</div>
+          <div class="wa-msg me">Troca o jantar por algo mais rápido de fazer</div>
+          <div class="wa-msg bot">Troquei por omelete com legumes e arroz, pronto em 10 minutos, mesmas calorias. ✅</div>
+          <div class="wa-msg me">Aprovar</div>
+          <div class="wa-msg bot">Dieta registrada e já disponível na área do Lucas 👇<div class="wa-file">📄 Dieta-Lucas.pdf</div></div>
+          <div class="wa-msg me wa-audio"><span class="wa-play">▶</span><span class="wa-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="wa-dur">0:06</span></div>
+          <div class="wa-msg bot">Entendi: <strong>João Miguel</strong> pagou <strong>R$ 400 no Pix</strong>, mensalidade de dezembro. Posso dar baixa?</div>
+          <div class="wa-msg me">Pode</div>
+          <div class="wa-msg bot">Baixa feita ✅ O João Miguel está em dia.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- FEATURES -->
 <section id="features">
   <div class="container">
@@ -821,8 +923,8 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
     <div class="features-grid">
       <div class="feature-card fade-up">
         <span class="feature-icon">🤖</span>
-        <div class="feature-title">IA que monta treino em 40 segundos</div>
-        <div class="feature-desc">Insira a avaliação, suba as fotos — a inteligência artificial monta o protocolo completo automaticamente.</div>
+        <div class="feature-title">Treino e dieta prontos pela IA</div>
+        <div class="feature-desc">Com a avaliação e as fotos, a IA monta o treino, a dieta e os corretivos posturais do aluno. Você revisa, ajusta o que quiser e aprova.</div>
       </div>
       <div class="feature-card fade-up">
         <span class="feature-icon">🧠</span>
@@ -841,13 +943,64 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
       </div>
       <div class="feature-card fade-up">
         <span class="feature-icon">📈</span>
-        <div class="feature-title">Evolução detalhada do aluno</div>
-        <div class="feature-desc">Acompanhe em dados reais quanto cada aluno evoluiu em massa muscular, gordura e medidas.</div>
+        <div class="feature-title">Perfil e evolução de cada aluno</div>
+        <div class="feature-desc">Histórico, anamnese, treinos e financeiro em um só lugar, com a evolução real de massa muscular, gordura e medidas.</div>
       </div>
       <div class="feature-card fade-up">
-        <span class="feature-icon">👤</span>
-        <div class="feature-title">Perfil completo de cada aluno</div>
-        <div class="feature-desc">Histórico, anamnese, treinos, evolução e financeiro de cada aluno centralizado em um só lugar.</div>
+        <span class="feature-icon">💬</span>
+        <div class="feature-title">Assessor Apex no WhatsApp</div>
+        <div class="feature-desc">Peça treino, dieta, avaliação ou cobrança por mensagem. O Apex monta, você aprova e recebe o PDF na conversa.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- AREA DO ALUNO -->
+<section id="aluno">
+  <div class="container">
+    <div class="assessor-inner aluno-inner">
+      <div class="st-phone fade-up" aria-label="Exemplo da área do aluno">
+        <div class="st-top">
+          <div>
+            <div class="st-hello">Olá, Lucas 👋</div>
+            <div class="st-sub">Treino do dia · Treino B</div>
+          </div>
+          <div class="st-streak">🔥 12 dias</div>
+        </div>
+        <div class="st-card">
+          <div class="st-ex">
+            <div class="st-ex-name">Leg press 45°</div>
+            <div class="st-ex-meta">4 × 12 · 120 kg</div>
+            <div class="st-video">▶ Ver vídeo demonstrativo</div>
+          </div>
+          <div class="st-sets">
+            <span class="done">✓</span><span class="done">✓</span><span class="now">3</span><span>4</span>
+          </div>
+        </div>
+        <div class="st-rest">
+          <div class="st-rest-time">01:00</div>
+          <div class="st-rest-label">Descanso · próxima série</div>
+        </div>
+        <div class="st-card st-row">
+          <div><div class="st-ex-name">Dieta de hoje</div><div class="st-ex-meta">1.420 de 1.700 kcal</div></div>
+          <div class="st-bar"><span style="width:84%"></span></div>
+        </div>
+        <div class="st-card st-row">
+          <div><div class="st-ex-name">Sua evolução</div><div class="st-ex-meta">Gordura 18,4% → 15,1%</div></div>
+          <div class="st-down">-3,3%</div>
+        </div>
+      </div>
+      <div class="assessor-text fade-up">
+        <span class="section-label">Para o seu aluno</span>
+        <h2 class="section-title">Seu aluno com tudo <span>na palma da mão</span></h2>
+        <p class="assessor-lead">Ele acessa pelo celular ou pelo computador, direto no navegador, sem precisar instalar nada. E vê a sua marca de profissional organizado.</p>
+        <ul class="assessor-list aluno-list">
+          <li><strong>Treino do dia</strong> com séries, cargas e vídeo de cada exercício</li>
+          <li><strong>Cronômetro de descanso</strong> automático entre as séries</li>
+          <li><strong>Dieta do dia</strong> sempre à mão</li>
+          <li><strong>Sequência de treinos</strong> que motiva a não faltar</li>
+          <li><strong>Evolução com fotos lado a lado</strong>, gordura e medidas</li>
+        </ul>
       </div>
     </div>
   </div>
@@ -873,14 +1026,14 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
     <div class="pricing-header fade-up">
       <span class="section-label">Planos</span>
       <h2 class="section-title">Escolha seu <span>plano</span></h2>
-      <p style="color: var(--gray); font-size: 18px; margin-top: 12px;">Comece agora e escale no seu ritmo.</p>
+      <p style="color: var(--gray); font-size: 18px; margin-top: 12px;">Um plano só, com todas as funções e alunos ilimitados. Pague por mês ou por ano.</p>
     </div>
     <div class="pricing-grid">
       @php
         $planIcons = ['🌱', '⚡', '🚀'];
         $planIndex = 0;
         $planKeys = array_keys($plans);
-        $featuredKey = 'plan_pro';
+        $featuredKey = 'plan_anual';
       @endphp
 
       @foreach($plans as $planId => $plan)
@@ -892,17 +1045,13 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
 
         <div class="pricing-card {{ $isFeatured ? 'featured' : '' }} fade-up">
           @if($isFeatured)
-            <div class="featured-badge">⭐ Mais escolhido</div>
+            <div class="featured-badge">⭐ Melhor custo-benefício</div>
           @endif
 
           <span class="plan-icon">{{ $icon }}</span>
           <div class="plan-name">{{ $plan['name'] }}</div>
           <div class="plan-desc">
-            @if($planId === 'plan_elite')
-              Para gerenciar <strong style="color: white;">alunos ilimitados</strong> de consultoria.
-            @else
-              Para gerenciar até <strong style="color: white;">{{ $plan['max_students'] }} alunos</strong> de consultoria.
-            @endif
+            Para gerenciar <strong style="color: white;">{{ mb_strtolower($plan['students_label'] ?? 'alunos ilimitados') }}</strong> de consultoria.
           </div>
 
           <div class="plan-price">
@@ -912,10 +1061,10 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
                 <span style="background:#ef4444; color:white; font-size:11px; font-weight:700; padding:2px 8px; border-radius:100px;">-{{ $plan['discount_percent'] }}%</span>
               </div>
             @else
-              <span class="price-from">A partir de</span>
+              <span class="price-from">Tudo liberado</span>
             @endif
             <span class="price-value">R$ {{ number_format($plan['price'], 2, ',', '.') }}</span>
-            <span class="price-period">/mês</span>
+            <span class="price-period">{{ $plan['period_label'] ?? '/mês' }}</span>
           </div>
 
           <ul class="plan-features">
@@ -937,7 +1086,7 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
 <section id="guarantee">
   <div class="guarantee-inner fade-up">
     <span class="guarantee-icon">🛡️</span>
-    <h2 class="guarantee-title">Assine a <span>ApexPro</span> com cobranca <span>mensal</span> simples.</h2>
+    <h2 class="guarantee-title">Assine a <span>ApexPro</span> sem <span>fidelidade</span>.</h2>
     <p class="guarantee-text">Se não gostar por qualquer motivo, devolvemos seu dinheiro. Sem burocracia. Sem perguntas.</p>
   </div>
 </section>
@@ -960,7 +1109,23 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
       </div>
       <div class="faq-item fade-up">
         <button class="faq-question" onclick="toggleFaq(this)">Quantos alunos posso cadastrar?</button>
-        <div class="faq-answer"><div class="faq-answer-inner">Depende do plano escolhido. Cada plano tem um limite de alunos definido — verifique os detalhes de cada opção acima.</div></div>
+        <div class="faq-answer"><div class="faq-answer-inner">Quantos quiser. Não existe limite de alunos, seja no pagamento mensal ou anual.</div></div>
+      </div>
+      <div class="faq-item fade-up">
+        <button class="faq-question" onclick="toggleFaq(this)">Como funciona o assessor Apex no WhatsApp?</button>
+        <div class="faq-answer"><div class="faq-answer-inner">Depois da assinatura, você toca em "Chame seu assessor Apex no WhatsApp" e já pode conversar. Ele reconhece você pelo número cadastrado e faz pelo WhatsApp o mesmo que o painel: cadastro de alunos, medidas, avaliação postural, treino, dieta, fotos e financeiro. Tudo o que a IA monta fica como rascunho até você responder "aprovar".</div></div>
+      </div>
+      <div class="faq-item fade-up">
+        <button class="faq-question" onclick="toggleFaq(this)">Existe limite de uso da IA?</button>
+        <div class="faq-answer"><div class="faq-answer-inner">Sim, um limite justo: 20 análises de IA por dia e 80 por semana, somando painel e WhatsApp. É bem mais do que um personal usa na rotina. O dia renova à meia-noite e a semana, na segunda-feira. Cadastros, medidas e financeiro não contam e são sempre liberados.</div></div>
+      </div>
+      <div class="faq-item fade-up">
+        <button class="faq-question" onclick="toggleFaq(this)">Posso montar treinos e dietas manualmente também?</button>
+        <div class="faq-answer"><div class="faq-answer-inner">Sim. Além da IA, a plataforma tem a opção de montar o treino e a dieta do seu jeito: você escolhe os exercícios, séries, cargas, refeições e alimentos. O aluno recebe da mesma forma na área dele, com PDF incluso.</div></div>
+      </div>
+      <div class="faq-item fade-up">
+        <button class="faq-question" onclick="toggleFaq(this)">Se eu atingir o limite da IA, posso continuar trabalhando?</button>
+        <div class="faq-answer"><div class="faq-answer-inner">Sim. O limite vale só para a geração com IA. Você continua usando normalmente a plataforma pelo navegador: monta treinos e dietas manualmente, cadastra alunos, lança medidas e controla o financeiro, sem nenhuma trava. A IA volta a ficar disponível quando o limite renovar.</div></div>
       </div>
       <div class="faq-item fade-up">
         <button class="faq-question" onclick="toggleFaq(this)">Como funciona a IA da Apex?</button>
@@ -981,56 +1146,6 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
     <h2 class="cta-title">Você quer faturar mais.<br>Atender mais alunos.<br>Trabalhar menos.</h2>
     <p class="cta-sub">A Apex é a única plataforma que torna isso possível para o personal trainer.</p>
     <a href="#pricing" class="btn-white">Quero escalar minha consultoria agora</a>
-  </div>
-</section>
-
-<!-- WHATSAPP COMMUNITY -->
-<section id="whatsapp-community" style="padding: 80px 24px; background: #0d1117; position: relative; overflow: hidden;">
-  <div style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 600px; height: 600px; background: radial-gradient(circle, rgba(37,211,102,0.12) 0%, transparent 70%); pointer-events: none;"></div>
-  <div style="max-width: 760px; margin: 0 auto; position: relative; z-index: 1;">
-    <div style="background: linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%); border: 1px solid rgba(37,211,102,0.25); border-radius: 28px; padding: 56px 48px; text-align: center; box-shadow: 0 0 60px rgba(37,211,102,0.07);">
-      <!-- Badge -->
-      <div style="display: inline-flex; align-items: center; gap: 8px; background: rgba(37,211,102,0.1); border: 1px solid rgba(37,211,102,0.3); color: #25d366; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; padding: 8px 18px; border-radius: 100px; margin-bottom: 28px;">
-        <span style="width: 7px; height: 7px; background: #25d366; border-radius: 50%; animation: pulse 1.5s infinite;"></span>
-        Oferta exclusiva para membros
-      </div>
-
-      <!-- Icon -->
-      <div style="display: flex; justify-content: center; margin-bottom: 24px;">
-        <div style="width: 76px; height: 76px; background: linear-gradient(135deg, #25d366, #128c7e); border-radius: 20px; display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 32px rgba(37,211,102,0.35);">
-          <svg width="42" height="42" fill="white" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-        </div>
-      </div>
-
-      <!-- Title -->
-      <h2 style="font-size: clamp(1.6rem, 4vw, 2.4rem); font-weight: 800; color: #fff; margin-bottom: 16px; line-height: 1.25;">
-        Entre na comunidade e garanta<br>
-        <span style="color: #25d366;">50% de desconto</span> com acesso vitalicio
-      </h2>
-
-      <!-- Description -->
-      <p style="color: rgba(255,255,255,0.5); font-size: 1.05rem; margin-bottom: 32px; max-width: 520px; margin-left: auto; margin-right: auto; line-height: 1.7;">
-        Quem entrar agora na nossa comunidade garante acesso antecipado com <strong style="color: rgba(255,255,255,0.85);">metade do preço com acesso vitalicio.</strong>
-      </p>
-
-      <!-- Perks -->
-      <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 36px;">
-        <span style="display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); color: rgba(255,255,255,0.7); font-size: 13px; padding: 8px 16px; border-radius: 100px;">✅ Acesso antecipado</span>
-        <span style="display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); color: rgba(255,255,255,0.7); font-size: 13px; padding: 8px 16px; border-radius: 100px;">✅ 50% de desconto com acesso vitalicio</span>
-        <span style="display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); color: rgba(255,255,255,0.7); font-size: 13px; padding: 8px 16px; border-radius: 100px;">✅ Conteúdos exclusivos</span>
-      </div>
-
-      <!-- CTA Button -->
-      <a href="https://chat.whatsapp.com/IOs16RItrZNL2HcPsez7sL" target="_blank" rel="noopener noreferrer"
-         style="display: inline-flex; align-items: center; gap: 12px; background: #25d366; color: white; font-weight: 700; font-size: 1.05rem; padding: 18px 40px; border-radius: 16px; text-decoration: none; box-shadow: 0 8px 30px rgba(37,211,102,0.35); transition: all 0.3s ease;"
-         onmouseover="this.style.background='#20bd5a'; this.style.transform='translateY(-2px)'; this.style.boxShadow='0 12px 40px rgba(37,211,102,0.45)'"
-         onmouseout="this.style.background='#25d366'; this.style.transform='translateY(0)'; this.style.boxShadow='0 8px 30px rgba(37,211,102,0.35)'">
-        <svg width="24" height="24" fill="white" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-        Entrar na comunidade grátis
-      </a>
-
-      <p style="color: rgba(255,255,255,0.25); font-size: 13px; margin-top: 18px;">Grátis para entrar. Desconto vitalicio garantido para quem entrar agora.</p>
-    </div>
   </div>
 </section>
 

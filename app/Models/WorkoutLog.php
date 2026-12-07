@@ -11,10 +11,12 @@ class WorkoutLog extends Model
         'exercise_id',
         'date',
         'completed_at',
+        'sets_data',
     ];
 
     protected $casts = [
         'date' => 'date',
         'completed_at' => 'datetime',
+        'sets_data' => 'array',
     ];
 }

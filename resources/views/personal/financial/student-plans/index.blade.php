@@ -21,7 +21,7 @@
         <div class="flex items-center gap-2">
             <form method="POST" action="{{ route('personal.financial.run-suspend-check') }}">
                 @csrf
-                <button type="submit" title="Verificar e suspender alunos com mais de 5 dias de atraso"
+                <button type="submit" title="Bloquear alunos com vencimento passado e sem pagamento"
                     class="flex items-center gap-2 px-4 py-2 bg-rose-600/15 hover:bg-rose-600/25 border border-rose-500/30 rounded-xl text-rose-300 text-sm font-medium transition-all">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M5.07 19H19a2 2 0 001.73-3L13.73 4a2 2 0 00-3.46 0L3.34 16a2 2 0 001.73 3z"/></svg>
                     Verificar Inadimplências

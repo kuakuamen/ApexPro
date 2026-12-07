@@ -1,36 +1,11 @@
 @extends('layouts.app')
 
+@section('theme', 'light')
+
 @section('content')
-<script src="//unpkg.com/alpinejs" defer></script>
-<style>
-    .diet-scrollbar {
-        scrollbar-width: thin;
-        scrollbar-color: rgba(20, 184, 166, 0.85) rgba(15, 23, 42, 0.55);
-    }
-
-    .diet-scrollbar::-webkit-scrollbar {
-        width: 10px;
-    }
-
-    .diet-scrollbar::-webkit-scrollbar-track {
-        background: rgba(15, 23, 42, 0.55);
-        border-radius: 999px;
-        border: 1px solid rgba(34, 211, 238, 0.2);
-    }
-
-    .diet-scrollbar::-webkit-scrollbar-thumb {
-        background: linear-gradient(180deg, rgba(45, 212, 191, 0.95), rgba(56, 189, 248, 0.92));
-        border-radius: 999px;
-        border: 2px solid rgba(15, 23, 42, 0.55);
-    }
-
-    .diet-scrollbar::-webkit-scrollbar-thumb:hover {
-        background: linear-gradient(180deg, rgba(20, 184, 166, 0.98), rgba(14, 165, 233, 0.96));
-    }
-</style>
-
 @php
-    $canUseDietAi = $canUseDietAi ?? false;
+    $isEdit = isset($diet) && $diet;
+    $canUseDietAi = ($canUseDietAi ?? false) && ! $isEdit;
     $goalOptions = [
         'Perder gordura',
         'Ganhar massa',
@@ -52,6 +27,9 @@
 
     $rawMeals = old('meals');
     if (!is_array($rawMeals) || count($rawMeals) === 0) {
+        $rawMeals = $editMeals ?? null;
+    }
+    if (!is_array($rawMeals) || count($rawMeals) === 0) {
         $rawMeals = [[
             'name' => '',
             'time' => '',
@@ -65,217 +43,260 @@
     }
 
     $initialState = [
-        'student_id' => old('student_id', ''),
-        'name' => old('name', ''),
-        'goal' => old('goal', ''),
-        'initial_kcal' => old('initial_kcal', ''),
+        'student_id' => old('student_id', $isEdit ? $diet->student_id : request()->query('student_id', '')),
+        'name' => old('name', $isEdit ? $diet->name : ''),
+        'goal' => old('goal', $isEdit ? (string) $diet->goal : ''),
+        'initial_kcal' => old('initial_kcal', $isEdit ? (string) (($diet->anamnesis['kcal_day'] ?? '') ?: '') : ''),
         'anamnesis' => is_array($initialAnamnesis ?? null) ? $initialAnamnesis : [],
     ];
 @endphp
 
-<div class="max-w-5xl mx-auto space-y-8 pt-4">
-    <div class="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-xl shadow-lg overflow-hidden"
-         x-data='dietForm(@json($rawMeals), @json($initialState), @json(route('diets.generate-ai')), @json(csrf_token()), @json($canUseDietAi), @json(array_values($goalOptions)), @json($studentAnamnesisSeed ?? []), @json(route('diets.anamnesis-pdf')), @json($studentContactMap ?? []), @json($anamnesisShareLinkMap ?? []))'>
-        <div class="px-6 py-4 border-b border-gray-700">
-            <h1 class="text-2xl font-bold text-white">Criar Novo Plano Alimentar</h1>
-            <p class="mt-1 text-gray-400">Monte o plano alimentar do aluno.</p>
+<style>
+    .df { max-width: 1120px; margin: 0 auto; padding: 24px 0 120px; display: flex; flex-direction: column; gap: 20px; }
+    .df-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+    .df-title { margin-top: 6px; font-size: 28px; font-weight: 800; color: #0b0b12; }
+    .df-sub { margin-top: 4px; font-size: 14px; color: #6b6b80; }
+    .df-card { background: #fff; border: 1px solid #ececf3; border-radius: 16px; padding: 22px 24px; box-shadow: 0 8px 26px rgba(17, 17, 34, .05); }
+    .df-card > summary { cursor: pointer; list-style: none; }
+    .df-card > summary::-webkit-details-marker { display: none; }
+    .df-h3 { font-size: 17px; font-weight: 700; color: #0b0b12; }
+    .df-hint { font-size: 12.5px; color: #8a8aa0; margin-top: 3px; }
+    .df-grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
+    @media (min-width: 768px) { .df-grid { grid-template-columns: 1fr 1fr; } }
+    .df-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: #33334a; }
+    .df-checkbox { width: 16px; height: 16px; accent-color: #7c3aed; }
+    .df-anam { display: flex; flex-direction: column; gap: 18px; margin-top: 18px; }
+    .df-linkbtn { display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border-radius: 10px; border: 1px solid #ddd6fe; background: #fff; font-size: 13px; font-weight: 600; color: #5b21b6; }
+    .df-linkbtn:hover { border-color: #8b5cf6; }
+    .df-linkbtn.is-off { color: #a0a0b4; border-color: #ececf3; cursor: not-allowed; }
+    .df-linkbtn svg { width: 16px; height: 16px; }
+    .df-ai { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; border-radius: 16px; background: linear-gradient(135deg, rgba(34,211,238,.08), rgba(168,85,247,.10)); border: 1px solid #e9e5ff; }
+    .df-ok { font-size: 13px; color: #059669; margin-top: 6px; }
+    .df-bad { font-size: 13px; color: #e11d48; margin-top: 6px; }
+
+    .df-meal { background: #fff; border: 1px solid #ececf3; border-radius: 16px; overflow: hidden; box-shadow: 0 6px 20px rgba(17, 17, 34, .04); }
+    .df-meal-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid #f0f0f5; background: #fcfcfe; }
+    .df-num { width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; background: var(--apx-grad); flex-shrink: 0; }
+    .df-meal-name { flex: 1; min-width: 180px; border: 0; border-bottom: 1.5px solid transparent; background: transparent; font-size: 16px; font-weight: 700; color: #0b0b12; padding: 4px 2px; }
+    .df-meal-name:hover { border-bottom-color: #e4e4ee; }
+    .df-meal-name:focus { outline: none; border-bottom-color: #8b5cf6; }
+    .df-time { border: 1px solid #e4e4ee; border-radius: 9px; padding: 6px 8px; font-size: 13px; color: #33334a; background: #fff; }
+    .df-totals { display: inline-flex; flex-wrap: wrap; gap: 6px; font-size: 12px; font-weight: 700; }
+    .df-totals span { border-radius: 8px; padding: 4px 8px; }
+    .t-k { background: rgba(245,158,11,.12); color: #b45309; }
+    .t-p { background: rgba(244,63,94,.10); color: #e11d48; }
+    .t-c { background: rgba(59,130,246,.10); color: #2563eb; }
+    .t-g { background: rgba(16,185,129,.10); color: #059669; }
+    .df-icon { width: 32px; height: 32px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; color: #8a8aa0; }
+    .df-icon:hover { background: #f3f3f8; color: #e11d48; }
+    .df-icon svg { width: 17px; height: 17px; }
+
+    .df-foods { padding: 6px 12px 12px; }
+    .df-cols, .df-food { display: grid; gap: 8px; align-items: center; grid-template-columns: minmax(160px, 2.2fr) minmax(90px, 1fr) repeat(4, minmax(58px, .62fr)) 64px; }
+    .df-cols { padding: 8px 6px 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #8a8aa0; }
+    .df-cols .c-p { color: #e11d48; } .df-cols .c-c { color: #2563eb; } .df-cols .c-g { color: #059669; } .df-cols .c-k { color: #b45309; }
+    .df-food-wrap { border-radius: 12px; padding: 8px 6px; }
+    .df-food-wrap:hover { background: #fafafd; }
+    .df-in { width: 100%; border: 1px solid #e4e4ee; border-radius: 9px; padding: 8px 10px; font-size: 14px; color: #0b0b12; background: #fff; }
+    .df-in:focus { outline: none; border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139, 92, 246, .14); }
+    .df-in.num { text-align: right; padding-right: 8px; }
+    .df-in.flash { animation: dfflash 1.2s ease; }
+    @keyframes dfflash { 0% { background: #ede9fe; } 100% { background: #fff; } }
+    .df-obs { margin-top: 6px; }
+    .df-obs input { border-style: dashed; font-size: 13px; color: #55556a; }
+    .df-status { font-size: 12px; margin-top: 4px; padding-left: 2px; }
+    .df-status.calc { color: #7c3aed; } .df-status.err { color: #e11d48; } .df-status.auto { color: #059669; }
+    .df-actions { display: flex; justify-content: flex-end; gap: 2px; }
+    .df-actions .df-icon.calc:hover { color: #7c3aed; }
+    .df-add { display: inline-flex; align-items: center; gap: 6px; margin: 6px 6px 0; padding: 8px 12px; border-radius: 9px; font-size: 13px; font-weight: 700; color: #7c3aed; }
+    .df-add:hover { background: rgba(139, 92, 246, .08); }
+    @media (max-width: 860px) {
+        .df-cols { display: none; }
+        .df-food { grid-template-columns: repeat(4, 1fr); }
+        .df-food > .f-name { grid-column: 1 / -1; }
+        .df-food > .f-qty { grid-column: 1 / 3; }
+        .df-food > .f-k { grid-column: 3 / 4; }
+        .df-food > .df-actions { grid-column: 4 / 5; }
+        .df-food .f-lbl { display: block; font-size: 10.5px; color: #8a8aa0; margin-bottom: 2px; }
+    }
+    .f-lbl { display: none; }
+
+    .df-sum { position: sticky; bottom: 12px; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; padding: 14px 20px; border-radius: 16px; background: var(--apx-ink); color: #fff; box-shadow: 0 18px 40px rgba(17, 17, 34, .28); border: 1px solid rgba(139, 92, 246, .35); }
+    .df-sum-k b { font-size: 24px; font-weight: 800; }
+    .df-sum-k span { font-size: 12px; color: rgba(255,255,255,.6); display: block; }
+    .df-sum-m { display: flex; gap: 16px; font-size: 13px; }
+    .df-sum-m div b { display: block; font-size: 16px; }
+    .df-sum-m small { color: rgba(255,255,255,.55); }
+    .df-bar { flex: 1; min-width: 160px; height: 10px; border-radius: 99px; overflow: hidden; display: flex; background: rgba(255,255,255,.1); }
+    .df-bar i { display: block; height: 100%; }
+    .df-sum .apx-btn { margin-left: auto; }
+    .df-warn { font-size: 12px; color: #fbbf24; }
+</style>
+
+<div class="df"
+     x-data='dietForm(@json($rawMeals), @json($initialState), @json(route('diets.generate-ai')), @json(csrf_token()), @json($canUseDietAi), @json(array_values($goalOptions)), @json($studentAnamnesisSeed ?? []), @json(route('diets.anamnesis-pdf')), @json($studentContactMap ?? []), @json($anamnesisShareLinkMap ?? []), @json(route('diets.estimate-foods')))'>
+    <div class="df-head">
+        <div>
+            <span class="apx-eyebrow">Dietas</span>
+            <h1 class="df-title">{{ $isEdit ? 'Editar dieta' : 'Nova dieta' }}</h1>
+            <p class="df-sub">Ao mudar a quantidade de um alimento, as calorias e os macros se ajustam sozinhos. Trocou o alimento? Ele é calculado de novo.</p>
         </div>
+        <a href="{{ $isEdit ? route('diets.show', $diet) : route('diets.index') }}" class="apx-btn apx-btn-line">Cancelar</a>
+    </div>
 
-        <div class="p-6">
-            <form action="{{ route('diets.store') }}" method="POST" class="space-y-8">
-                @csrf
+    @if($errors->any())
+        <div style="border:1px solid rgba(225,29,72,.3);background:rgba(225,29,72,.06);border-radius:12px;padding:12px 16px;font-size:14px;color:#be123c;">{{ $errors->first() }}</div>
+    @endif
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                        <label class="block text-sm font-medium text-gray-300 mb-2">Aluno</label>
-                        <select name="student_id"
-                                x-model="studentId"
-                                class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
-                                required>
-                            <option value="" class="bg-gray-700">Selecione um aluno...</option>
+    <form action="{{ $isEdit ? route('diets.update', $diet) : route('diets.store') }}" method="POST" style="display:flex;flex-direction:column;gap:20px;">
+        @csrf
+        @if($isEdit) @method('PUT') @endif
+
+        <div class="df-card">
+            <div class="df-grid">
+                <div>
+                    <label class="apx-label">Aluno <span class="req">*</span></label>
+                    @if($isEdit)
+                        <input type="text" class="apx-input" value="{{ $diet->student->name ?? '' }}" disabled style="background:#f6f6fa;color:#6b6b80;">
+                    @else
+                        <select name="student_id" x-model="studentId" class="apx-input" required>
+                            <option value="">Selecione um aluno...</option>
                             @foreach($students as $student)
-                                <option value="{{ $student->id }}" class="bg-gray-700">{{ $student->name }}</option>
+                                <option value="{{ $student->id }}">{{ $student->name }}</option>
                             @endforeach
                         </select>
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-medium text-gray-300 mb-2">Nome da Dieta</label>
-                        <input type="text"
-                               name="name"
-                               x-model="planName"
-                               class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
-                               placeholder="Ex: Dieta de Cutting"
-                               required>
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-medium text-gray-300 mb-2">Objetivo</label>
-                        @if($canUseDietAi)
-                            <select x-model="goalSelect"
-                                    @change="syncGoalValue()"
-                                    class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
-                                <option value="" class="bg-gray-700">Selecione...</option>
-                                @foreach($goalOptions as $goalOption)
-                                    <option value="{{ $goalOption }}" class="bg-gray-700">{{ $goalOption }}</option>
-                                @endforeach
-                                <option value="__custom__" class="bg-gray-700">Outro (digitar manualmente)</option>
-                            </select>
-
-                            <div class="mt-3" x-show="goalSelect === '__custom__'" x-cloak>
-                                <input type="text"
-                                       x-model="goalCustom"
-                                       @input="syncGoalValue()"
-                                       class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
-                                       placeholder="Digite o objetivo">
-                            </div>
-
-                            <input type="hidden" name="goal" :value="goal">
-                        @else
-                            <input type="text"
-                                   name="goal"
-                                   x-model="goal"
-                                   class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
-                                   placeholder="Ex: Perda de gordura">
-                        @endif
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-medium text-gray-300 mb-2">Kcal Dia (opcional)</label>
-                        <input type="number"
-                               name="initial_kcal"
-                               x-model="initialKcal"
-                               min="600"
-                               max="10000"
-                               step="1"
-                               class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
-                               placeholder="Ex: 2200">
-                    </div>
+                    @endif
                 </div>
+                <div>
+                    <label class="apx-label">Nome da dieta <span class="req">*</span></label>
+                    <input type="text" name="name" x-model="planName" class="apx-input" placeholder="Ex.: Plano de definição" required maxlength="255">
+                </div>
+                <div>
+                    <label class="apx-label">Objetivo</label>
+                    @if($canUseDietAi)
+                        <select x-model="goalSelect" @change="syncGoalValue()" class="apx-input">
+                            <option value="">Selecione...</option>
+                            @foreach($goalOptions as $goalOption)
+                                <option value="{{ $goalOption }}">{{ $goalOption }}</option>
+                            @endforeach
+                            <option value="__custom__">Outro (digitar)</option>
+                        </select>
+                        <input type="text" x-model="goalCustom" @input="syncGoalValue()" x-show="goalSelect === '__custom__'" x-cloak class="apx-input" style="margin-top:10px;" placeholder="Digite o objetivo">
+                        <input type="hidden" name="goal" :value="goal">
+                    @else
+                        <input type="text" name="goal" x-model="goal" class="apx-input" placeholder="Ex.: Perda de gordura">
+                    @endif
+                </div>
+                <div>
+                    <label class="apx-label">Meta de kcal por dia <span style="font-weight:400;color:#8a8aa0;">(opcional)</span></label>
+                    <input type="number" name="initial_kcal" x-model="initialKcal" min="600" max="10000" step="1" class="apx-input" placeholder="Ex.: 2200">
+                </div>
+            </div>
+        </div>
 
-                <div class="bg-gray-900/40 border border-gray-700 rounded-xl p-5 space-y-5">
-                    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                        <div>
-                            <h3 class="text-lg font-semibold text-white">Anamnese Nutricional</h3>
-                            <p class="text-xs text-gray-400 mt-1">Preencha para melhorar a assertividade da dieta da IA e manter historico do aluno.</p>
-                        </div>
-
-                        <div class="flex flex-wrap items-center gap-2">
-                            <a href="#"
-                               @click.prevent="downloadAnamnesisPdf()"
-                               class="inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium transition-colors"
-                               :class="canDownloadAnamnesisPdf()
-                                    ? 'border-indigo-500/35 bg-indigo-500/10 text-indigo-200 hover:bg-indigo-500/20'
-                                    : 'border-gray-600/60 bg-gray-800/50 text-gray-500 cursor-not-allowed'">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2h-3.172a2 2 0 01-1.414-.586l-.828-.828A2 2 0 0011.172 2H6a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                Baixar PDF
-                            </a>
-
-                            <button type="button"
-                                    @click="copyAnamnesisLink()"
-                                    :disabled="!canCopyAnamnesisLink()"
-                                    class="inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium transition-colors"
-                                    :class="canCopyAnamnesisLink()
-                                        ? 'border-cyan-500/35 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20'
-                                        : 'border-gray-600/60 bg-gray-800/50 text-gray-500 cursor-not-allowed'">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2M10 18h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                                Copiar link
-                            </button>
-
-                            <button type="button"
-                                    @click="openStudentWhatsapp()"
-                                    :disabled="!canOpenStudentWhatsapp()"
-                                    class="inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium transition-colors"
-                                    :class="canOpenStudentWhatsapp()
-                                        ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20'
-                                        : 'border-gray-600/60 bg-gray-800/50 text-gray-500 cursor-not-allowed'">
-                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M20.52 3.48A11.84 11.84 0 0012.03 0C5.4 0 .02 5.38.02 12c0 2.11.55 4.17 1.6 5.99L0 24l6.18-1.61A11.95 11.95 0 0012.03 24c6.62 0 12-5.38 12-12 0-3.2-1.25-6.2-3.51-8.52zM12.03 21.8c-1.82 0-3.6-.49-5.16-1.42l-.37-.22-3.67.96.98-3.58-.24-.37A9.76 9.76 0 012.22 12C2.22 6.6 6.62 2.2 12.03 2.2a9.76 9.76 0 016.94 2.88 9.7 9.7 0 012.86 6.92c0 5.4-4.4 9.8-9.8 9.8zm5.37-7.35c-.29-.14-1.7-.84-1.96-.94-.26-.1-.45-.14-.64.14-.19.29-.74.94-.91 1.13-.17.19-.33.22-.62.07-.29-.14-1.2-.44-2.29-1.4-.85-.75-1.43-1.68-1.59-1.96-.17-.29-.02-.44.13-.58.13-.13.29-.33.43-.5.14-.17.19-.29.29-.48.1-.19.05-.36-.02-.5-.07-.14-.64-1.55-.88-2.13-.23-.55-.46-.47-.64-.48h-.55c-.19 0-.5.07-.76.36-.26.29-1 1-.96 2.43.05 1.43 1.03 2.81 1.18 3 .14.19 2 3.05 4.84 4.28.68.29 1.21.47 1.62.6.68.21 1.29.18 1.77.11.54-.08 1.7-.69 1.94-1.36.24-.67.24-1.24.17-1.36-.07-.12-.26-.19-.55-.33z"/></svg>
-                                WhatsApp aluno
-                            </button>
-                        </div>
-                    </div>
-
+        <details class="df-card" {{ $isEdit ? '' : 'open' }}>
+            <summary style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+                <div>
+                    <p class="df-h3">Anamnese nutricional {{ $isEdit ? '(clique para abrir)' : '' }}</p>
+                    <p class="df-hint">Ajuda a IA a acertar a dieta e fica no histórico do aluno.</p>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                    <button type="button" class="df-linkbtn" :class="!canDownloadAnamnesisPdf() && 'is-off'" @click.prevent="downloadAnamnesisPdf()">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3M6 20h12a2 2 0 002-2V8l-6-6H6a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                        Baixar PDF
+                    </button>
+                    <button type="button" class="df-linkbtn" :class="!canCopyAnamnesisLink() && 'is-off'" @click.prevent="copyAnamnesisLink()">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                        Copiar link
+                    </button>
+                    <button type="button" class="df-linkbtn" :class="!canOpenStudentWhatsapp() && 'is-off'" @click.prevent="openStudentWhatsapp()">
+                        <svg fill="currentColor" viewBox="0 0 24 24"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.3 0 .5l-.4.6-.3.4c.1.2.6 1 1.3 1.6.9.8 1.6 1 1.9 1.2.2.1.4.1.5-.1l.7-.9c.2-.2.4-.2.6-.1l1.9.9c.3.1.4.2.5.3.1.2.1.7-.1 1.3z"/></svg>
+                        WhatsApp do aluno
+                    </button>
+                </div>
+            </summary>
+            <div class="df-anam">
                     <input type="hidden" name="anamnesis[main_goal]" :value="goal">
                     <input type="hidden" name="anamnesis[kcal_day]" :value="initialKcal">
 
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Peso atual (kg)</label>
-                            <input type="number" step="0.1" min="20" max="400" name="anamnesis[weight_kg]" x-model="anamnesis.weight_kg" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors" placeholder="Ex: 72.5">
+                            <label class="apx-label">Peso atual (kg)</label>
+                            <input type="number" step="0.1" min="20" max="400" name="anamnesis[weight_kg]" x-model="anamnesis.weight_kg" class="apx-input" placeholder="Ex: 72.5">
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Altura (cm)</label>
-                            <input type="number" step="0.1" min="80" max="260" name="anamnesis[height_cm]" x-model="anamnesis.height_cm" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors" placeholder="Ex: 172">
+                            <label class="apx-label">Altura (cm)</label>
+                            <input type="number" step="0.1" min="80" max="260" name="anamnesis[height_cm]" x-model="anamnesis.height_cm" class="apx-input" placeholder="Ex: 172">
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Peso desejado (kg)</label>
-                            <input type="number" step="0.1" min="20" max="400" name="anamnesis[target_weight_kg]" x-model="anamnesis.target_weight_kg" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors" placeholder="Ex: 68">
+                            <label class="apx-label">Peso desejado (kg)</label>
+                            <input type="number" step="0.1" min="20" max="400" name="anamnesis[target_weight_kg]" x-model="anamnesis.target_weight_kg" class="apx-input" placeholder="Ex: 68">
                         </div>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <div class="space-y-3">
-                            <label class="block text-sm font-medium text-gray-300">Doenca diagnosticada</label>
+                            <label class="apx-label">Doenca diagnosticada</label>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 @foreach($diseaseOptions as $option)
-                                    <label class="inline-flex items-center gap-2 text-sm text-gray-200">
-                                        <input type="checkbox" class="rounded bg-gray-800 border-gray-600 text-indigo-500 focus:ring-indigo-500" name="anamnesis[diagnosed_conditions][]" value="{{ $option }}" x-model="anamnesis.diagnosed_conditions">
+                                    <label class="df-check">
+                                        <input type="checkbox" class="df-checkbox" name="anamnesis[diagnosed_conditions][]" value="{{ $option }}" x-model="anamnesis.diagnosed_conditions">
                                         <span>{{ $option }}</span>
                                     </label>
                                 @endforeach
                             </div>
-                            <input type="text" name="anamnesis[diagnosed_conditions_other]" x-model="anamnesis.diagnosed_conditions_other" x-show="anamnesis.diagnosed_conditions.includes('Outra')" x-cloak class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors" placeholder="Qual outra doenca?">
+                            <input type="text" name="anamnesis[diagnosed_conditions_other]" x-model="anamnesis.diagnosed_conditions_other" x-show="anamnesis.diagnosed_conditions.includes('Outra')" x-cloak class="apx-input" style="margin-top:10px;" placeholder="Qual outra doenca?">
                         </div>
 
                         <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Medicamento continuo</label>
-                            <textarea name="anamnesis[continuous_medication]" x-model="anamnesis.continuous_medication" rows="4" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors" placeholder="Se sim, qual?"></textarea>
+                            <label class="apx-label">Medicamento continuo</label>
+                            <textarea name="anamnesis[continuous_medication]" x-model="anamnesis.continuous_medication" rows="4" class="apx-input" placeholder="Se sim, qual?"></textarea>
                         </div>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <div class="space-y-3">
-                            <label class="block text-sm font-medium text-gray-300">Restricao/intolerancia alimentar</label>
+                            <label class="apx-label">Restricao/intolerancia alimentar</label>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 @foreach($restrictionOptions as $option)
-                                    <label class="inline-flex items-center gap-2 text-sm text-gray-200">
-                                        <input type="checkbox" class="rounded bg-gray-800 border-gray-600 text-indigo-500 focus:ring-indigo-500" name="anamnesis[food_restrictions][]" value="{{ $option }}" x-model="anamnesis.food_restrictions">
+                                    <label class="df-check">
+                                        <input type="checkbox" class="df-checkbox" name="anamnesis[food_restrictions][]" value="{{ $option }}" x-model="anamnesis.food_restrictions">
                                         <span>{{ $option }}</span>
                                     </label>
                                 @endforeach
                             </div>
-                            <input type="text" name="anamnesis[food_restrictions_other]" x-model="anamnesis.food_restrictions_other" x-show="anamnesis.food_restrictions.includes('Outra')" x-cloak class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors" placeholder="Qual outra restricao?">
+                            <input type="text" name="anamnesis[food_restrictions_other]" x-model="anamnesis.food_restrictions_other" x-show="anamnesis.food_restrictions.includes('Outra')" x-cloak class="apx-input" style="margin-top:10px;" placeholder="Qual outra restricao?">
                         </div>
 
                         <div class="space-y-3">
-                            <label class="block text-sm font-medium text-gray-300">Alergia alimentar</label>
+                            <label class="apx-label">Alergia alimentar</label>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 @foreach($allergyOptions as $option)
-                                    <label class="inline-flex items-center gap-2 text-sm text-gray-200">
-                                        <input type="checkbox" class="rounded bg-gray-800 border-gray-600 text-indigo-500 focus:ring-indigo-500" name="anamnesis[food_allergies][]" value="{{ $option }}" x-model="anamnesis.food_allergies">
+                                    <label class="df-check">
+                                        <input type="checkbox" class="df-checkbox" name="anamnesis[food_allergies][]" value="{{ $option }}" x-model="anamnesis.food_allergies">
                                         <span>{{ $option }}</span>
                                     </label>
                                 @endforeach
                             </div>
-                            <input type="text" name="anamnesis[food_allergies_other]" x-model="anamnesis.food_allergies_other" x-show="anamnesis.food_allergies.includes('Outra')" x-cloak class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors" placeholder="Qual outra alergia?">
+                            <input type="text" name="anamnesis[food_allergies_other]" x-model="anamnesis.food_allergies_other" x-show="anamnesis.food_allergies.includes('Outra')" x-cloak class="apx-input" style="margin-top:10px;" placeholder="Qual outra alergia?">
                         </div>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Refeicoes por dia</label>
-                            <input type="number" min="1" max="15" name="anamnesis[meals_per_day]" x-model="anamnesis.meals_per_day" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors" placeholder="Ex: 5">
+                            <label class="apx-label">Refeicoes por dia</label>
+                            <input type="number" min="1" max="15" name="anamnesis[meals_per_day]" x-model="anamnesis.meals_per_day" class="apx-input" placeholder="Ex: 5">
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Agua por dia (litros)</label>
-                            <input type="number" step="0.1" min="0" max="20" name="anamnesis[water_liters_per_day]" x-model="anamnesis.water_liters_per_day" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors" placeholder="Ex: 2.5">
+                            <label class="apx-label">Agua por dia (litros)</label>
+                            <input type="number" step="0.1" min="0" max="20" name="anamnesis[water_liters_per_day]" x-model="anamnesis.water_liters_per_day" class="apx-input" placeholder="Ex: 2.5">
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Come fora com frequencia?</label>
-                            <select name="anamnesis[eats_out_frequency]" x-model="anamnesis.eats_out_frequency" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
-                                <option value="" class="bg-gray-700">Selecione...</option>
+                            <label class="apx-label">Come fora com frequencia?</label>
+                            <select name="anamnesis[eats_out_frequency]" x-model="anamnesis.eats_out_frequency" class="apx-input">
+                                <option value="">Selecione...</option>
                                 @foreach($eatsOutOptions as $option)
-                                    <option value="{{ $option }}" class="bg-gray-700">{{ $option }}</option>
+                                    <option value="{{ $option }}">{{ $option }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -283,62 +304,62 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Consome bebida alcoolica?</label>
-                            <select name="anamnesis[alcohol_frequency]" x-model="anamnesis.alcohol_frequency" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
-                                <option value="" class="bg-gray-700">Selecione...</option>
+                            <label class="apx-label">Consome bebida alcoolica?</label>
+                            <select name="anamnesis[alcohol_frequency]" x-model="anamnesis.alcohol_frequency" class="apx-input">
+                                <option value="">Selecione...</option>
                                 @foreach($alcoholOptions as $option)
-                                    <option value="{{ $option }}" class="bg-gray-700">{{ $option }}</option>
+                                    <option value="{{ $option }}">{{ $option }}</option>
                                 @endforeach
                             </select>
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Estilo alimentar</label>
-                            <select name="anamnesis[food_style]" x-model="anamnesis.food_style" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
-                                <option value="" class="bg-gray-700">Selecione...</option>
+                            <label class="apx-label">Estilo alimentar</label>
+                            <select name="anamnesis[food_style]" x-model="anamnesis.food_style" class="apx-input">
+                                <option value="">Selecione...</option>
                                 @foreach($foodStyleOptions as $option)
-                                    <option value="{{ $option }}" class="bg-gray-700">{{ $option }}</option>
+                                    <option value="{{ $option }}">{{ $option }}</option>
                                 @endforeach
                             </select>
-                            <input type="text" name="anamnesis[food_style_other]" x-model="anamnesis.food_style_other" x-show="anamnesis.food_style === 'Outro'" x-cloak class="block w-full mt-3 bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors" placeholder="Qual outro estilo?">
+                            <input type="text" name="anamnesis[food_style_other]" x-model="anamnesis.food_style_other" x-show="anamnesis.food_style === 'Outro'" x-cloak class="apx-input" style="margin-top:10px;" style="margin-top:12px;" placeholder="Qual outro estilo?">
                         </div>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Alimentos que nao consegue comer</label>
-                            <textarea name="anamnesis[disliked_foods]" x-model="anamnesis.disliked_foods" rows="3" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors" placeholder="Ex: figado, brocolis..."></textarea>
+                            <label class="apx-label">Alimentos que nao consegue comer</label>
+                            <textarea name="anamnesis[disliked_foods]" x-model="anamnesis.disliked_foods" rows="3" class="apx-input" placeholder="Ex: figado, brocolis..."></textarea>
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Alimentos favoritos</label>
-                            <textarea name="anamnesis[favorite_foods]" x-model="anamnesis.favorite_foods" rows="3" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors" placeholder="Ex: ovos, arroz, frango..."></textarea>
+                            <label class="apx-label">Alimentos favoritos</label>
+                            <textarea name="anamnesis[favorite_foods]" x-model="anamnesis.favorite_foods" rows="3" class="apx-input" placeholder="Ex: ovos, arroz, frango..."></textarea>
                         </div>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Periodo de treino</label>
-                            <select name="anamnesis[training_period]" x-model="anamnesis.training_period" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
-                                <option value="" class="bg-gray-700">Selecione...</option>
+                            <label class="apx-label">Periodo de treino</label>
+                            <select name="anamnesis[training_period]" x-model="anamnesis.training_period" class="apx-input">
+                                <option value="">Selecione...</option>
                                 @foreach($trainingPeriodOptions as $option)
-                                    <option value="{{ $option }}" class="bg-gray-700">{{ $option }}</option>
+                                    <option value="{{ $option }}">{{ $option }}</option>
                                 @endforeach
                             </select>
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Come algo antes do treino?</label>
-                            <select name="anamnesis[pre_workout_meal]" x-model="anamnesis.pre_workout_meal" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
-                                <option value="" class="bg-gray-700">Selecione...</option>
+                            <label class="apx-label">Come algo antes do treino?</label>
+                            <select name="anamnesis[pre_workout_meal]" x-model="anamnesis.pre_workout_meal" class="apx-input">
+                                <option value="">Selecione...</option>
                                 @foreach($preWorkoutOptions as $option)
-                                    <option value="{{ $option }}" class="bg-gray-700">{{ $option }}</option>
+                                    <option value="{{ $option }}">{{ $option }}</option>
                                 @endforeach
                             </select>
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Come algo apos treino?</label>
-                            <select name="anamnesis[post_workout_meal]" x-model="anamnesis.post_workout_meal" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
-                                <option value="" class="bg-gray-700">Selecione...</option>
+                            <label class="apx-label">Come algo apos treino?</label>
+                            <select name="anamnesis[post_workout_meal]" x-model="anamnesis.post_workout_meal" class="apx-input">
+                                <option value="">Selecione...</option>
                                 @foreach($postWorkoutOptions as $option)
-                                    <option value="{{ $option }}" class="bg-gray-700">{{ $option }}</option>
+                                    <option value="{{ $option }}">{{ $option }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -346,20 +367,20 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Come por ansiedade/estresse?</label>
-                            <select name="anamnesis[emotional_eating]" x-model="anamnesis.emotional_eating" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
-                                <option value="" class="bg-gray-700">Selecione...</option>
+                            <label class="apx-label">Come por ansiedade/estresse?</label>
+                            <select name="anamnesis[emotional_eating]" x-model="anamnesis.emotional_eating" class="apx-input">
+                                <option value="">Selecione...</option>
                                 @foreach($emotionalEatingOptions as $option)
-                                    <option value="{{ $option }}" class="bg-gray-700">{{ $option }}</option>
+                                    <option value="{{ $option }}">{{ $option }}</option>
                                 @endforeach
                             </select>
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Historico com dieta</label>
-                            <select name="anamnesis[diet_history]" x-model="anamnesis.diet_history" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
-                                <option value="" class="bg-gray-700">Selecione...</option>
+                            <label class="apx-label">Historico com dieta</label>
+                            <select name="anamnesis[diet_history]" x-model="anamnesis.diet_history" class="apx-input">
+                                <option value="">Selecione...</option>
                                 @foreach($dietHistoryOptions as $option)
-                                    <option value="{{ $option }}" class="bg-gray-700">{{ $option }}</option>
+                                    <option value="{{ $option }}">{{ $option }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -367,150 +388,133 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Horario com mais fome</label>
-                            <input type="time" name="anamnesis[most_hungry_time]" x-model="anamnesis.most_hungry_time" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
+                            <label class="apx-label">Horario com mais fome</label>
+                            <input type="time" name="anamnesis[most_hungry_time]" x-model="anamnesis.most_hungry_time" class="apx-input">
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Horario com menos fome</label>
-                            <input type="time" name="anamnesis[least_hungry_time]" x-model="anamnesis.least_hungry_time" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
+                            <label class="apx-label">Horario com menos fome</label>
+                            <input type="time" name="anamnesis[least_hungry_time]" x-model="anamnesis.least_hungry_time" class="apx-input">
                         </div>
                     </div>
+            </div>
+        </details>
+
+        @if($canUseDietAi)
+            <div class="df-ai">
+                <div>
+                    <p class="df-h3">Gerar com IA</p>
+                    <p class="df-hint">A IA monta as refeições com kcal e macros de cada alimento. Revise antes de salvar.</p>
+                    <p x-show="aiError" x-text="aiError" class="df-bad"></p>
+                    <p x-show="aiSuccess" x-text="aiSuccess" class="df-ok"></p>
                 </div>
+                <button type="button" @click="generateWithAi()" :disabled="generatingAi" class="apx-btn apx-btn-primary">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                    <span x-text="generatingAi ? 'Gerando...' : 'Gerar dieta com IA'"></span>
+                </button>
+            </div>
+        @endif
 
-                @if($canUseDietAi)
-                    <div class="rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-4">
-                        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                            <div>
-                                <p class="text-sm font-semibold text-indigo-200">Geracao com IA (revisao manual obrigatoria)</p>
-                                <p class="text-xs text-indigo-300/90 mt-1">A IA sugere o plano alimentar. Revise e ajuste tudo antes de salvar.</p>
-                            </div>
-                            <button type="button"
-                                    @click="generateWithAi()"
-                                    :disabled="generatingAi"
-                                    class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors">
-                                <svg x-show="!generatingAi" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                                <svg x-show="generatingAi" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>
-                                <span x-text="generatingAi ? 'Gerando...' : 'Gerar dieta com IA'"></span>
-                            </button>
-                        </div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+            <div>
+                <p class="df-h3">Refeições</p>
+                <p class="df-hint">Kcal = proteína × 4 + carboidrato × 4 + gordura × 9.</p>
+            </div>
+            <button type="button" class="df-linkbtn" @click="calcMissing()" x-show="missingCount() > 0" :disabled="calculating">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                <span x-text="calculating ? 'Calculando...' : 'Calcular kcal e macros que faltam (' + missingCount() + ')'"></span>
+            </button>
+        </div>
+        <p x-show="calcError" x-text="calcError" class="df-bad" style="margin-top:-12px;"></p>
 
-                        <p x-show="aiError" x-text="aiError" class="mt-3 text-sm text-red-300"></p>
-                        <p x-show="aiSuccess" x-text="aiSuccess" class="mt-3 text-sm text-emerald-300"></p>
+        <template x-for="(meal, mealIndex) in meals" :key="meal.id">
+            <section class="df-meal">
+                <div class="df-meal-head">
+                    <span class="df-num" x-text="mealIndex + 1"></span>
+                    <input type="text" class="df-meal-name" :name="'meals[' + mealIndex + '][name]'" x-model="meal.name" placeholder="Nome da refeição (ex.: Café da manhã)" required maxlength="120">
+                    <input type="time" class="df-time" :name="'meals[' + mealIndex + '][time]'" x-model="meal.time">
+                    <div class="df-totals">
+                        <span class="t-k" x-text="fmt(mealTotals(meal).kcal) + ' kcal'"></span>
+                        <span class="t-p" x-text="'P ' + fmt1(mealTotals(meal).p) + 'g'"></span>
+                        <span class="t-c" x-text="'C ' + fmt1(mealTotals(meal).c) + 'g'"></span>
+                        <span class="t-g" x-text="'G ' + fmt1(mealTotals(meal).f) + 'g'"></span>
                     </div>
-                @endif
-
-                <hr class="border-gray-700">
-
-                <div class="space-y-6">
-                    <template x-for="(meal, mealIndex) in meals" :key="meal.id">
-                        <div class="bg-gray-900/40 border border-gray-700 rounded-xl p-5">
-                            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-                                <h4 class="text-lg font-semibold text-teal-300">Refeicao <span x-text="mealIndex + 1"></span></h4>
-                                <div class="flex items-center gap-2 ml-auto">
-                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-teal-500/15 text-teal-200 border border-teal-500/30">
-                                        <span x-text="formatCalories(mealCalories(meal))"></span>&nbsp;kcal
-                                    </span>
-                                    <button
-                                        type="button"
-                                        @click="removeMeal(mealIndex)"
-                                        x-show="meals.length > 1"
-                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-400/35 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20 hover:border-rose-300/45 transition-colors focus:outline-none focus:ring-2 focus:ring-rose-400/40"
-                                        title="Remover refeicao">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                                        <span class="hidden sm:inline text-xs font-semibold">Remover</span>
+                    <button type="button" class="df-icon" @click="removeMeal(mealIndex)" x-show="meals.length > 1" title="Remover refeição">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    </button>
+                </div>
+                <div class="df-foods">
+                    <div class="df-cols">
+                        <span>Alimento</span><span>Quantidade</span><span class="c-k" style="text-align:right;">Kcal</span><span class="c-p" style="text-align:right;">Prot (g)</span><span class="c-c" style="text-align:right;">Carb (g)</span><span class="c-g" style="text-align:right;">Gord (g)</span><span></span>
+                    </div>
+                    <template x-for="(food, foodIndex) in meal.foods" :key="food.id">
+                        <div class="df-food-wrap">
+                            <div class="df-food">
+                                <div class="f-name"><span class="f-lbl">Alimento</span>
+                                    <input type="text" class="df-in" :name="'meals[' + mealIndex + '][foods][' + foodIndex + '][name]'" x-model="food.name" @change="onName(food)" placeholder="Ex.: Arroz branco cozido" required maxlength="160">
+                                </div>
+                                <div class="f-qty"><span class="f-lbl">Quantidade</span>
+                                    <input type="text" class="df-in" :name="'meals[' + mealIndex + '][foods][' + foodIndex + '][quantity]'" x-model="food.quantity" @input="onQuantity(food)" @change="onQuantityDone(food)" placeholder="Ex.: 150 g" required maxlength="80">
+                                </div>
+                                <div class="f-k"><span class="f-lbl">Kcal</span>
+                                    <input type="text" inputmode="decimal" class="df-in num" :class="food._flash && 'flash'" :name="'meals[' + mealIndex + '][foods][' + foodIndex + '][calories]'" x-model="food.calories" @input="onKcal(food)" placeholder="—" maxlength="20">
+                                </div>
+                                <div><span class="f-lbl">Prot (g)</span>
+                                    <input type="text" inputmode="decimal" class="df-in num" :class="food._flash && 'flash'" :name="'meals[' + mealIndex + '][foods][' + foodIndex + '][protein]'" x-model="food.protein" @input="onMacro(food)" placeholder="—" maxlength="20">
+                                </div>
+                                <div><span class="f-lbl">Carb (g)</span>
+                                    <input type="text" inputmode="decimal" class="df-in num" :class="food._flash && 'flash'" :name="'meals[' + mealIndex + '][foods][' + foodIndex + '][carbs]'" x-model="food.carbs" @input="onMacro(food)" placeholder="—" maxlength="20">
+                                </div>
+                                <div><span class="f-lbl">Gord (g)</span>
+                                    <input type="text" inputmode="decimal" class="df-in num" :class="food._flash && 'flash'" :name="'meals[' + mealIndex + '][foods][' + foodIndex + '][fat]'" x-model="food.fat" @input="onMacro(food)" placeholder="—" maxlength="20">
+                                </div>
+                                <div class="df-actions">
+                                    <button type="button" class="df-icon calc" @click="estimate([food])" title="Calcular kcal e macros com IA">
+                                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                    </button>
+                                    <button type="button" class="df-icon" @click="removeFood(mealIndex, foodIndex)" x-show="meal.foods.length > 1" title="Remover alimento">
+                                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
                                     </button>
                                 </div>
                             </div>
-
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-300 mb-2">Nome da Refeicao</label>
-                                    <input type="text" x-bind:name="'meals[' + mealIndex + '][name]'" x-model="meal.name" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors" placeholder="Ex: Cafe da manha" required>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-300 mb-2">Horario</label>
-                                    <input type="time" x-bind:name="'meals[' + mealIndex + '][time]'" x-model="meal.time" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors">
-                                </div>
+                            <div class="df-obs">
+                                <input type="text" class="df-in" :name="'meals[' + mealIndex + '][foods][' + foodIndex + '][observation]'" x-model="food.observation" placeholder="Observação (preparo, substituição, horário...)">
                             </div>
-
-                            <div class="space-y-3 pl-3 border-l-2 border-teal-500/30">
-                                <template x-for="(food, foodIndex) in meal.foods" :key="food.id">
-                                    <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end bg-gray-800/60 border border-gray-700 rounded-lg p-3">
-                                        <div class="md:col-span-3">
-                                            <label class="block text-xs font-medium text-gray-400 mb-1">Alimento</label>
-                                            <input type="text" x-bind:name="'meals[' + mealIndex + '][foods][' + foodIndex + '][name]'" x-model="food.name" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors" placeholder="Ex: Arroz integral" required>
-                                        </div>
-                                        <div class="md:col-span-2">
-                                            <label class="block text-xs font-medium text-gray-400 mb-1">Qtd</label>
-                                            <input type="text" x-bind:name="'meals[' + mealIndex + '][foods][' + foodIndex + '][quantity]'" x-model="food.quantity" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors" placeholder="Ex: 100g">
-                                        </div>
-                                        <div class="md:col-span-2">
-                                            <label class="block text-xs font-medium text-gray-400 mb-1">Kcal</label>
-                                            <input type="text" x-bind:name="'meals[' + mealIndex + '][foods][' + foodIndex + '][calories]'" x-model="food.calories" class="block w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors" placeholder="Ex: 120">
-                                        </div>
-                                        <div class="md:col-span-4">
-                                            <label class="block text-xs font-medium text-gray-400 mb-1">Obs</label>
-                                            <textarea
-                                                rows="2"
-                                                x-bind:name="'meals[' + mealIndex + '][foods][' + foodIndex + '][observation]'"
-                                                x-model="food.observation"
-                                                x-init="$nextTick(() => { $el.style.height = 'auto'; $el.style.height = ($el.scrollHeight) + 'px'; })"
-                                                @input="$el.style.height = 'auto'; $el.style.height = ($el.scrollHeight) + 'px'"
-                                                class="diet-scrollbar block w-full resize-none overflow-y-auto max-h-36 min-h-[44px] bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white placeholder-gray-400 leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
-                                                placeholder="Observacao obrigatoria">
-                                            </textarea>
-                                        </div>
-                                        <div class="md:col-span-1 flex justify-end">
-                                            <button
-                                                type="button"
-                                                @click="removeFood(mealIndex, foodIndex)"
-                                                class="inline-flex items-center justify-center w-8 h-8 rounded-md border border-rose-400/35 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20 hover:border-rose-300/45 transition-colors focus:outline-none focus:ring-2 focus:ring-rose-400/40"
-                                                title="Remover alimento">
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                                            </button>
-                                        </div>
-                                    </div>
-                                </template>
-
-                                <button type="button" @click="addFood(mealIndex)" class="mt-1 inline-flex items-center px-4 py-2 border border-teal-500/40 rounded-lg text-sm font-medium text-teal-200 bg-teal-900/20 hover:bg-teal-900/35 transition-colors">
-                                    + Adicionar Alimento
-                                </button>
-                            </div>
+                            <p class="df-status" :class="food._status" x-show="food._msg" x-text="food._msg"></p>
                         </div>
                     </template>
+                    <button type="button" class="df-add" @click="addFood(mealIndex)">+ Adicionar alimento</button>
                 </div>
+            </section>
+        </template>
 
-                <div>
-                    <button type="button" @click="addMeal()" class="inline-flex items-center px-4 py-2 border border-cyan-500/40 rounded-lg text-sm font-medium text-cyan-200 bg-cyan-900/20 hover:bg-cyan-900/35 transition-colors">
-                        + Adicionar Refeicao
-                    </button>
-                </div>
-
-                <div class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
-                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                        <p class="text-sm font-semibold text-emerald-200">Total estimado da dieta</p>
-                        <p class="text-xl font-bold text-emerald-300">
-                            <span x-text="formatCalories(totalCalories())"></span> kcal/dia
-                        </p>
-                    </div>
-                    <p class="mt-2 text-xs text-emerald-200/80">Soma automática baseada no campo de Kcal de cada alimento.</p>
-                </div>
-
-                <div class="flex justify-end gap-4 pt-6 border-t border-gray-700">
-                    <a href="{{ route('diets.index') }}" class="inline-flex items-center px-6 py-3 border border-gray-600 rounded-lg text-sm font-medium text-gray-300 bg-gray-800 hover:bg-gray-700 transition-colors">
-                        Cancelar
-                    </a>
-                    <button type="submit" class="inline-flex items-center px-6 py-3 border border-transparent rounded-lg text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-500/25">
-                        Salvar Dieta
-                    </button>
-                </div>
-            </form>
+        <div>
+            <button type="button" class="apx-btn apx-btn-line" @click="addMeal()">+ Adicionar refeição</button>
         </div>
-    </div>
+
+        <div class="df-sum">
+            <div class="df-sum-k">
+                <span>Total do dia</span>
+                <b x-text="fmt(totals().kcal) + ' kcal'"></b>
+                <span x-show="initialKcal" x-text="'Meta: ' + fmt(Number(initialKcal)) + ' kcal'"></span>
+            </div>
+            <div class="df-sum-m">
+                <div><small>Proteína</small><b style="color:#fb7185;" x-text="fmt1(totals().p) + 'g'"></b><small x-text="split().p + '%' + perKg(totals().p)"></small></div>
+                <div><small>Carboidrato</small><b style="color:#60a5fa;" x-text="fmt1(totals().c) + 'g'"></b><small x-text="split().c + '%' + perKg(totals().c)"></small></div>
+                <div><small>Gordura</small><b style="color:#34d399;" x-text="fmt1(totals().f) + 'g'"></b><small x-text="split().f + '%' + perKg(totals().f)"></small></div>
+            </div>
+            <div class="df-bar">
+                <i style="background:#f43f5e;" :style="{ width: split().p + '%' }"></i>
+                <i style="background:#3b82f6;" :style="{ width: split().c + '%' }"></i>
+                <i style="background:#10b981;" :style="{ width: split().f + '%' }"></i>
+            </div>
+            <span class="df-warn" x-show="targetWarning()" x-text="targetWarning()"></span>
+            <button type="submit" class="apx-btn apx-btn-primary">{{ $isEdit ? 'Salvar alterações' : 'Salvar dieta' }}</button>
+        </div>
+    </form>
 </div>
 
 <script>
-function dietForm(initialMeals, initialState, generateAiUrl, csrfToken, canUseDietAi, goalOptions, studentAnamnesisSeed, anamnesisPdfBaseUrl, studentContactMap, anamnesisShareLinkMap) {
+function dietForm(initialMeals, initialState, generateAiUrl, csrfToken, canUseDietAi, goalOptions, studentAnamnesisSeed, anamnesisPdfBaseUrl, studentContactMap, anamnesisShareLinkMap, estimateUrl) {
     const nowBase = Date.now();
 
     return {
@@ -523,6 +527,9 @@ function dietForm(initialMeals, initialState, generateAiUrl, csrfToken, canUseDi
         generateAiUrl,
         csrfToken,
         generatingAi: false,
+        estimateUrl,
+        calculating: false,
+        calcError: '',
         aiError: '',
         aiSuccess: '',
 
@@ -800,45 +807,124 @@ function dietForm(initialMeals, initialState, generateAiUrl, csrfToken, canUseDi
             this.meals[mealIndex].foods.splice(foodIndex, 1);
         },
 
-        parseCaloriesValue(rawValue) {
-            if (rawValue === null || rawValue === undefined) {
-                return 0;
-            }
-
-            const cleaned = String(rawValue).trim().replace(',', '.');
-            const match = cleaned.match(/-?\d+(\.\d+)?/);
-            if (!match) {
-                return 0;
-            }
-
-            const value = Number.parseFloat(match[0]);
-            if (!Number.isFinite(value) || value <= 0) {
-                return 0;
-            }
-
-            return value;
+        // ---------- kcal e macros ----------
+        // Regra: mudou a QUANTIDADE -> tudo escala na mesma proporção.
+        // Mudou um MACRO -> kcal = P*4 + C*4 + G*9. Mudou as KCAL -> macros escalam junto.
+        // Trocou o ALIMENTO -> calcula de novo com a IA (tabela TACO).
+        onQuantity(food) {
+            const b = food._base;
+            const amt = dfAmount(food.quantity);
+            if (!b || !b.amt || !amt || !(b.kcal || b.p || b.c || b.f)) return;
+            const r = amt / b.amt;
+            food.calories = b.kcal ? String(Math.round(b.kcal * r)) : food.calories;
+            if (b.p !== null) food.protein = dfOut(b.p * r);
+            if (b.c !== null) food.carbs = dfOut(b.c * r);
+            if (b.f !== null) food.fat = dfOut(b.f * r);
+            this.flash(food, 'auto', 'Ajustado para ' + food.quantity.trim() + '.');
         },
-
-        mealCalories(meal) {
-            if (!meal || !Array.isArray(meal.foods)) {
-                return 0;
+        onQuantityDone(food) {
+            const hasValues = dfNum(food.calories) || dfNum(food.protein) || dfNum(food.carbs) || dfNum(food.fat);
+            if (!hasValues && (food.name || '').trim()) this.estimate([food]);
+        },
+        onMacro(food) {
+            const p = dfNum(food.protein), c = dfNum(food.carbs), f = dfNum(food.fat);
+            if (p === null && c === null && f === null) return;
+            food.calories = String(Math.round(4 * (p || 0) + 4 * (c || 0) + 9 * (f || 0)));
+            dfRebase(food);
+            food._msg = ''; food._status = '';
+        },
+        onKcal(food) {
+            const k = dfNum(food.calories);
+            const b = food._base;
+            const oldMacroKcal = b ? 4 * (b.p || 0) + 4 * (b.c || 0) + 9 * (b.f || 0) : 0;
+            if (k && oldMacroKcal > 0 && b.kcal) {
+                const r = k / b.kcal;
+                if (b.p !== null) food.protein = dfOut(b.p * r);
+                if (b.c !== null) food.carbs = dfOut(b.c * r);
+                if (b.f !== null) food.fat = dfOut(b.f * r);
             }
-
-            return meal.foods.reduce((sum, food) => sum + this.parseCaloriesValue(food?.calories), 0);
+            dfRebase(food);
         },
-
-        totalCalories() {
-            if (!Array.isArray(this.meals)) {
-                return 0;
+        onName(food) {
+            const name = (food.name || '').trim();
+            if (!name || name === food._lastName) return;
+            food._lastName = name;
+            if ((food.quantity || '').trim()) this.estimate([food]);
+            else { food._status = 'calc'; food._msg = 'Informe a quantidade para calcular as kcal e os macros.'; }
+        },
+        flash(food, status, msg) {
+            food._status = status; food._msg = msg; food._flash = true;
+            clearTimeout(food._t);
+            food._t = setTimeout(() => { food._flash = false; if (food._status === 'auto') food._msg = ''; }, 2500);
+        },
+        missingFoods() {
+            return this.meals.flatMap(m => m.foods).filter(f => (f.name || '').trim() && (f.quantity || '').trim()
+                && (dfNum(f.calories) === null || (dfNum(f.protein) === null && dfNum(f.carbs) === null && dfNum(f.fat) === null)));
+        },
+        missingCount() { return this.missingFoods().length; },
+        async calcMissing() {
+            const list = this.missingFoods();
+            for (let i = 0; i < list.length; i += 40) await this.estimate(list.slice(i, i + 40));
+        },
+        async estimate(foods) {
+            foods = foods.filter(f => (f.name || '').trim());
+            if (!foods.length) return;
+            this.calcError = '';
+            this.calculating = true;
+            foods.forEach(f => { f._status = 'calc'; f._msg = 'Calculando kcal e macros...'; });
+            try {
+                const res = await fetch(this.estimateUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': this.csrfToken },
+                    body: JSON.stringify({ foods: foods.map(f => ({ name: f.name.trim(), quantity: (f.quantity || '').trim() })) }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.message || (res.status === 429 ? 'Muitos cálculos seguidos. Espere 1 minuto.' : 'Não consegui calcular agora.'));
+                (data.foods || []).forEach((v, i) => {
+                    const f = foods[i];
+                    if (!f || !v) return;
+                    f.calories = v.calories ? String(v.calories) : '';
+                    f.protein = v.protein === null || v.protein === undefined ? '' : dfOut(v.protein);
+                    f.carbs = v.carbs === null || v.carbs === undefined ? '' : dfOut(v.carbs);
+                    f.fat = v.fat === null || v.fat === undefined ? '' : dfOut(v.fat);
+                    f._lastName = f.name.trim();
+                    dfRebase(f);
+                    this.flash(f, 'auto', 'Calculado pela tabela TACO (confira).');
+                });
+            } catch (e) {
+                this.calcError = e.message;
+                foods.forEach(f => { f._status = 'err'; f._msg = e.message + ' Você também pode digitar os valores.'; });
+            } finally {
+                this.calculating = false;
             }
-
-            return this.meals.reduce((sum, meal) => sum + this.mealCalories(meal), 0);
         },
-
-        formatCalories(value) {
-            const safeValue = Number.isFinite(value) ? value : 0;
-            return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(Math.round(safeValue));
+        mealTotals(meal) {
+            return (meal.foods || []).reduce((t, f) => ({
+                kcal: t.kcal + (dfNum(f.calories) || 0), p: t.p + (dfNum(f.protein) || 0),
+                c: t.c + (dfNum(f.carbs) || 0), f: t.f + (dfNum(f.fat) || 0),
+            }), { kcal: 0, p: 0, c: 0, f: 0 });
         },
+        totals() {
+            return this.meals.reduce((t, m) => { const x = this.mealTotals(m); return { kcal: t.kcal + x.kcal, p: t.p + x.p, c: t.c + x.c, f: t.f + x.f }; }, { kcal: 0, p: 0, c: 0, f: 0 });
+        },
+        split() {
+            const t = this.totals(); const kp = 4 * t.p, kc = 4 * t.c, kf = 9 * t.f, s = kp + kc + kf;
+            if (!s) return { p: 0, c: 0, f: 0 };
+            return { p: Math.round(kp / s * 100), c: Math.round(kc / s * 100), f: Math.round(kf / s * 100) };
+        },
+        perKg(grams) {
+            const w = dfNum(this.anamnesis && this.anamnesis.weight_kg);
+            return w ? ' · ' + (grams / w).toFixed(1).replace('.', ',') + ' g/kg' : '';
+        },
+        targetWarning() {
+            const goal = dfNum(this.initialKcal), k = this.totals().kcal;
+            if (!goal || !k) return '';
+            const diff = Math.round(k - goal);
+            if (Math.abs(diff) <= goal * 0.05) return '';
+            return (diff > 0 ? diff + ' kcal acima' : Math.abs(diff) + ' kcal abaixo') + ' da meta';
+        },
+        fmt(v) { return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(Math.round(v || 0)); },
+        fmt1(v) { return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(Math.round((v || 0) * 10) / 10); },
     };
 }
 
@@ -848,7 +934,11 @@ function thisDefaultFood(seed) {
         name: '',
         quantity: '',
         calories: '',
+        protein: '',
+        carbs: '',
+        fat: '',
         observation: '',
+        _base: null, _status: '', _msg: '', _flash: false, _lastName: '',
     };
 }
 
@@ -868,9 +958,13 @@ function thisNormalizeMeal(meal, index, seed) {
             id: seed + index + foodIndex + Math.random(),
             name: food?.name || '',
             quantity: food?.quantity || '',
-            calories: food?.calories || '',
+            calories: food?.calories ? String(food.calories) : '',
+            protein: food?.protein === null || food?.protein === undefined || food?.protein === '' ? '' : dfOut(dfNum(food.protein) ?? 0),
+            carbs: food?.carbs === null || food?.carbs === undefined || food?.carbs === '' ? '' : dfOut(dfNum(food.carbs) ?? 0),
+            fat: food?.fat === null || food?.fat === undefined || food?.fat === '' ? '' : dfOut(dfNum(food.fat) ?? 0),
             observation: food?.observation || '',
-        }))
+            _base: null, _status: '', _msg: '', _flash: false, _lastName: food?.name || '',
+        })).map(f => { dfRebase(f); return f; })
         : [thisDefaultFood(seed + index + 10)];
 
     return {
@@ -917,6 +1011,31 @@ function thisNormalizeAnamnesis(data) {
         least_hungry_time: toStringValue(data.least_hungry_time || ''),
         kcal_day: toStringValue(data.kcal_day || ''),
     };
+}
+// Número de um campo: "1.200" -> 1200, "12,5" -> 12.5, vazio -> null
+function dfNum(v) {
+    if (v === null || v === undefined) return null;
+    const m = String(v).match(/\d[\d.,]*/);
+    if (!m) return null;
+    let n = m[0].replace(/[.,]$/, '');
+    n = /^\d{1,3}(\.\d{3})+$/.test(n) ? n.replace(/\./g, '') : n.replace(',', '.');
+    const x = parseFloat(n);
+    return Number.isFinite(x) ? x : null;
+}
+// Quantidade: "150 g" -> 150, "1/2 unidade" -> 0.5, "1 e 1/2" -> 1.5, "2,5 colheres" -> 2.5
+function dfAmount(q) {
+    const s = String(q || '').replace('½', '1/2').replace('¼', '1/4');
+    const mixed = s.match(/(\d+)\s*(?:e\s+)?(\d+)\s*\/\s*(\d+)/);
+    if (mixed && Number(mixed[3])) return Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
+    const frac = s.match(/(\d+)\s*\/\s*(\d+)/);
+    if (frac && Number(frac[2])) return Number(frac[1]) / Number(frac[2]);
+    const n = s.match(/\d+(?:[.,]\d+)?/);
+    return n ? parseFloat(n[0].replace(',', '.')) : null;
+}
+function dfOut(v) { return String(Math.round(v * 10) / 10).replace('.', ','); }
+// Guarda a "referência" do alimento: valores para a quantidade atual.
+function dfRebase(food) {
+    food._base = { amt: dfAmount(food.quantity), kcal: dfNum(food.calories), p: dfNum(food.protein), c: dfNum(food.carbs), f: dfNum(food.fat) };
 }
 </script>
 @endsection

@@ -1,6 +1,15 @@
 @extends('layouts.app')
 
+@if(auth()->user()->role === 'personal')
+    @section('theme', 'light')
+@endif
+
 @section('content')
+@if(auth()->user()->role === 'personal')
+    @include('diets.partials.index-personal')
+@elseif(auth()->user()->role === 'aluno')
+    @include('diets.partials.index-student')
+@else
 @php
     $canManageDiets = in_array(auth()->user()->role, ['personal', 'nutri'], true);
 @endphp
@@ -107,4 +116,5 @@
         </div>
     @endforelse
 </div>
+@endif
 @endsection

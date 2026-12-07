@@ -1,0 +1,778 @@
+{{--
+    Editor de treino no estilo Next Fit (usado em criar e editar).
+    Sessões em abas; cada sessão tem blocos de exercícios. Um bloco com 2+ exercícios é um conjugado (bi-set, tri-set...).
+    Variáveis: $workout (só na edição), $students, $selectedStudentId (criação), $catalogExercises, $importSessions.
+    $aiReview (opcional): usado na tela de resultado da Avaliação com IA — action, hidden, student_name, plan_name, sessions, submit, pdf_action.
+--}}
+@php
+    $isEdit = isset($workout) && $workout;
+
+    $normalize = function ($ex) {
+        $ex = is_array($ex) ? $ex : $ex->toArray();
+        $video = $ex['video_url'] ?? '';
+        return [
+            'name' => (string) ($ex['name'] ?? ''),
+            'video_url' => (string) $video,
+            'custom_exercise' => isset($ex['custom_exercise']) ? (int) (bool) $ex['custom_exercise'] : (($ex['name'] ?? '') !== '' && ! $video ? 1 : 0),
+            'sets' => (string) ($ex['sets'] ?? ''),
+            'exercise_type' => ($ex['exercise_type'] ?? 'reps') === 'seconds' ? 'seconds' : 'reps',
+            'reps' => (string) ($ex['reps'] ?? ''),
+            'load' => (string) ($ex['load'] ?? ''),
+            'group_key' => (string) ($ex['group_key'] ?? ''),
+            'rest' => preg_replace('/\D/', '', (string) ($ex['rest_time'] ?? '')),
+            'observation' => (string) ($ex['observation'] ?? ''),
+        ];
+    };
+
+    if (is_array(old('days'))) {
+        $initialSessions = collect(old('days'))->values()->map(fn ($d) => [
+            'name' => (string) ($d['name'] ?? ''),
+            'exercises' => collect($d['exercises'] ?? [])->values()->map($normalize)->all(),
+        ])->all();
+    } elseif (isset($aiReview)) {
+        $initialSessions = collect($aiReview['sessions'] ?? [])->values()->map(fn ($d) => [
+            'name' => (string) ($d['name'] ?? ''),
+            'exercises' => collect($d['exercises'] ?? [])->values()->map($normalize)->all(),
+        ])->all();
+    } elseif ($isEdit) {
+        $initialSessions = $workout->days->sortBy('order')->values()->map(fn ($d) => [
+            'name' => $d->name,
+            'exercises' => $d->exercises->sortBy('order')->values()->map($normalize)->all(),
+        ])->all();
+    } else {
+        $initialSessions = [['name' => 'Treino A', 'exercises' => []]];
+    }
+
+    $editorData = [
+        'sessions' => $initialSessions,
+        'catalog' => $catalogExercises ?? [],
+        'imports' => $importSessions ?? [],
+    ];
+    $selectedStudent = old('student_id', $selectedStudentId ?? null);
+@endphp
+
+<style>
+    .wk { max-width: 1120px; margin: 0 auto; padding: 24px 0 48px; display: flex; flex-direction: column; gap: 20px; }
+    .wk-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+    .wk-title { margin-top: 6px; font-size: 28px; font-weight: 800; color: #0b0b12; }
+    .wk-sub { margin-top: 4px; font-size: 14px; color: #6b6b80; }
+    .wk-card { background: #fff; border: 1px solid #ececf3; border-radius: 16px; box-shadow: 0 8px 26px rgba(17, 17, 34, .05); }
+    .wk-card-pad { padding: 22px 24px; }
+    .wk-grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
+    @media (min-width: 768px) { .wk-grid { grid-template-columns: 1fr 1fr; } .wk-span2 { grid-column: span 2; } }
+
+    .wk-sess-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 20px 24px 0; }
+    .wk-sess-title { font-size: 17px; font-weight: 700; color: #33334a; }
+    .wk-link { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; color: #7c3aed; padding: 8px 10px; border-radius: 9px; transition: background .15s; }
+    .wk-link:hover { background: rgba(139, 92, 246, .08); }
+    .wk-link svg { width: 18px; height: 18px; }
+    .wk-link.is-on { background: rgba(139, 92, 246, .12); }
+    .wk-link.danger { color: #e11d48; }
+    .wk-link.danger:hover { background: rgba(225, 29, 72, .07); }
+
+    .wk-tabs { display: flex; align-items: flex-end; gap: 4px; overflow-x: auto; padding: 0 24px; border-bottom: 1px solid #ececf3; margin-top: 14px; }
+    .wk-tab { position: relative; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 12px 14px; font-size: 13px; font-weight: 500; text-transform: uppercase; color: #6b6b80; }
+    .wk-tab button { font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; }
+    .wk-tab:hover { color: #0b0b12; }
+    .wk-tab.is-on { color: #7c3aed; font-weight: 700; }
+    .wk-tab.is-on::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--apx-grad); }
+    .wk-tab .wk-move { width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; background: #f3f3f8; color: #55556a; }
+    .wk-tab .wk-move:hover { background: #e9e5ff; color: #7c3aed; }
+    .wk-tab-add { color: #55556a; }
+
+    .wk-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 18px 24px; }
+    .wk-toolbar-l, .wk-toolbar-r { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .wk-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
+    .wk-btn svg { width: 18px; height: 18px; }
+    .wk-btn-fill { color: #fff; background: var(--apx-grad); box-shadow: 0 6px 18px rgba(99, 102, 241, .3); }
+    .wk-btn-fill:hover { box-shadow: 0 8px 24px rgba(139, 92, 246, .45); }
+    .wk-btn-line { color: #7c3aed; background: #fff; border: 1.5px solid #c4b5fd; }
+    .wk-btn-line:hover { border-color: #8b5cf6; background: #faf8ff; }
+
+    .wk-rename { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 24px 4px; padding: 12px 14px; border-radius: 12px; background: #faf8ff; border: 1px solid #e9e5ff; }
+    .wk-rename .apx-input { max-width: 360px; }
+
+    .wk-blocks { display: flex; flex-direction: column; gap: 14px; padding: 0 24px 24px; }
+    .wk-block { display: flex; border: 1px solid #e6e6ef; border-radius: 12px; overflow: hidden; background: #fff; }
+    .wk-bar { width: 40px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 8px 0; color: #fff; background: linear-gradient(180deg, #22d3ee, #6366f1 55%, #a855f7); }
+    .wk-bar button { width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+    .wk-bar button:hover:not(:disabled) { background: rgba(255, 255, 255, .2); }
+    .wk-bar button:disabled { opacity: .35; cursor: default; }
+    .wk-bar-label { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+    .wk-items { flex: 1; min-width: 0; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+
+    .wk-ex { position: relative; background: #f6f6fa; border-radius: 10px; padding: 12px 14px; display: grid; gap: 12px 16px; grid-template-columns: 1fr; }
+    @media (min-width: 900px) {
+        .wk-ex { grid-template-columns: minmax(0, 2.4fr) minmax(90px, .7fr) minmax(140px, 1fr) 32px; }
+        .wk-ex-row2 { grid-column: 1 / -1; display: grid; gap: 12px 16px; grid-template-columns: minmax(110px, .9fr) minmax(110px, .9fr) minmax(110px, .8fr) minmax(0, 2fr); }
+        .wk-ex-row2.no-load { grid-template-columns: minmax(110px, .9fr) minmax(110px, .8fr) minmax(0, 2.9fr); }
+    }
+    @media (max-width: 899px) { .wk-ex-row2 { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; } .wk-ex-row2 .wk-obs { grid-column: span 2; } }
+    .wk-f label { display: block; font-size: 11.5px; color: #6b6b80; margin-bottom: 3px; }
+    .wk-f label .req { color: #e11d48; }
+    .wk-in { width: 100%; background: transparent; border: 0; border-bottom: 1.5px solid #d6d6e2; padding: 5px 2px 6px; font-size: 15px; color: #0b0b12; border-radius: 0; }
+    .wk-in::placeholder { color: #b0b0c2; }
+    .wk-in:focus { outline: none; border-bottom-color: #8b5cf6; }
+    select.wk-in { appearance: auto; cursor: pointer; }
+    .wk-pick { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border-bottom: 1.5px solid #d6d6e2; padding: 3px 2px 5px; font-size: 15px; color: #0b0b12; min-height: 34px; }
+    .wk-pick:hover { border-bottom-color: #8b5cf6; }
+    .wk-pick img { width: 34px; height: 34px; border-radius: 7px; object-fit: cover; background: #e9e9f1; flex-shrink: 0; }
+    .wk-pick .ph { color: #8b5cf6; font-weight: 600; }
+    .wk-pick .tag { margin-left: auto; font-size: 10.5px; font-weight: 700; color: #b45309; background: #fef3c7; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+    .wk-dots { position: relative; align-self: center; }
+    .wk-dots > button { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #55556a; }
+    .wk-dots > button:hover { background: #e9e9f1; }
+    .wk-menu { position: absolute; right: 0; top: 36px; z-index: 30; min-width: 210px; background: #fff; border: 1px solid #ececf3; border-radius: 12px; box-shadow: 0 16px 40px rgba(17, 17, 34, .16); padding: 6px; }
+    .wk-menu button { display: flex; width: 100%; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px; font-size: 14px; color: #33334a; text-align: left; }
+    .wk-menu button:hover { background: #f3f3f8; }
+    .wk-menu button.danger { color: #e11d48; }
+    .wk-menu svg { width: 16px; height: 16px; }
+
+    .wk-conj { display: flex; align-items: center; gap: 12px; padding: 2px 6px; }
+    .wk-conj::before, .wk-conj::after { content: ""; flex: 1; height: 1px; background: #e6e6ef; }
+    .wk-conj button { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; text-transform: uppercase; color: #7c3aed; padding: 6px 10px; border-radius: 8px; }
+    .wk-conj button:hover { background: rgba(139, 92, 246, .08); }
+    .wk-empty { margin: 0 24px 24px; padding: 28px; text-align: center; border: 1.5px dashed #d9d3fb; border-radius: 12px; color: #6b6b80; font-size: 14px; }
+
+    .wk-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .wk-alert { border: 1px solid rgba(225, 29, 72, .3); background: rgba(225, 29, 72, .06); border-radius: 12px; padding: 12px 16px; font-size: 14px; color: #be123c; }
+
+    .wk-modal-back { position: fixed; inset: 0; z-index: 80; background: rgba(9, 9, 13, .55); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 12px 12px; }
+    .wk-modal { width: 100%; max-width: 580px; max-height: 82vh; display: flex; flex-direction: column; background: #fff; border-radius: 16px; box-shadow: 0 30px 80px rgba(9, 9, 13, .35); overflow: hidden; }
+    .wk-modal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; border-bottom: 1px solid #f0f0f5; font-weight: 700; color: #0b0b12; }
+    .wk-modal-body { padding: 14px 18px; overflow-y: auto; flex: 1; min-height: 0; }
+    .wk-cat-item { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 8px; border-radius: 10px; font-size: 14px; color: #0b0b12; }
+    .wk-cat-item:hover { background: #f5f3ff; }
+    .wk-cat-item img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: #f0f0f5; flex-shrink: 0; }
+    .wk-modal-foot { padding: 14px 18px; border-top: 1px solid #f0f0f5; background: #fcfcfe; }
+    .wk-imp-plan { font-size: 12px; font-weight: 700; color: #8a8aa0; text-transform: uppercase; letter-spacing: .04em; margin: 12px 0 6px; }
+    .wk-imp-sess { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 12px; border: 1px solid #ececf3; border-radius: 10px; margin-bottom: 6px; font-size: 14px; color: #0b0b12; text-align: left; }
+    .wk-imp-sess:hover { border-color: #c4b5fd; background: #faf8ff; }
+    .wk-imp-sess span { font-size: 12px; color: #8a8aa0; }
+    /* Formas de criar o treino (só na criação) */
+    .wk-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .wk-mode { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px; text-align: left; background: #fff; border: 1.5px solid #ececf3; border-radius: 16px; box-shadow: 0 8px 26px rgba(17, 17, 34, .04); color: #0b0b12; cursor: pointer; text-decoration: none; transition: border-color .15s, box-shadow .15s, transform .15s; }
+    .wk-mode:hover { border-color: #c4b5fd; box-shadow: 0 12px 30px rgba(124, 58, 237, .10); transform: translateY(-1px); }
+    .wk-mode.is-on { border-color: #7c3aed; background: linear-gradient(180deg, #faf8ff, #fff); box-shadow: 0 0 0 3px rgba(124, 58, 237, .12); }
+    .wk-mode:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+    .wk-mode-ic { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; color: #fff; background: var(--c); }
+    .wk-mode-ic svg { width: 20px; height: 20px; }
+    .wk-mode b { font-size: 15px; font-weight: 800; }
+    .wk-mode small { font-size: 12.5px; color: #6b6b80; line-height: 1.4; }
+    .wk-mode .wk-mode-go { margin-top: auto; font-size: 12px; font-weight: 700; color: #7c3aed; }
+    .wk-copied { padding: 12px 16px; border-radius: 12px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; font-size: 13.5px; }
+    .wk-copy-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 12px; border: 1px solid #ececf3; border-radius: 12px; margin-bottom: 8px; text-align: left; }
+    .wk-copy-row:hover { border-color: #c4b5fd; background: #faf8ff; }
+    .wk-copy-row strong { display: block; font-size: 14px; color: #0b0b12; }
+    .wk-copy-row span { font-size: 12px; color: #8a8aa0; }
+    .wk-copy-row em { font-style: normal; font-size: 12.5px; font-weight: 700; color: #7c3aed; white-space: nowrap; }
+    @media (max-width: 900px) { .wk-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 520px) { .wk-modes { grid-template-columns: 1fr; } .wk-mode { flex-direction: row; align-items: center; } .wk-mode .wk-mode-go { display: none; } }
+</style>
+
+<script type="application/json" id="wk-data">@json($editorData)</script>
+
+<div class="wk" x-data="workoutEditor(JSON.parse(document.getElementById('wk-data').textContent))" @keydown.escape.window="closeAll()">
+    @unless(isset($aiReview))
+    <div class="wk-head">
+        <div>
+            <span class="apx-eyebrow">Treinos</span>
+            <h1 class="wk-title">{{ $isEdit ? 'Editar treino' : 'Criar treino' }}</h1>
+            <p class="wk-sub">Monte as sessões do treino. Cada sessão vira uma aba para o aluno, igual ao app da academia.</p>
+        </div>
+        <a href="{{ $isEdit ? route('workouts.show', $workout) : route('workouts.index') }}" class="apx-btn apx-btn-line">Cancelar</a>
+    </div>
+    @endunless
+
+    @if(! $isEdit && ! isset($aiReview))
+    {{-- Formas de criar o treino --}}
+    <div class="wk-modes">
+        <button type="button" class="wk-mode" :class="mode === 'novo' && 'is-on'" @click="mode = 'novo'; document.getElementById('wk-form').scrollIntoView({ behavior: 'smooth', block: 'start' })">
+            <span class="wk-mode-ic" style="--c:linear-gradient(135deg,#7c3aed,#a855f7)"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="2.4" d="M12 5v14m7-7H5"/></svg></span>
+            <b>Criar treino novo</b>
+            <small>Monte do zero, exercício por exercício.</small>
+        </button>
+        <button type="button" class="wk-mode" :class="mode === 'copia' && 'is-on'" @click="copyOpen = true" :disabled="!imports.length" title="{{ empty($importSessions) ? 'Você ainda não tem treinos para copiar' : '' }}">
+            <span class="wk-mode-ic" style="--c:linear-gradient(135deg,#0ea5e9,#22d3ee)"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg></span>
+            <b>Copiar de outro aluno</b>
+            <small>{{ empty($importSessions) ? 'Aparece quando você tiver treinos montados.' : 'Puxa um treino que você já montou e ajusta.' }}</small>
+            <span class="wk-mode-go">Escolher treino →</span>
+        </button>
+        <a href="{{ route('personal.ai-assessment.index') }}" class="wk-mode" @click.prevent="goWithStudent($el.href, 'student_id')">
+            <span class="wk-mode-ic" style="--c:linear-gradient(135deg,#ec4899,#f97316)"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z"/></svg></span>
+            <b>Criar com IA</b>
+            <small>A IA monta o treino com os dados do aluno (e fotos, se quiser).</small>
+            <span class="wk-mode-go">Abrir Avaliação com IA →</span>
+        </a>
+        <a href="{{ route('personal.library.index', 'treinos') }}" class="wk-mode" @click.prevent="goWithStudent($el.href, 'aluno')">
+            <span class="wk-mode-ic" style="--c:linear-gradient(135deg,#10b981,#84cc16)"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg></span>
+            <b>Treino da biblioteca</b>
+            <small>Modelos prontos e os que você salvou.</small>
+            <span class="wk-mode-go">Abrir Biblioteca →</span>
+        </a>
+    </div>
+    <div class="wk-copied" x-show="copiedFrom" x-cloak style="display:none">
+        Treino copiado de <b x-text="copiedFrom"></b>. Confira o aluno, ajuste o que precisar e salve.
+    </div>
+    @endif
+
+    @if($errors->any())
+        <div class="wk-alert">{{ $errors->first() }}</div>
+    @endif
+    <div class="wk-alert" x-show="error" x-text="error" style="display:none"></div>
+
+    <form id="wk-form" action="{{ isset($aiReview) ? $aiReview['action'] : ($isEdit ? route('workouts.update', $workout) : route('workouts.store')) }}" method="POST" @submit="checkBeforeSubmit($event)" style="display:flex;flex-direction:column;gap:20px;">
+        @csrf
+        @if($isEdit) @method('PUT') @endif
+
+        @if(isset($aiReview))
+            @foreach($aiReview['hidden'] ?? [] as $hName => $hValue)
+                <input type="hidden" name="{{ $hName }}" value="{{ $hValue }}">
+            @endforeach
+            <div class="wk-card wk-card-pad">
+                <div class="wk-grid">
+                    <div>
+                        <label class="apx-label">Aluno</label>
+                        <input type="text" class="apx-input" value="{{ $aiReview['student_name'] }}" disabled style="background:#f6f6fa;color:#6b6b80;">
+                    </div>
+                    <div>
+                        <label class="apx-label" for="wk-plan-name">Nome do treino <span class="req">*</span></label>
+                        <input id="wk-plan-name" type="text" name="workout_name" value="{{ old('workout_name', $aiReview['plan_name']) }}" class="apx-input" required maxlength="255">
+                    </div>
+                </div>
+            </div>
+        @else
+        {{-- Dados do treino --}}
+        @php
+            // Treinos ativos de cada aluno (a partir de agora o aluno pode ter vários ativos ao mesmo tempo)
+            $activeByStudent = $isEdit ? [] : \App\Models\WorkoutPlan::whereIn('student_id', $students->pluck('id'))->where('is_active', true)
+                ->orderBy('name')->get(['student_id', 'name'])->groupBy('student_id')->map(fn ($g) => $g->pluck('name')->values())->all();
+        @endphp
+        <div class="wk-card wk-card-pad" x-data="{ aluno: @js((string) ($selectedStudent ?? '')), ativos: @js((object) $activeByStudent) }">
+            <div class="wk-grid">
+                <div>
+                    <label class="apx-label">Aluno <span class="req">*</span></label>
+                    @if($isEdit)
+                        <input type="text" class="apx-input" value="{{ $workout->student->name ?? '' }}" disabled style="background:#f6f6fa;color:#6b6b80;">
+                    @else
+                        <select name="student_id" required class="apx-input" x-model="aluno">
+                            <option value="">Selecione um aluno...</option>
+                            @foreach($students as $student)
+                                <option value="{{ $student->id }}" @selected((string) $selectedStudent === (string) $student->id)>{{ $student->name }}</option>
+                            @endforeach
+                        </select>
+                    @endif
+                </div>
+                <div>
+                    <label class="apx-label">Nome do treino <span class="req">*</span></label>
+                    <input type="text" name="name" value="{{ old('name', $isEdit ? $workout->name : '') }}" class="apx-input" placeholder="Ex.: Hipertrofia iniciante" required maxlength="255">
+                </div>
+                <div class="wk-span2">
+                    <label class="apx-label">Objetivo principal</label>
+                    <input type="text" name="goal" value="{{ old('goal', $isEdit ? $workout->goal : '') }}" class="apx-input" placeholder="Ex.: Ganho de massa muscular" maxlength="255">
+                </div>
+            </div>
+            @unless($isEdit)
+                <template x-if="aluno && ativos[aluno] && ativos[aluno].length">
+                    <div style="margin-top:16px;padding:14px 16px;border-radius:12px;background:linear-gradient(135deg,rgba(34,211,238,.08),rgba(168,85,247,.08));border:1px solid #e9e5ff;">
+                        <p style="font-size:13.5px;color:#33334a;">
+                            Este aluno já tem <b x-text="ativos[aluno].length === 1 ? '1 treino ativo' : ativos[aluno].length + ' treinos ativos'"></b>:
+                            <span x-text="ativos[aluno].join(', ')" style="font-weight:600;color:#6d28d9;"></span>.
+                            O novo treino entra <b>junto</b> com eles, e o aluno escolhe qual fazer.
+                        </p>
+                        <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;font-weight:600;color:#33334a;cursor:pointer;">
+                            <input type="checkbox" name="deactivate_others" value="1" @checked(old('deactivate_others')) style="width:16px;height:16px;accent-color:#7c3aed;">
+                            Inativar os outros treinos dele ao salvar (o aluno fica só com este)
+                        </label>
+                    </div>
+                </template>
+            @endunless
+        </div>
+        @endif
+
+        {{-- Sessões do treino --}}
+        <div class="wk-card">
+            <div class="wk-sess-head">
+                <span class="wk-sess-title">Sessões do treino</span>
+                <div style="display:flex;gap:4px;">
+                    <button type="button" class="wk-link" :class="reorder && 'is-on'" @click="reorder = !reorder" x-show="sessions.length > 1">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+                        <span x-text="reorder ? 'Pronto' : 'Reordenar'"></span>
+                    </button>
+                    @if(isset($aiReview['pdf_action']))
+                        <button type="button" class="wk-link" onclick="(function(f){var a=f.action,t=f.target;f.action=@js($aiReview['pdf_action']);f.target='_blank';f.submit();f.action=a;f.target=t;})(document.getElementById('wk-form'))">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                            Exportar PDF
+                        </button>
+                    @elseif($isEdit)
+                        <a href="{{ route('workouts.pdf', $workout) }}" target="_blank" class="wk-link">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                            Imprimir
+                        </a>
+                    @endif
+                </div>
+            </div>
+
+            <div class="wk-tabs">
+                <template x-for="(s, si) in sessions" :key="s.uid">
+                    <div class="wk-tab" :class="si === active && 'is-on'">
+                        <button type="button" x-show="reorder" class="wk-move" @click="moveSession(si, -1)" :disabled="si === 0" title="Mover para a esquerda">‹</button>
+                        <button type="button" @click="active = si; renaming = false" x-text="s.name || ('Sessão ' + (si + 1))"></button>
+                        <button type="button" x-show="reorder" class="wk-move" @click="moveSession(si, 1)" :disabled="si === sessions.length - 1" title="Mover para a direita">›</button>
+                    </div>
+                </template>
+                <button type="button" class="wk-tab wk-tab-add" @click="addSession()">+ Sessão</button>
+            </div>
+
+            <div class="wk-toolbar">
+                <div class="wk-toolbar-l">
+                    <button type="button" class="wk-btn wk-btn-fill" @click="addBlock()">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="2.4" d="M12 5v14m7-7H5"/></svg>
+                        Adicionar exercício
+                    </button>
+                    <button type="button" class="wk-btn wk-btn-line" @click="importOpen = true" x-show="imports.length">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M12 8v8m4-4H8"/></svg>
+                        Importar sessão
+                    </button>
+                </div>
+                <div class="wk-toolbar-r">
+                    <button type="button" class="wk-link" @click="startRename()">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                        Renomear
+                    </button>
+                    <button type="button" class="wk-link" @click="duplicateSession()">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                        Duplicar
+                    </button>
+                    <button type="button" class="wk-link danger" @click="removeSession()" x-show="sessions.length > 1">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        Remover
+                    </button>
+                </div>
+            </div>
+
+            <div class="wk-rename" x-show="renaming" style="display:none">
+                <input type="text" class="apx-input" x-model="renameValue" x-ref="renameInput" list="wk-session-names" maxlength="120" placeholder="Ex.: Posterior e glúteo" @keydown.enter.prevent="saveRename()">
+                <button type="button" class="wk-btn wk-btn-fill" @click="saveRename()">Salvar nome</button>
+                <button type="button" class="wk-link" @click="renaming = false">Cancelar</button>
+            </div>
+            <datalist id="wk-session-names">
+                <option value="Treino A"><option value="Treino B"><option value="Treino C"><option value="Treino D">
+                <option value="Superiores"><option value="Inferiores"><option value="Posterior e glúteo"><option value="Quadríceps">
+                <option value="Peito e tríceps"><option value="Costas e bíceps"><option value="Ombros"><option value="Braços">
+                <option value="Full body"><option value="Abdômen e core"><option value="Cardio">
+            </datalist>
+
+            <template x-if="current() && current().blocks.length === 0">
+                <div class="wk-empty">Nenhum exercício nesta sessão ainda. Clique em <strong>Adicionar exercício</strong>.</div>
+            </template>
+
+            <div class="wk-blocks" x-show="current() && current().blocks.length">
+                <template x-for="(b, bi) in (current() ? current().blocks : [])" :key="b.uid">
+                    <div class="wk-block">
+                        <div class="wk-bar">
+                            <button type="button" @click="moveBlock(bi, -1)" :disabled="bi === 0" title="Subir">
+                                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" d="M12 19V5m-6 6l6-6 6 6"/></svg>
+                            </button>
+                            <span class="wk-bar-label" x-text="blockLabel(b)"></span>
+                            <button type="button" @click="moveBlock(bi, 1)" :disabled="bi === current().blocks.length - 1" title="Descer">
+                                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" d="M12 5v14m6-6l-6 6-6-6"/></svg>
+                            </button>
+                        </div>
+                        <div class="wk-items">
+                            <template x-for="(ex, ei) in b.items" :key="ex.uid">
+                                <div class="wk-ex">
+                                    <div class="wk-f">
+                                        <label>Exercício <span class="req">*</span></label>
+                                        <button type="button" class="wk-pick" @click="openPicker(bi, ei)">
+                                            <template x-if="ex.video_url"><img :src="ex.video_url" alt="" loading="lazy"></template>
+                                            <span x-show="ex.name" x-text="ex.name"></span>
+                                            <span x-show="!ex.name" class="ph">Escolher exercício…</span>
+                                            <span class="tag" x-show="ex.name && ex.custom_exercise">Sem vídeo</span>
+                                        </button>
+                                    </div>
+                                    <div class="wk-f">
+                                        <label>Quant. séries <span class="req">*</span></label>
+                                        <input type="text" inputmode="numeric" maxlength="3" class="wk-in" x-model="ex.sets" placeholder="3">
+                                    </div>
+                                    <div class="wk-f">
+                                        <label>Tipo de exercício <span class="req">*</span></label>
+                                        <select class="wk-in" x-model="ex.exercise_type">
+                                            <option value="reps">Repetições</option>
+                                            <option value="seconds">Segundos</option>
+                                        </select>
+                                    </div>
+                                    <div class="wk-dots" @click.outside="menu = null">
+                                        <button type="button" @click="menu = (menu === ex.uid ? null : ex.uid)" title="Mais opções">
+                                            <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+                                        </button>
+                                        <div class="wk-menu" x-show="menu === ex.uid" style="display:none">
+                                            <button type="button" @click="openPicker(bi, ei); menu = null">
+                                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                                Trocar exercício
+                                            </button>
+                                            <button type="button" @click="duplicateExercise(bi, ei); menu = null">
+                                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                                                Duplicar
+                                            </button>
+                                            <button type="button" x-show="b.items.length > 1" @click="splitExercise(bi, ei); menu = null">
+                                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101M6 6l12 12"/></svg>
+                                                Tirar do conjugado
+                                            </button>
+                                            <button type="button" class="danger" @click="removeExercise(bi, ei); menu = null">
+                                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                                Remover
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div class="wk-ex-row2" :class="ex.exercise_type === 'seconds' && 'no-load'">
+                                        <div class="wk-f">
+                                            <label x-text="ex.exercise_type === 'seconds' ? 'Segundos' : 'Repetições'"></label>
+                                            <input type="text" class="wk-in" maxlength="60" x-model="ex.reps" :placeholder="ex.exercise_type === 'seconds' ? '60/60/60' : '12/10/8'">
+                                        </div>
+                                        <div class="wk-f" x-show="ex.exercise_type !== 'seconds'">
+                                            <label>Carga (kg)</label>
+                                            <input type="text" class="wk-in" maxlength="60" x-model="ex.load" placeholder="20/22/24">
+                                        </div>
+                                        <div class="wk-f">
+                                            <label>Intervalo (seg)</label>
+                                            <input type="text" inputmode="numeric" maxlength="4" class="wk-in" x-model="ex.rest" placeholder="60" @input="ex.rest = ex.rest.replace(/\D/g, '')">
+                                        </div>
+                                        <div class="wk-f wk-obs">
+                                            <label>Observações</label>
+                                            <input type="text" class="wk-in" maxlength="500" x-model="ex.observation" placeholder="Ex.: drop set na última, unilateral">
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                            <div class="wk-conj">
+                                <button type="button" @click="addConjugate(bi)">
+                                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="2.4" d="M12 5v14m7-7H5"/></svg>
+                                    Exercício conjugado
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        {{-- Campos enviados ao servidor (todas as sessões, na ordem da tela) --}}
+        <div style="display:none">
+            <template x-for="(s, si) in sessions" :key="'h' + s.uid">
+                <div>
+                    <input type="hidden" :name="'days[' + si + '][name]'" :value="s.name">
+                    <template x-for="(row, ri) in flat(s)" :key="'h' + row.ex.uid">
+                        <div>
+                            <input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][name]'" :value="row.ex.name">
+                            <input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][custom_exercise]'" :value="row.ex.custom_exercise ? 1 : 0">
+                            <input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][video_url]'" :value="row.ex.video_url">
+                            <input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][sets]'" :value="row.ex.sets">
+                            <input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][exercise_type]'" :value="row.ex.exercise_type">
+                            <input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][reps]'" :value="row.ex.reps">
+                            <input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][load]'" :value="row.ex.exercise_type === 'seconds' ? '' : row.ex.load">
+                            <input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][rest_time]'" :value="row.ex.rest">
+                            <input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][observation]'" :value="row.ex.observation">
+                            <input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][group_key]'" :value="row.group">
+                        </div>
+                    </template>
+                </div>
+            </template>
+        </div>
+
+        <div class="wk-foot">
+            <span class="wk-sub" style="margin:0;" x-text="summary()"></span>
+            <button type="submit" class="apx-btn apx-btn-primary">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M5 13l4 4L19 7"/></svg>
+                {{ isset($aiReview) ? ($aiReview['submit'] ?? 'Salvar treino') : ($isEdit ? 'Salvar alterações' : 'Salvar treino') }}
+            </button>
+        </div>
+    </form>
+
+    {{-- Escolher exercício --}}
+    <div class="wk-modal-back" x-show="picker" style="display:none" @click.self="picker = null">
+        <div class="wk-modal">
+            <div class="wk-modal-head">
+                Escolher exercício
+                <button type="button" class="wk-link" @click="picker = null">Fechar</button>
+            </div>
+            <div style="padding:14px 18px 0;">
+                <input type="text" class="apx-input" x-model="query" x-ref="pickerSearch" placeholder="Buscar exercício… (ex.: supino, agachamento)">
+            </div>
+            <div class="wk-modal-body">
+                <template x-for="item in filteredCatalog()" :key="item.name">
+                    <button type="button" class="wk-cat-item" @click="applyCatalog(item)">
+                        <img :src="item.media_url" alt="" loading="lazy">
+                        <span x-text="item.name"></span>
+                    </button>
+                </template>
+                <p x-show="filteredCatalog().length === 0" class="wk-sub" style="padding:10px 4px;">Nenhum exercício do catálogo com esse nome. Use o campo abaixo para criar um personalizado.</p>
+            </div>
+            <div class="wk-modal-foot">
+                <label class="apx-label">Exercício personalizado <span style="font-weight:400;color:#8a8aa0;">(fica sem vídeo demonstrativo)</span></label>
+                <div style="display:flex;gap:8px;">
+                    <input type="text" class="apx-input" x-model="customName" placeholder="Nome do exercício" @keydown.enter.prevent="applyCustom()">
+                    <button type="button" class="wk-btn wk-btn-fill" @click="applyCustom()">Usar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Copiar treino inteiro de outro aluno --}}
+    <div class="wk-modal-back" x-show="copyOpen" style="display:none" @click.self="copyOpen = false">
+        <div class="wk-modal">
+            <div class="wk-modal-head">
+                Copiar treino de outro aluno
+                <button type="button" class="wk-link" @click="copyOpen = false">Fechar</button>
+            </div>
+            <div class="wk-modal-body">
+                <p class="wk-sub" style="margin:0 0 10px;">O treino inteiro (todas as sessões, séries, cargas e vídeos) vem para cá. Depois é só ajustar e salvar para o aluno novo.</p>
+                <input type="search" class="apx-input" x-model="copyQ" placeholder="Buscar por aluno ou nome do treino…" style="margin-bottom:10px;">
+                <template x-for="(plan, pi) in imports.filter(p => !copyQ || p.label.toLowerCase().includes(copyQ.toLowerCase()))" :key="'c' + pi">
+                    <button type="button" class="wk-copy-row" @click="copyPlan(plan)">
+                        <div>
+                            <strong x-text="plan.name || plan.label"></strong>
+                            <span x-text="(plan.student ? plan.student + ' · ' : '') + plan.sessions.length + (plan.sessions.length === 1 ? ' sessão' : ' sessões')"></span>
+                        </div>
+                        <em>Copiar</em>
+                    </button>
+                </template>
+            </div>
+        </div>
+    </div>
+
+    {{-- Importar sessão de outro treino --}}
+    <div class="wk-modal-back" x-show="importOpen" style="display:none" @click.self="importOpen = false">
+        <div class="wk-modal">
+            <div class="wk-modal-head">
+                Importar sessão de outro treino
+                <button type="button" class="wk-link" @click="importOpen = false">Fechar</button>
+            </div>
+            <div class="wk-modal-body">
+                <p class="wk-sub" style="margin:0 0 4px;">A sessão escolhida é copiada para este treino. Depois é só ajustar.</p>
+                <template x-for="(plan, pi) in imports" :key="'p' + pi">
+                    <div>
+                        <p class="wk-imp-plan" x-text="plan.label"></p>
+                        <template x-for="(sess, sj) in plan.sessions" :key="'s' + pi + '-' + sj">
+                            <button type="button" class="wk-imp-sess" @click="importSession(sess)">
+                                <strong x-text="sess.name"></strong>
+                                <span x-text="sess.exercises.length + (sess.exercises.length === 1 ? ' exercício' : ' exercícios')"></span>
+                            </button>
+                        </template>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function workoutEditor(data) {
+    let seq = 0;
+    const uid = () => 'u' + (++seq) + '_' + Date.now().toString(36);
+    const blankEx = () => ({ uid: uid(), name: '', video_url: '', custom_exercise: 0, sets: '', exercise_type: 'reps', reps: '', load: '', rest: '', observation: '' });
+    const copyEx = (ex) => Object.assign(blankEx(), {
+        name: ex.name || '', video_url: ex.video_url || '', custom_exercise: ex.custom_exercise ? 1 : (ex.name && !ex.video_url ? 1 : 0),
+        sets: ex.sets || '', exercise_type: ex.exercise_type === 'seconds' ? 'seconds' : 'reps', reps: ex.reps || '',
+        load: ex.load || '', rest: String(ex.rest ?? ex.rest_time ?? '').replace(/\D/g, ''), observation: ex.observation || '',
+    });
+    // Lista plana -> blocos: exercícios seguidos com a mesma chave viram um conjugado.
+    const toBlocks = (list) => {
+        const blocks = [];
+        (list || []).forEach((raw) => {
+            const key = raw.group_key || '';
+            const last = blocks[blocks.length - 1];
+            if (key && last && last.key === key) last.items.push(copyEx(raw));
+            else blocks.push({ uid: uid(), key, items: [copyEx(raw)] });
+        });
+        return blocks;
+    };
+    const toSession = (s) => ({ uid: uid(), name: s.name || '', blocks: toBlocks(s.exercises) });
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+    const sessions = (data.sessions || []).map(toSession);
+    if (!sessions.length) sessions.push({ uid: uid(), name: 'Treino A', blocks: [] });
+
+    return {
+        sessions,
+        catalog: Array.isArray(data.catalog) ? data.catalog : [],
+        imports: Array.isArray(data.imports) ? data.imports : [],
+        active: 0,
+        reorder: false,
+        renaming: false,
+        renameValue: '',
+        menu: null,
+        picker: null,
+        query: '',
+        customName: '',
+        importOpen: false,
+        copyOpen: false,
+        copyQ: '',
+        copiedFrom: '',
+        mode: 'novo',
+        error: '',
+
+        current() { return this.sessions[this.active]; },
+        closeAll() { this.picker = null; this.importOpen = false; this.copyOpen = false; this.menu = null; this.renaming = false; },
+        blockLabel(b) { return ({ 1: '', 2: 'Bi-set', 3: 'Tri-set' })[b.items.length] ?? 'Circuito'; },
+
+        // Sessões
+        addSession() {
+            const used = this.sessions.map(s => s.name);
+            let name = 'Treino ' + letters[this.sessions.length % 26];
+            for (const l of letters) { if (!used.includes('Treino ' + l)) { name = 'Treino ' + l; break; } }
+            this.sessions.push({ uid: uid(), name, blocks: [] });
+            this.active = this.sessions.length - 1;
+            this.addBlock();
+        },
+        moveSession(i, dir) {
+            const j = i + dir;
+            if (j < 0 || j >= this.sessions.length) return;
+            const [s] = this.sessions.splice(i, 1);
+            this.sessions.splice(j, 0, s);
+            if (this.active === i) this.active = j; else if (this.active === j) this.active = i;
+        },
+        startRename() {
+            this.renameValue = this.current().name;
+            this.renaming = true;
+            this.$nextTick(() => this.$refs.renameInput && this.$refs.renameInput.select());
+        },
+        saveRename() {
+            const v = (this.renameValue || '').trim();
+            if (v) this.current().name = v.slice(0, 120);
+            this.renaming = false;
+        },
+        duplicateSession() {
+            const s = this.current();
+            const copy = { uid: uid(), name: (s.name + ' (cópia)').slice(0, 120), blocks: s.blocks.map(b => ({ uid: uid(), key: '', items: b.items.map(copyEx) })) };
+            this.sessions.splice(this.active + 1, 0, copy);
+            this.active += 1;
+        },
+        removeSession() {
+            if (this.sessions.length < 2) return;
+            if (!confirm('Remover a sessão "' + (this.current().name || 'sem nome') + '" e todos os exercícios dela?')) return;
+            this.sessions.splice(this.active, 1);
+            this.active = Math.max(0, this.active - 1);
+        },
+        importSession(sess) {
+            const s = toSession(sess);
+            const cur = this.current();
+            const curEmpty = cur && cur.blocks.every(b => b.items.every(e => !e.name));
+            if (curEmpty) { s.name = cur.name && !/^Treino [A-Z]$/.test(cur.name) ? cur.name : s.name; this.sessions.splice(this.active, 1, s); }
+            else { this.sessions.push(s); this.active = this.sessions.length - 1; }
+            this.importOpen = false;
+        },
+
+        // Criar treino: copiar o treino inteiro de outro aluno / ir para IA ou Biblioteca com o aluno escolhido
+        copyPlan(plan) {
+            const hasWork = this.sessions.some(s => s.blocks.some(b => b.items.some(e => e.name)));
+            if (hasWork && !confirm('Trocar o que você já montou aqui pelo treino "' + (plan.name || plan.label) + '"?')) return;
+            const list = (plan.sessions || []).map(toSession);
+            if (!list.length) return;
+            this.sessions = list;
+            this.active = 0;
+            const nameIn = document.querySelector('#wk-form input[name=name]');
+            const goalIn = document.querySelector('#wk-form input[name=goal]');
+            if (nameIn && !nameIn.value.trim() && plan.name) nameIn.value = plan.name.replace(/\s+[–-]\s+[^–-]+$/, '');
+            if (goalIn && !goalIn.value.trim() && plan.goal) goalIn.value = plan.goal;
+            this.copiedFrom = (plan.name || '') + (plan.student ? ' (' + plan.student + ')' : '');
+            this.mode = 'copia';
+            this.copyOpen = false;
+            this.$nextTick(() => document.getElementById('wk-form').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+        },
+        goWithStudent(url, param) {
+            const sel = document.querySelector('#wk-form select[name=student_id]');
+            const id = sel ? sel.value : '';
+            window.location.href = id ? url + (url.includes('?') ? '&' : '?') + param + '=' + encodeURIComponent(id) : url;
+        },
+
+        // Exercícios
+        addBlock() {
+            const b = { uid: uid(), key: '', items: [blankEx()] };
+            this.current().blocks.push(b);
+            this.openPicker(this.current().blocks.length - 1, 0);
+        },
+        addConjugate(bi) {
+            const b = this.current().blocks[bi];
+            b.items.push(blankEx());
+            this.openPicker(bi, b.items.length - 1);
+        },
+        moveBlock(i, dir) {
+            const list = this.current().blocks;
+            const j = i + dir;
+            if (j < 0 || j >= list.length) return;
+            const [b] = list.splice(i, 1);
+            list.splice(j, 0, b);
+        },
+        duplicateExercise(bi, ei) {
+            const b = this.current().blocks[bi];
+            b.items.splice(ei + 1, 0, copyEx(b.items[ei]));
+        },
+        splitExercise(bi, ei) {
+            const list = this.current().blocks;
+            const [ex] = list[bi].items.splice(ei, 1);
+            list.splice(bi + 1, 0, { uid: uid(), key: '', items: [ex] });
+        },
+        removeExercise(bi, ei) {
+            const list = this.current().blocks;
+            list[bi].items.splice(ei, 1);
+            if (!list[bi].items.length) list.splice(bi, 1);
+        },
+
+        // Catálogo
+        openPicker(bi, ei) {
+            this.picker = { bi, ei };
+            this.query = '';
+            this.customName = '';
+            this.$nextTick(() => this.$refs.pickerSearch && this.$refs.pickerSearch.focus());
+        },
+        pickerTarget() {
+            if (!this.picker) return null;
+            const b = this.current().blocks[this.picker.bi];
+            return b ? b.items[this.picker.ei] : null;
+        },
+        filteredCatalog() {
+            const norm = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+            const q = norm(this.query).trim();
+            const list = q ? this.catalog.filter(i => norm(i.name).includes(q)) : this.catalog;
+            return list.slice(0, 150);
+        },
+        applyCatalog(item) {
+            const ex = this.pickerTarget();
+            if (ex) { ex.name = item.name; ex.video_url = item.media_url || ''; ex.custom_exercise = 0; }
+            this.picker = null;
+        },
+        applyCustom() {
+            const name = (this.customName || '').trim();
+            if (!name) return;
+            const ex = this.pickerTarget();
+            if (ex) { ex.name = name.slice(0, 120); ex.video_url = ''; ex.custom_exercise = 1; }
+            this.picker = null;
+        },
+
+        // Envio
+        flat(s) {
+            const rows = [];
+            s.blocks.forEach(b => {
+                const items = b.items.filter(e => e.name);
+                items.forEach(ex => rows.push({ ex, group: items.length > 1 ? b.uid : '' }));
+            });
+            return rows;
+        },
+        summary() {
+            const n = this.sessions.reduce((t, s) => t + this.flat(s).length, 0);
+            return this.sessions.length + (this.sessions.length === 1 ? ' sessão' : ' sessões') + ' · ' + n + (n === 1 ? ' exercício' : ' exercícios');
+        },
+        checkBeforeSubmit(e) {
+            this.error = '';
+            for (let i = 0; i < this.sessions.length; i++) {
+                const s = this.sessions[i];
+                if (!(s.name || '').trim()) { this.active = i; this.error = 'Dê um nome para a sessão ' + (i + 1) + ' (botão Renomear).'; break; }
+                if (!this.flat(s).length) { this.active = i; this.error = 'A sessão "' + s.name + '" está sem exercícios. Adicione pelo menos um ou remova a sessão.'; break; }
+            }
+            if (this.error) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+        },
+    };
+}
+</script>

@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Support\BillingDigest;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+/** Lembrete das mensalidades no WhatsApp do personal: configuração e link "mandar mensagem pronta". */
+class BillingReminderController extends Controller
+{
+    /** POST /personal/financeiro/lembrete: liga/desliga e salva a chave Pix. */
+    public function settings(Request $request)
+    {
+        $user = Auth::user();
+        abort_unless($user->role === 'personal', 403);
+
+        $v = $request->validate([
+            'pix_key' => 'nullable|string|max:140',
+            'billing_digest' => 'nullable|boolean',
+        ]);
+        $user->forceFill([
+            'pix_key' => trim((string) ($v['pix_key'] ?? '')) ?: null,
+            'billing_digest' => $request->boolean('billing_digest'),
+        ])->save();
+
+        return back()->with('success', $user->billing_digest
+            ? 'Lembrete das mensalidades ligado. No dia do vencimento de cada aluno, o Apex te avisa de manhã no WhatsApp.'
+            : 'Lembrete das mensalidades desligado.');
+    }
+
+    /** POST /personal/aviso-sem-treinar: liga/desliga o aviso de aluno sem treinar no WhatsApp. */
+    public function inactivityAlert(Request $request)
+    {
+        $user = Auth::user();
+        abort_unless($user->role === 'personal', 403);
+        $user->forceFill(['inactivity_alert' => $request->boolean('on')])->save();
+
+        return back()->with('success', $user->inactivity_alert
+            ? 'Aviso ligado: quando um aluno ativo ficar 5 e 10 dias sem treinar, o Apex te avisa no WhatsApp de manhã.'
+            : 'Aviso de aluno sem treinar desligado.');
+    }
+
+    /** POST /personal/resumo-treinos: liga/desliga o resumo das 20h com quem treinou. */
+    public function workoutSummary(Request $request)
+    {
+        $user = Auth::user();
+        abort_unless($user->role === 'personal', 403);
+        $user->forceFill(['workout_summary' => $request->boolean('on')])->save();
+
+        return back()->with('success', $user->workout_summary
+            ? 'Resumo ligado: às 20h o Apex te manda no WhatsApp quem treinou no dia.'
+            : 'Resumo dos treinos desligado.');
+    }
+
+    /** GET /cobrar/{kind}/{id}/{sig}: abre o WhatsApp na conversa com o aluno, com a mensagem pronta. */
+    public function message(string $kind, int $id, string $sig)
+    {
+        $url = BillingDigest::resolve($kind, $id, $sig);
+        abort_unless($url, 404);
+
+        return redirect()->away($url);
+    }
+}

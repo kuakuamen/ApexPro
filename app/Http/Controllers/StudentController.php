@@ -31,14 +31,8 @@ class StudentController extends Controller
 
     private function calculateDietTotalCalories(DietPlan $diet): int
     {
-        $total = 0.0;
-        foreach ($diet->meals as $meal) {
-            foreach ($meal->foods as $food) {
-                $total += $this->parseCaloriesValue($food->calories);
-            }
-        }
-
-        return (int) round($total);
+        // Mesma conta da tela da dieta ("1.200 kcal" = 1200)
+        return (int) round(\App\Support\Nutrition::sumMeals($diet->meals)['kcal']);
     }
 
     private function resolveCurrentWorkoutDay(WorkoutPlan $workout, int $studentId): array
@@ -119,7 +113,7 @@ class StudentController extends Controller
         return [$currentDay, $currentDayNumber];
     }
 
-    public function dashboard()
+    public function dashboard(Request $request)
     {
         /** @var \App\Models\User $user */
         $user = Auth::user();
@@ -131,15 +125,13 @@ class StudentController extends Controller
 
         $professional = $professionalStudent ? $professionalStudent->professional : null;
 
-        // Último treino ativo
-        $activeWorkout = $user->workoutPlans()
+        // O aluno pode ter vários treinos ativos (ex.: "Treino de férias") e escolhe qual fazer.
+        $activeWorkouts = $user->workoutPlans()
             ->where('is_active', true)
+            ->with('days.exercises')
             ->latest()
-            ->first();
-            
-        if ($activeWorkout) {
-            $activeWorkout->load('days.exercises');
-        }
+            ->get();
+        $activeWorkout = $this->chosenWorkout($request, $user->id, $activeWorkouts);
 
         $currentWorkoutDay = null;
         $currentWorkoutDayNumber = null;
@@ -158,11 +150,32 @@ class StudentController extends Controller
             ? $this->calculateDietTotalCalories($activeDiet)
             : null;
 
-        // Histórico de peso (últimos 5 registros)
+        // Histórico de peso (as 5 avaliações mais recentes, da mais antiga para a mais nova)
         $weightHistory = $user->measurements()
-            ->orderBy('date', 'asc')
+            ->orderByDesc('date')
+            ->orderByDesc('id')
             ->take(5)
-            ->get();
+            ->get()
+            ->reverse()
+            ->values();
+        $lastMeasurement = $weightHistory->last();
+        $prevMeasurement = $weightHistory->count() > 1 ? $weightHistory[$weightHistory->count() - 2] : null;
+        $weightDelta = ($lastMeasurement?->weight && $prevMeasurement?->weight)
+            ? round((float) $lastMeasurement->weight - (float) $prevMeasurement->weight, 1)
+            : null;
+
+        // Próxima refeição do dia (pelo horário); sem horário, a primeira
+        $nextMeal = null;
+        if ($activeDiet && $activeDiet->meals->isNotEmpty()) {
+            $nowTime = now('America/Sao_Paulo')->format('H:i');
+            $meals = $activeDiet->meals->sortBy(fn ($m) => [$m->order ?? 0, $m->id])->values();
+            $nextMeal = $meals->filter(fn ($m) => $m->time && \Carbon\Carbon::parse($m->time)->format('H:i') >= $nowTime)
+                ->sortBy(fn ($m) => \Carbon\Carbon::parse($m->time)->format('H:i'))
+                ->first() ?? $meals->first();
+        }
+
+        $professional = $professional ?? \App\Support\StudentContext::professional($user);
+        $whatsappUrl = \App\Support\StudentContext::whatsappUrl($professional, 'Oi ' . \App\Support\StudentContext::firstName($professional) . ', tudo bem? Tenho uma dúvida sobre o treino.');
 
         // Dias da semana com atividade (lun-dom da semana atual)
         $weekStart = Carbon::now()->startOfWeek(Carbon::MONDAY);
@@ -202,11 +215,51 @@ class StudentController extends Controller
             : null;
 
         return view('student.dashboard', compact(
-            'user', 'professional', 'activeWorkout', 'activeDiet', 'activeDietTotalCalories', 'weightHistory',
+            'user', 'professional', 'activeWorkout', 'activeWorkouts', 'activeDiet', 'activeDietTotalCalories', 'weightHistory',
             'logsThisWeek', 'weekDaysWorked', 'totalWorkoutDays',
             'streak', 'lastTrainingDate', 'lastTrainingDaysAgo',
-            'currentWorkoutDay', 'currentWorkoutDayNumber'
+            'currentWorkoutDay', 'currentWorkoutDayNumber',
+            'lastMeasurement', 'weightDelta', 'nextMeal', 'whatsappUrl'
         ));
+    }
+
+    /**
+     * Qual treino ativo aparece na tela inicial do aluno:
+     * 1) o que ele escolheu agora (?treino=ID), 2) o último que escolheu/começou,
+     * 3) o último em que marcou exercício, 4) o mais novo.
+     */
+    private function chosenWorkout(Request $request, int $studentId, $activeWorkouts): ?WorkoutPlan
+    {
+        if ($activeWorkouts->isEmpty()) {
+            return null;
+        }
+        $byId = $activeWorkouts->keyBy('id');
+
+        $asked = (int) $request->query('treino', 0);
+        if ($asked && $byId->has($asked)) {
+            $request->session()->put('student_workout_choice', $asked);
+            return $byId[$asked];
+        }
+
+        $saved = (int) $request->session()->get('student_workout_choice', 0);
+        if ($saved && $byId->has($saved)) {
+            return $byId[$saved];
+        }
+
+        if ($activeWorkouts->count() > 1) {
+            $lastPlanId = WorkoutLog::where('workout_logs.student_id', $studentId)
+                ->join('exercises', 'exercises.id', '=', 'workout_logs.exercise_id')
+                ->join('workout_days', 'workout_days.id', '=', 'exercises.workout_day_id')
+                ->whereIn('workout_days.workout_plan_id', $byId->keys())
+                ->orderByDesc('workout_logs.date')
+                ->orderByDesc('workout_logs.id')
+                ->value('workout_days.workout_plan_id');
+            if ($lastPlanId && $byId->has((int) $lastPlanId)) {
+                return $byId[(int) $lastPlanId];
+            }
+        }
+
+        return $activeWorkouts->first();
     }
 
     public function activeWorkout(Request $request, WorkoutPlan $workout, WorkoutDay $day)
@@ -217,6 +270,9 @@ class StudentController extends Controller
         // Garante que o treino pertence ao aluno
         abort_if($workout->student_id !== $user->id, 403);
         abort_if($day->workout_plan_id !== $workout->id, 404);
+
+        // O treino que o aluno começou passa a ser o da tela inicial
+        $request->session()->put('student_workout_choice', $workout->id);
 
         $day->load('exercises');
 
@@ -241,7 +297,63 @@ class StudentController extends Controller
             $startExerciseId = $day->exercises->first()?->id;
         }
 
-        return view('student.active-workout', compact('workout', 'day', 'todayLogs', 'startExerciseId'));
+        // O que o aluno fez da última vez em cada exercício (carga × reps), para servir de referência
+        $exerciseIds = $day->exercises->pluck('id')->all();
+        $lastSets = WorkoutLog::where('student_id', $user->id)
+            ->whereIn('exercise_id', $exerciseIds)
+            ->whereDate('date', '<', $todayDate)
+            ->whereNotNull('sets_data')
+            ->orderByDesc('date')->orderByDesc('id')
+            ->get(['exercise_id', 'date', 'sets_data'])
+            ->unique('exercise_id')
+            ->keyBy('exercise_id');
+        $todaySets = WorkoutLog::where('student_id', $user->id)
+            ->whereIn('exercise_id', $exerciseIds)
+            ->whereDate('date', $todayDate)
+            ->get(['exercise_id', 'sets_data'])
+            ->keyBy('exercise_id');
+
+        $groupSizes = $day->exercises->pluck('group_key')->filter()->countBy();
+        $plan = $day->exercises->values()->map(function ($ex) use ($lastSets, $todaySets, $groupSizes, $todayLogs) {
+            $media = $ex->embed_video_url ?? $ex->video_url;
+            $last = $lastSets->get($ex->id);
+            $doneToday = in_array($ex->id, $todayLogs);
+
+            return [
+                'id' => $ex->id,
+                'name' => $ex->name,
+                'observation' => $ex->observation,
+                'seconds' => $ex->isSeconds(),
+                'rest' => \App\Support\SetPlan::restSeconds($ex->rest_time),
+                'rest_label' => \App\Support\SetPlan::restLabel($ex->rest_time),
+                'group' => $ex->group_key ? ([2 => 'Bi-set', 3 => 'Tri-set'][$groupSizes[$ex->group_key] ?? 0] ?? 'Circuito') : null,
+                'media' => $media,
+                'media_type' => \App\Support\SetPlan::isImage($media) ? 'image' : (preg_match('/\.(mp4|webm|ogg)(\?|$)/i', (string) $media) ? 'video' : ($media ? 'iframe' : null)),
+                'done_today' => $doneToday,
+                'rows' => collect(\App\Support\SetPlan::rows($ex))->map(function ($r, $i) use ($todaySets, $ex, $doneToday) {
+                    $saved = $todaySets->get($ex->id)?->sets_data[$i] ?? null;
+
+                    return [
+                        'n' => $r['n'],
+                        'target_reps' => $r['reps'],
+                        'target_load' => $r['load'],
+                        'kg' => $saved['kg'] ?? (preg_match('/^\d+([.,]\d+)?$/', (string) $r['load']) ? $r['load'] : ''),
+                        'reps' => $saved['reps'] ?? (preg_match('/^\d+$/', (string) $r['reps']) ? $r['reps'] : ''),
+                        'done' => $doneToday,
+                    ];
+                })->all(),
+                'last' => $last ? [
+                    'date' => \Carbon\Carbon::parse($last->date)->format('d/m'),
+                    'sets' => collect($last->sets_data)->filter(fn ($s) => ($s['kg'] ?? '') !== '' || ($s['reps'] ?? '') !== '')
+                        ->map(fn ($s) => trim(($s['kg'] !== '' ? $s['kg'] . ' kg' : '') . (($s['reps'] ?? '') !== '' ? ' × ' . $s['reps'] : ''), ' ×'))
+                        ->values()->all(),
+                ] : null,
+            ];
+        });
+
+        $professional = \App\Support\StudentContext::professional($user);
+
+        return view('student.active-workout', compact('workout', 'day', 'todayLogs', 'startExerciseId', 'plan', 'professional'));
     }
 
     public function progress()
@@ -295,13 +407,45 @@ class StudentController extends Controller
             ->whereYear('date', Carbon::now()->year)
             ->distinct('date')->count('date');
 
-        // Última medida corporal
-        $latestMeasurement = $user->measurements()->orderByDesc('date')->first();
+        // Avaliações (mais recente primeiro) e gráfico de peso (até 12 pontos, em ordem de data)
+        $measurements = $user->measurements()->orderByDesc('date')->orderByDesc('id')->get();
+        $latestMeasurement = $measurements->first();
+        $weightPoints = $measurements->filter(fn ($m) => (float) $m->weight > 0)->take(12)->reverse()->values()
+            ->map(fn ($m) => ['date' => $m->date?->format('d/m') ?? '', 'value' => (float) $m->weight]);
+
+        // Antes e depois: primeira e última avaliação com foto de frente
+        $withPhoto = $measurements->filter(fn ($m) => ! empty($m->photo_front));
+        $photoAfter = $withPhoto->first();
+        $photoBefore = $withPhoto->count() > 1 ? $withPhoto->last() : null;
+
+        $professional = \App\Support\StudentContext::professional($user);
 
         return view('student.progress', compact(
             'user', 'weeklyStats', 'totalWorkouts', 'streak',
-            'bestStreak', 'thisMonthCount', 'latestMeasurement'
+            'bestStreak', 'thisMonthCount', 'latestMeasurement',
+            'measurements', 'weightPoints', 'photoBefore', 'photoAfter', 'professional'
         ));
+    }
+
+    /** O aluno baixa o resultado de uma avaliação dele (com a marca do personal). */
+    public function measurementPdf(BodyMeasurement $measurement)
+    {
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+        abort_unless((int) $measurement->student_id === (int) $user->id, 403);
+
+        $professional = ($measurement->professional_id ? \App\Models\User::find($measurement->professional_id) : null)
+            ?? \App\Support\StudentContext::professional($user);
+
+        $r = \App\Support\AssessmentResult::build($measurement, $professional?->id);
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('personal.measurements.result-pdf', [
+            'r' => $r,
+            'professional' => $professional ?? $user,
+            'generatedAt' => now()->timezone('America/Sao_Paulo'),
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->download('minha-avaliacao-' . ($measurement->date?->format('Y-m-d') ?? now()->format('Y-m-d')) . '.pdf');
     }
 
     public function profile()
@@ -309,14 +453,13 @@ class StudentController extends Controller
         /** @var \App\Models\User $user */
         $user = Auth::user();
 
-        $professionalStudent = ProfessionalStudent::where('student_id', $user->id)
-            ->with('professional')->first();
-        $professional = $professionalStudent?->professional;
+        $professional = \App\Support\StudentContext::professional($user);
+        $whatsappUrl = \App\Support\StudentContext::whatsappUrl($professional, 'Oi ' . \App\Support\StudentContext::firstName($professional) . ', tudo bem?');
         $latestMeasurement = $user->measurements()->orderByDesc('date')->first();
         $totalWorkouts = WorkoutLog::where('student_id', $user->id)
             ->distinct('date')->count('date');
 
-        return view('student.profile', compact('user', 'professional', 'latestMeasurement', 'totalWorkouts'));
+        return view('student.profile', compact('user', 'professional', 'latestMeasurement', 'totalWorkouts', 'whatsappUrl'));
     }
 
     public function updatePhoto(Request $request)
@@ -337,37 +480,9 @@ class StudentController extends Controller
         return back()->with('success', 'Foto atualizada com sucesso!');
     }
 
-    /**
-     * Tela de Evolução com Gráficos Completos.
-     */
+    /** A antiga tela de evolução virou a página Evolução (student.progress). */
     public function evolution()
     {
-        /** @var \App\Models\User $user */
-        $user = Auth::user();
-
-        // Busca todas as medidas ordenadas por data
-        $measurements = $user->measurements()
-            ->orderBy('date', 'asc')
-            ->get();
-
-        // Prepara dados para os gráficos
-        $dates = $measurements->pluck('date')->map(fn($d) => $d->format('d/m/Y'));
-        $weights = $measurements->pluck('weight');
-        $bodyFats = $measurements->pluck('body_fat');
-        $muscleMasses = $measurements->pluck('muscle_mass');
-        
-        // Medidas específicas
-        $waists = $measurements->pluck('waist');
-        $abdomens = $measurements->pluck('abdomen');
-
-        return view('student.evolution', compact(
-            'measurements', 
-            'dates', 
-            'weights', 
-            'bodyFats', 
-            'muscleMasses',
-            'waists',
-            'abdomens'
-        ));
+        return redirect()->route('student.progress');
     }
 }

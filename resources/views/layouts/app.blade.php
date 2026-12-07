@@ -58,6 +58,13 @@
         .numInputWrapper span { border-color:rgba(100,116,139,.3); }
         .numInputWrapper span svg path { fill:#94a3b8; }
     </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+    @include('layouts.partials.apx-theme')
+    @if(auth()->check() && auth()->user()->role === 'aluno')
+        @include('layouts.partials.student-theme')
+    @endif
 
     <!-- Meta Pixel -->
     <script>
@@ -77,7 +84,16 @@
     /></noscript>
     <!-- End Meta Pixel -->
 </head>
-<body class="{{ auth()->check() && auth()->user()->role === 'aluno' ? '' : (auth()->check() ? 'bg-personal-dark' : 'bg-stone-100') }} font-sans antialiased" style="{{ auth()->check() && auth()->user()->role === 'aluno' ? 'background:#0d0f1a;' : '' }}" x-data="{ sidebarOpen: false }">
+@php
+    $apxIsPersonal = auth()->check() && auth()->user()->role === 'personal';
+    $apxIsStudent = auth()->check() && auth()->user()->role === 'aluno';
+    $apxLight = trim($__env->yieldContent('theme')) === 'light';
+    $apxSub = $apxIsPersonal ? auth()->user()->professionalSubscription : null;
+    $apxPendingReactivation = $apxSub && $apxSub->status === 'pending' && ! empty($apxSub->asaas_subscription_id);
+    $apxShowPixRenew = $apxSub && in_array($apxSub->status, ['active', 'overdue'])
+        && ($apxSub->last_payment_method === 'pix' || ($apxSub->expires_at && $apxSub->expires_at->diffInDays(now(), false) >= -7));
+@endphp
+<body class="{{ $apxIsStudent ? 'apx-student' : (auth()->check() ? 'bg-personal-dark' : 'bg-stone-100') }} {{ $apxIsPersonal ? 'apx-personal' : '' }} {{ $apxLight ? 'apx-light' : '' }} font-sans antialiased" x-data="{ sidebarOpen: false }">
     <div class="flex h-screen overflow-hidden">
         
            <!-- Backdrop (Click outside to close) -->
@@ -89,14 +105,14 @@
              x-transition:leave="transition-opacity ease-linear duration-300"
              x-transition:leave-start="opacity-100"
              x-transition:leave-end="opacity-0"
-               class="fixed inset-0 bg-black/60 lg:bg-black/20 z-40"
+               class="apx-backdrop fixed inset-0 bg-black/60 lg:bg-black/20 z-40"
              x-cloak>
         </div>
         
         <!-- Sidebar (Desktop: Fixa / Mobile: Off-canvas) -->
          <aside x-cloak :class="sidebarOpen ? 'translate-x-0 pointer-events-auto' : '-translate-x-full pointer-events-none'"
              @keydown.escape.window="sidebarOpen = false"
-             class="fixed inset-y-0 left-0 z-50 w-64 bg-[#0b1220]/95 backdrop-blur-sm text-stone-100 transition-transform duration-500 ease-in-out flex flex-col shadow-2xl border-r"
+             class="apx-sidebar fixed inset-y-0 left-0 z-50 w-64 bg-[#0b1220]/95 backdrop-blur-sm text-stone-100 transition-transform duration-500 ease-in-out flex flex-col shadow-2xl border-r"
              style="border-right-color: rgba(51, 65, 85, 0.65);">
             
             @php
@@ -109,15 +125,19 @@
             @endphp
             
             <!-- Logo Area -->
-            <div class="flex items-center justify-center h-20 border-b bg-[#0b1220] px-4" style="border-bottom-color: rgba(51, 65, 85, 0.65);">
-                <a href="{{ $logoRoute }}" class="group flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 to-purple-600 flex items-center justify-center shadow-lg shadow-cyan-500/20 group-hover:scale-110 transition-transform duration-300">
-                        <span class="font-bold text-white text-lg">A</span>
-                    </div>
-                    <span class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-purple-500">ApexPro</span>
+            <div class="apx-logo">
+                <a href="{{ $logoRoute }}" class="flex items-center gap-3">
+                    <span class="apx-logo-mark">A</span>
+                    <span class="apx-logo-text">ApexPro</span>
                 </a>
             </div>
 
+            @if($apxIsPersonal)
+            <nav class="apx-nav">
+                @include('layouts.partials.personal-nav')
+            </nav>
+            @include('layouts.partials.personal-account')
+            @else
             <!-- Navigation Links -->
             <nav class="flex-1 px-3 py-5 space-y-2 overflow-y-auto hide-scrollbar">
                 
@@ -232,14 +252,18 @@
                 </div>
             </div>
             @endif
+            @endif {{-- fim: menu de aluno/nutri --}}
         </aside>
+        @if($apxIsPersonal)
+            @include('layouts.partials.personal-subscription-modals')
+        @endif
 
         <!-- Main Content Wrapper -->
-           <div class="flex-1 flex flex-col overflow-hidden transition-all duration-500 ease-in-out"
+           <div class="apx-main flex-1 flex flex-col overflow-hidden transition-all duration-500 ease-in-out"
                :style="sidebarOpen ? 'margin-left: 16rem; width: calc(100% - 16rem);' : 'margin-left: 0; width: 100%;'">
 
             <!-- Top Bar (hidden for aluno on mobile — they use bottom nav) -->
-            <header class="h-14 shrink-0 items-center border-b bg-zinc-950/85 backdrop-blur-sm px-3 md:px-4
+            <header class="apx-topbar h-14 shrink-0 items-center border-b bg-zinc-950/85 backdrop-blur-sm px-3 md:px-4
                 {{ auth()->check() && auth()->user()->role === 'aluno' ? 'hidden md:flex' : 'flex' }}"
                 style="border-bottom-color: rgba(51, 65, 85, 0.65);">
                 <button x-show="!sidebarOpen" x-cloak @click.stop="sidebarOpen = !sidebarOpen" class="w-10 h-10 flex items-center justify-center rounded-md text-stone-100 bg-zinc-900/70 hover:bg-cyan-950/60 focus:outline-none">
@@ -256,28 +280,23 @@
         </div>
     </div>
 
-    {{-- Bottom Navigation (aluno mobile only) --}}
-    @if(auth()->check() && auth()->user()->role === 'aluno')
-    <nav class="fixed bottom-0 left-0 right-0 z-50 md:hidden"
-         style="background:rgba(11,18,32,0.97);border-top:1px solid rgba(51,65,85,0.45);backdrop-filter:blur(20px);padding-bottom:env(safe-area-inset-bottom);">
-        <div class="flex items-center justify-around h-16">
-            @php
-                $navItems = [
-                    ['route' => 'student.dashboard',  'label' => 'Início',   'emoji' => '🏠', 'match' => 'student.dashboard'],
-                    ['route' => 'workouts.index',      'label' => 'Treino',   'emoji' => '💪', 'match' => 'workouts.*'],
-                    ['route' => 'diets.index',   'label' => 'Dieta', 'emoji' => '🥗', 'match' => 'diets.*'],
-                    ['route' => 'student.progress',    'label' => 'Progresso','emoji' => '🏆', 'match' => 'student.progress'],
-                    ['route' => 'student.profile',     'label' => 'Perfil',   'emoji' => '👤', 'match' => 'student.profile'],
-                ];
-            @endphp
-            @foreach($navItems as $item)
-            @php $active = request()->routeIs($item['match']); @endphp
-            <a href="{{ route($item['route']) }}"
-               class="flex flex-col items-center justify-center gap-1 flex-1 py-2 transition-all"
-               style="color:{{ $active ? '#60a5fa' : '#475569' }};">
-                <span style="font-size:22px;line-height:1;filter:{{ $active ? 'none' : 'grayscale(0.4) opacity(0.7)' }};">{{ $item['emoji'] }}</span>
-                <span style="font-size:10px;font-weight:700;letter-spacing:0.02em;">{{ $item['label'] }}</span>
-            </a>
+    {{-- Menu de baixo do app do aluno (celular e computador) --}}
+    @if($apxIsStudent)
+    <nav class="st-nav" aria-label="Menu do aluno">
+        <div class="st-nav-in">
+            @foreach([
+                ['student.dashboard', 'Início', 'home', ['student.dashboard']],
+                ['workouts.index', 'Treino', 'barbell', ['workouts.*', 'student.workout.*']],
+                ['diets.index', 'Dieta', 'salad', ['diets.*']],
+                ['student.ranking', 'Ranking', 'trophy', ['student.ranking']],
+                ['student.progress', 'Evolução', 'chart', ['student.progress', 'student.evolution']],
+                ['student.profile', 'Perfil', 'user', ['student.profile']],
+            ] as [$navRoute, $navLabel, $navIcon, $navMatch])
+                @php $navOn = request()->routeIs(...$navMatch); @endphp
+                <a href="{{ route($navRoute) }}" class="{{ $navOn ? 'on' : '' }}" @if($navOn) aria-current="page" @endif>
+                    {!! \App\Support\StIcon::svg($navIcon, 'st-i', $navOn ? 2.3 : 1.9) !!}
+                    {{ $navLabel }}
+                </a>
             @endforeach
         </div>
     </nav>

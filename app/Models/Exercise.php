@@ -12,11 +12,25 @@ class Exercise extends Model
         'name',
         'sets',
         'reps',
+        'exercise_type',
+        'load',
+        'group_key',
         'rest_time',
         'observation',
         'video_url',
         'order',
     ];
+
+    public function isSeconds(): bool
+    {
+        return $this->exercise_type === 'seconds';
+    }
+
+    /** "Repetições" ou "Segundos", para mostrar ao lado do valor. */
+    public function amountLabel(): string
+    {
+        return $this->isSeconds() ? 'Segundos' : 'Repetições';
+    }
 
     public function day(): BelongsTo
     {

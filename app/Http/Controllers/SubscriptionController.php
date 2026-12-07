@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Rules\Cpf;
 use App\Services\AsaasService;
 use App\Services\MercadoPagoService;
+use App\Support\ApexPlans;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -133,86 +134,37 @@ class SubscriptionController extends Controller
         $this->loadPlans();
     }
 
+    /**
+     * Plano único (mensal/anual). Se o admin cadastrou planos ativos no banco,
+     * eles substituem os padrões; senão valem os de ApexPlans.
+     */
     private function loadPlans(): void
     {
+        $this->plans = ApexPlans::defaults();
+
         try {
             $dbPlans = \App\Models\PlanConfig::where('is_active', true)->get();
             if ($dbPlans->isNotEmpty()) {
+                $this->plans = [];
                 foreach ($dbPlans as $plan) {
-                    $this->plans[$plan->plan_id] = [
+                    $this->plans[$plan->plan_id] = ApexPlans::decorate([
                         'id'               => $plan->plan_id,
                         'name'             => $plan->name,
                         'price'            => (float) $plan->effectivePrice(),
                         'original_price'   => (float) $plan->price,
-                        'max_students'     => $plan->max_students,
+                        'max_students'     => (int) $plan->max_students,
                         'color'            => $plan->color,
                         'features'         => $plan->features,
                         'discount_percent' => $plan->hasActiveDiscount() ? $plan->discount_percent : null,
-                    ];
+                    ]);
                 }
             }
         } catch (\Throwable $e) {
-            // fallback to hardcoded plans
+            // sem tabela/banco: mantém os planos padrão
         }
     }
 
-    protected $plans = [
-        'plan_starter' => [
-            'id'           => 'plan_starter',
-            'name'         => 'Starter',
-            'price'        => 3.00,
-            'max_students' => 15,
-            'color'        => '#3b82f6',
-            'features'     => [
-                'AtÃ© 15 alunos ativos',
-                'PrescriÃ§Ã£o de treinos completa',
-                'Medidas e avaliaÃ§Ãµes corporais',
-                'Acompanhamento de evoluÃ§Ã£o com grÃ¡ficos',
-                'App exclusivo para o aluno',
-                'GeraÃ§Ã£o de treinos com IA',
-                'AvaliaÃ§Ã£o postural com IA',
-                'Suporte por e-mail',
-            ],
-        ],
-        'plan_pro' => [
-            'id'           => 'plan_pro',
-            'name'         => 'Pro',
-            'price'        => 4.00,
-            'max_students' => 50,
-            'color'        => '#8b5cf6',
-            'features'     => [
-                'AtÃ© 50 alunos ativos',
-                'PrescriÃ§Ã£o de treinos completa',
-                'Medidas e avaliaÃ§Ãµes corporais',
-                'Acompanhamento de evoluÃ§Ã£o com grÃ¡ficos',
-                'App exclusivo para o aluno',
-                'Controle financeiro dos alunos',
-                'GeraÃ§Ã£o de treinos com IA',
-                'AvaliaÃ§Ã£o postural com IA',
-                'RelatÃ³rios em PDF e Excel',
-                'Suporte prioritÃ¡rio',
-            ],
-        ],
-        'plan_elite' => [
-            'id'           => 'plan_elite',
-            'name'         => 'Elite',
-            'price'        => 5.00,
-            'max_students' => 100,
-            'color'        => '#f59e0b',
-            'features'     => [
-                'A partir de 100 alunos ativos',
-                'PrescriÃ§Ã£o de treinos completa',
-                'Medidas e avaliaÃ§Ãµes corporais',
-                'Acompanhamento de evoluÃ§Ã£o com grÃ¡ficos',
-                'App exclusivo para o aluno',
-                'Controle financeiro dos alunos',
-                'GeraÃ§Ã£o de treinos com IA',
-                'AvaliaÃ§Ã£o postural com IA',
-                'RelatÃ³rios em PDF e Excel',
-                'Suporte VIP exclusivo',
-            ],
-        ],
-    ];
+    protected $plans = [];
 
     public function index()
     {
@@ -607,7 +559,7 @@ class SubscriptionController extends Controller
             'items' => [[
                 'name' => 'Plano ' . $plan['name'] . ' - ApexPro AI',
                 'description' => $paymentMethod === 'credit_card'
-                    ? 'Assinatura recorrente mensal'
+                    ? 'Assinatura recorrente ' . ($plan['cycle_label'] ?? 'mensal')
                     : 'Pagamento via PIX',
                 'quantity' => 1,
                 'value' => $plan['price'],
@@ -626,7 +578,7 @@ class SubscriptionController extends Controller
 
         if ($paymentMethod === 'credit_card') {
             $payload['subscription'] = [
-                'cycle' => 'MONTHLY',
+                'cycle' => ApexPlans::cycle($plan['id'] ?? null),
                 'nextDueDate' => $nextDueAt->format('Y-m-d H:i:s'),
             ];
         }
@@ -734,13 +686,14 @@ class SubscriptionController extends Controller
         }
     }
 
-    public function activateSubscriptionPublic(SubscriptionTransaction $transaction, int $days = 30): void
+    public function activateSubscriptionPublic(SubscriptionTransaction $transaction, ?int $days = null): void
     {
         $subscription = $transaction->subscription;
         if (!$subscription) {
             return;
         }
 
+        $days ??= ApexPlans::periodDays($subscription->plan_id);
         $now = Carbon::now();
 
         $updateData = [
@@ -848,6 +801,7 @@ class SubscriptionController extends Controller
             }
             return redirect()->route('personal.dashboard')
                 ->with('success', 'Pagamento confirmado! Bem-vindo ao ApexPro.')
+                ->with('apex_welcome', true)
                 ->with('pixel_purchase', [
                     'value' => (float) ($transaction->amount ?? $transaction->subscription?->price ?? 0),
                     'plan'  => $transaction->subscription?->plan_name ?? '',

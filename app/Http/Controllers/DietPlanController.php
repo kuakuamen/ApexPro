@@ -11,6 +11,8 @@ use App\Services\DietAiService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use App\Support\Nutrition;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
@@ -73,7 +75,7 @@ class DietPlanController extends Controller
             ->exists();
     }
 
-    private function defaultAnamnesis(): array
+    protected function defaultAnamnesis(): array
     {
         return [
             'main_goal' => '',
@@ -106,7 +108,7 @@ class DietPlanController extends Controller
         ];
     }
 
-    private function anamnesisOptions(): array
+    protected function anamnesisOptions(): array
     {
         return [
             'goalOptions' => [
@@ -130,7 +132,7 @@ class DietPlanController extends Controller
         ];
     }
 
-    private function anamnesisRules(): array
+    protected function anamnesisRules(): array
     {
         return [
             'anamnesis' => 'nullable|array',
@@ -167,7 +169,7 @@ class DietPlanController extends Controller
         ];
     }
 
-    private function normalizeNumericValue(mixed $value, int $decimals = 2): string
+    protected function normalizeNumericValue(mixed $value, int $decimals = 2): string
     {
         if ($value === null || $value === '') {
             return '';
@@ -181,7 +183,7 @@ class DietPlanController extends Controller
         return rtrim(rtrim($formatted, '0'), '.');
     }
 
-    private function normalizeHeightToCm(mixed $height): string
+    protected function normalizeHeightToCm(mixed $height): string
     {
         if ($height === null || $height === '' || !is_numeric($height)) {
             return '';
@@ -196,7 +198,7 @@ class DietPlanController extends Controller
         return $this->normalizeNumericValue($heightCm, 1);
     }
 
-    private function normalizeAnamnesis(array $anamnesis): array
+    protected function normalizeAnamnesis(array $anamnesis): array
     {
         $normalized = $this->defaultAnamnesis();
 
@@ -266,7 +268,7 @@ class DietPlanController extends Controller
         return $normalized;
     }
 
-    private function hasMeaningfulAnamnesis(array $anamnesis): bool
+    protected function hasMeaningfulAnamnesis(array $anamnesis): bool
     {
         foreach ($anamnesis as $value) {
             if (is_array($value) && !empty($value)) {
@@ -281,7 +283,7 @@ class DietPlanController extends Controller
         return false;
     }
 
-    private function buildStudentAnamnesisSeed(User $professional, User $student): array
+    protected function buildStudentAnamnesisSeed(User $professional, User $student): array
     {
         $seed = $this->defaultAnamnesis();
 
@@ -351,7 +353,7 @@ class DietPlanController extends Controller
         $search = trim((string) $request->query('q', ''));
 
         if ($this->canManageDiets($user)) {
-            $dietsQuery = DietPlan::with(['student', 'nutritionist'])
+            $dietsQuery = DietPlan::with(['student', 'nutritionist', 'meals.foods'])
                 ->where('nutritionist_id', $user->id);
 
             if ($search !== '') {
@@ -371,7 +373,15 @@ class DietPlanController extends Controller
                 ->get();
         }
 
-        return view('diets.index', compact('diets', 'search'));
+        // Alunos do personal que ainda não têm dieta ativa (atalho para criar).
+        $studentsWithoutDiet = collect();
+        if ($user->role === 'personal') {
+            $withActive = DietPlan::where('nutritionist_id', $user->id)->where('is_active', true)->pluck('student_id');
+            $studentsWithoutDiet = $user->students()->where('users.is_active', true)
+                ->whereNotIn('users.id', $withActive)->orderBy('name')->get(['users.id', 'users.name']);
+        }
+
+        return view('diets.index', compact('diets', 'search', 'studentsWithoutDiet'));
     }
 
     /**
@@ -386,6 +396,12 @@ class DietPlanController extends Controller
             abort(403, 'Apenas profissionais podem criar dietas.');
         }
 
+        return view('diets.create', $this->dietFormData($user));
+    }
+
+    /** Dados do formulário de dieta (criar e editar). */
+    private function dietFormData(User $user, ?DietPlan $diet = null): array
+    {
         $students = $user->students()->orderBy('name')->get();
         $canUseDietAi = $user->role === 'personal';
         $studentContactMap = $students
@@ -411,27 +427,169 @@ class DietPlanController extends Controller
             $studentAnamnesisSeed[(string) $student->id] = $this->buildStudentAnamnesisSeed($user, $student);
         }
 
-        $selectedStudentId = (string) old('student_id', '');
+        $selectedStudentId = (string) old('student_id', $diet ? $diet->student_id : request()->query('student_id', ''));
         $initialAnamnesis = old('anamnesis');
 
         if (!is_array($initialAnamnesis)) {
-            if ($selectedStudentId !== '' && isset($studentAnamnesisSeed[$selectedStudentId])) {
+            if ($diet && is_array($diet->anamnesis)) {
+                $initialAnamnesis = array_merge($this->defaultAnamnesis(), $diet->anamnesis);
+            } elseif ($selectedStudentId !== '' && isset($studentAnamnesisSeed[$selectedStudentId])) {
                 $initialAnamnesis = $studentAnamnesisSeed[$selectedStudentId];
             } else {
                 $initialAnamnesis = $this->defaultAnamnesis();
             }
         }
 
-        return view('diets.create', compact(
+        $editMeals = null;
+        if ($diet) {
+            $diet->loadMissing('meals.foods');
+            $editMeals = $diet->meals->sortBy('order')->values()->map(fn ($meal) => [
+                'name' => $meal->name,
+                'time' => $meal->time ? \Carbon\Carbon::parse($meal->time)->format('H:i') : '',
+                'foods' => $meal->foods->map(fn ($food) => [
+                    'name' => $food->name,
+                    'quantity' => $food->quantity,
+                    'calories' => $food->calories,
+                    'protein' => $food->protein,
+                    'carbs' => $food->carbs,
+                    'fat' => $food->fat,
+                    'observation' => $food->observation,
+                ])->values()->all(),
+            ])->all();
+        }
+
+        return compact(
             'students',
             'canUseDietAi',
             'studentContactMap',
             'anamnesisShareLinkMap',
             'studentAnamnesisSeed',
-            'initialAnamnesis'
-        ));
+            'initialAnamnesis',
+            'diet',
+            'editMeals'
+        );
     }
 
+    /** Regras das refeições/alimentos (criar e editar). */
+    private function mealRules(): array
+    {
+        return [
+            'name' => 'required|string|max:255',
+            'goal' => 'nullable|string|max:255',
+            'initial_kcal' => 'nullable|numeric|min:600|max:10000',
+            'meals' => 'required|array|min:1',
+            'meals.*.name' => 'required|string|max:120',
+            'meals.*.time' => 'nullable',
+            'meals.*.foods' => 'required|array|min:1',
+            'meals.*.foods.*.name' => 'required|string|max:160',
+            'meals.*.foods.*.quantity' => 'required|string|max:80',
+            'meals.*.foods.*.calories' => 'nullable|string|max:20',
+            'meals.*.foods.*.protein' => 'nullable|string|max:20',
+            'meals.*.foods.*.carbs' => 'nullable|string|max:20',
+            'meals.*.foods.*.fat' => 'nullable|string|max:20',
+            'meals.*.foods.*.observation' => 'nullable|string',
+        ];
+    }
+
+    /** Grava refeições e alimentos (com kcal e macros). */
+    private function saveMeals(DietPlan $plan, array $meals): void
+    {
+        foreach (array_values($meals) as $mealIndex => $mealData) {
+            $time = trim((string) ($mealData['time'] ?? ''));
+            $meal = $plan->meals()->create([
+                'name' => $mealData['name'],
+                'time' => $time !== '' ? $time : null,
+                'order' => $mealIndex,
+            ]);
+
+            foreach (array_values($mealData['foods']) as $foodData) {
+                $meal->foods()->create(array_merge([
+                    'name' => $foodData['name'],
+                    'quantity' => $foodData['quantity'],
+                    'observation' => $foodData['observation'] ?? null,
+                ], Nutrition::cleanFood($foodData)));
+            }
+        }
+    }
+
+    /** Monta goal/anamnese a partir do formulário (mesma regra do cadastro). */
+    private function goalAndAnamnesis(array $validated): array
+    {
+        $anamnesis = $this->normalizeAnamnesis($validated['anamnesis'] ?? []);
+
+        $goal = trim((string) ($validated['goal'] ?? ''));
+        if ($goal === '' && $anamnesis['main_goal'] !== '') {
+            $goal = $anamnesis['main_goal'];
+        }
+        if (($validated['initial_kcal'] ?? null) !== null && $anamnesis['kcal_day'] === '') {
+            $anamnesis['kcal_day'] = $this->normalizeNumericValue($validated['initial_kcal'], 0);
+        }
+        if ($goal !== '') {
+            $anamnesis['main_goal'] = $goal;
+        }
+
+        return [$goal, $anamnesis];
+    }
+
+    public function edit(DietPlan $diet)
+    {
+        /** @var User $user */
+        $user = Auth::user();
+        if (!$this->canManageDiets($user) || (int) $user->id !== (int) $diet->nutritionist_id) {
+            abort(403);
+        }
+
+        return view('diets.create', $this->dietFormData($user, $diet));
+    }
+
+    public function update(Request $request, DietPlan $diet)
+    {
+        /** @var User $user */
+        $user = Auth::user();
+        if (!$this->canManageDiets($user) || (int) $user->id !== (int) $diet->nutritionist_id) {
+            abort(403);
+        }
+
+        $validated = $request->validate(array_merge($this->mealRules(), $this->anamnesisRules()));
+        [$goal, $anamnesis] = $this->goalAndAnamnesis($validated);
+
+        DB::transaction(function () use ($diet, $validated, $goal, $anamnesis) {
+            $diet->update([
+                'name' => $validated['name'],
+                'goal' => $goal !== '' ? $goal : null,
+                'anamnesis' => $this->hasMeaningfulAnamnesis($anamnesis) ? $anamnesis : $diet->anamnesis,
+            ]);
+            $diet->meals()->each(fn ($meal) => $meal->delete()); // apaga os alimentos junto (cascade)
+            $this->saveMeals($diet, $validated['meals']);
+        });
+
+        return redirect()->route('diets.show', $diet)->with('success', 'Dieta atualizada!');
+    }
+
+    /**
+     * Calcula kcal e macros de alimentos que o personal digitou (botão "Calcular" na edição).
+     * Não conta no limite diário de IA: é uma consulta pequena, com limite por minuto na rota.
+     */
+    public function estimateFoods(Request $request, DietAiService $dietAiService): JsonResponse
+    {
+        /** @var User $user */
+        $user = Auth::user();
+        if (!$this->canManageDiets($user)) {
+            return response()->json(['message' => 'Sem permissao.'], 403);
+        }
+
+        $validated = $request->validate([
+            'foods' => 'required|array|min:1|max:40',
+            'foods.*.name' => 'required|string|max:160',
+            'foods.*.quantity' => 'nullable|string|max:80',
+        ]);
+
+        try {
+            return response()->json(['foods' => $dietAiService->estimateFoods($validated['foods'])]);
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 503);
+        }
+    }
     /**
      * Exibe formulario publico (link assinado) para aluno preencher anamnese.
      */
@@ -545,63 +703,27 @@ class DietPlanController extends Controller
             abort(403, 'Este aluno nao esta vinculado a voce.');
         }
 
-        $validated = $request->validate(array_merge([
-            'student_id' => 'required|exists:users,id',
-            'name' => 'required|string|max:255',
-            'goal' => 'nullable|string|max:255',
-            'initial_kcal' => 'nullable|numeric|min:600|max:10000',
-            'meals' => 'required|array|min:1',
-            'meals.*.name' => 'required|string',
-            'meals.*.time' => 'nullable',
-            'meals.*.foods' => 'required|array|min:1',
-            'meals.*.foods.*.name' => 'required|string',
-            'meals.*.foods.*.quantity' => 'required|string',
-            'meals.*.foods.*.calories' => 'nullable|string',
-            'meals.*.foods.*.observation' => 'nullable|string',
-        ], $this->anamnesisRules()));
+        $validated = $request->validate(array_merge(
+            ['student_id' => 'required|exists:users,id'],
+            $this->mealRules(),
+            $this->anamnesisRules()
+        ));
+        [$goal, $anamnesis] = $this->goalAndAnamnesis($validated);
 
-        $anamnesis = $this->normalizeAnamnesis($validated['anamnesis'] ?? []);
-
-        $goal = trim((string) ($validated['goal'] ?? ''));
-        if ($goal === '' && $anamnesis['main_goal'] !== '') {
-            $goal = $anamnesis['main_goal'];
-        }
-
-        if (($validated['initial_kcal'] ?? null) !== null && $anamnesis['kcal_day'] === '') {
-            $anamnesis['kcal_day'] = $this->normalizeNumericValue($validated['initial_kcal'], 0);
-        }
-
-        if ($goal !== '') {
-            $anamnesis['main_goal'] = $goal;
-        }
-
-        $plan = DietPlan::create([
-            'student_id' => $validated['student_id'],
-            'nutritionist_id' => $user->id,
-            'name' => $validated['name'],
-            'goal' => $goal !== '' ? $goal : null,
-            'anamnesis' => $this->hasMeaningfulAnamnesis($anamnesis) ? $anamnesis : null,
-            'start_date' => now(),
-            'is_active' => true,
-        ]);
-
-        foreach ($validated['meals'] as $mealIndex => $mealData) {
-            $meal = $plan->meals()->create([
-                'name' => $mealData['name'],
-                'time' => $mealData['time'] ?? null,
-                'order' => $mealIndex,
+        $plan = DB::transaction(function () use ($validated, $user, $goal, $anamnesis) {
+            $plan = DietPlan::create([
+                'student_id' => $validated['student_id'],
+                'nutritionist_id' => $user->id,
+                'name' => $validated['name'],
+                'goal' => $goal !== '' ? $goal : null,
+                'anamnesis' => $this->hasMeaningfulAnamnesis($anamnesis) ? $anamnesis : null,
+                'start_date' => now(),
+                'is_active' => true,
             ]);
+            $this->saveMeals($plan, $validated['meals']);
 
-            foreach ($mealData['foods'] as $foodData) {
-                $meal->foods()->create([
-                    'name' => $foodData['name'],
-                    'quantity' => $foodData['quantity'],
-                    'calories' => $foodData['calories'] ?? null,
-                    'observation' => $foodData['observation'] ?? null,
-                ]);
-            }
-        }
-
+            return $plan;
+        });
         return redirect()->route('diets.index')->with('success', 'Plano alimentar criado com sucesso!');
     }
 

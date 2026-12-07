@@ -1,101 +1,152 @@
 @php
-    $action = isset($plan) ? route('personal.financial.plans.update', $plan) : route('personal.financial.plans.store');
-    $method = isset($plan) ? 'PUT' : 'POST';
-    $old = fn($field, $default = '') => old($field, isset($plan) ? $plan->$field : $default);
+    $editing = isset($plan);
+    $model = $model ?? null;
+    $action = $editing ? route('personal.financial.plans.update', $plan) : route('personal.financial.plans.store');
+    $val = fn ($field, $default = '') => old($field, $editing ? $plan->$field : ($model[$field] ?? $default));
+    $models = \App\Http\Controllers\FinancialController::PLAN_MODELS;
+    $priceVal = $val('price');
+    $priceVal = $priceVal === '' || $priceVal === null ? '' : number_format((float) $priceVal, 2, ',', '');
 @endphp
+<style>
+    [x-cloak] { display: none !important; }
+    .pf { --line: #ececf3; --mute: #6b6b80; --soft: #f6f7fb; --vio: #8b5cf6; --grad: linear-gradient(135deg, #22d3ee, #a855f7); padding: 14px 0 30px; color: #14141c; }
+    .pf-back { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--mute); margin-bottom: 8px; }
+    .pf-back:hover { color: #5b21b6; }
+    .pf-title { font-size: 26px; font-weight: 800; margin-bottom: 4px; }
+    .pf-sub { color: var(--mute); font-size: 14px; margin-bottom: 18px; }
+    .pf-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+    .pf-card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; box-shadow: 0 1px 2px rgba(20, 20, 40, .03); }
+    .pf-err { background: #fff1f2; border: 1px solid #fecdd3; color: #be123c; border-radius: 12px; padding: 10px 14px; font-size: 13.5px; margin-bottom: 14px; }
+    .pf-models { margin-bottom: 20px; }
+    .pf-models > small { display: block; font-size: 12px; font-weight: 600; color: var(--mute); margin-bottom: 8px; }
+    .pf-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pf-chip { padding: 7px 12px; border: 1px solid var(--line); border-radius: 99px; font-size: 13px; font-weight: 600; background: #fff; color: #2a2a38; }
+    .pf-chip:hover { border-color: #c4b5fd; color: #5b21b6; background: #faf8ff; }
+    .pf-f { margin-bottom: 18px; }
+    .pf-f label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+    .pf-f label small { font-weight: 500; color: var(--mute); }
+    .pf-in { width: 100%; border: 1px solid var(--line); background: var(--soft); border-radius: 12px; padding: 11px 14px; font-size: 14.5px; outline: none; color: #14141c; }
+    .pf-in:focus { border-color: #c4b5fd; background: #fff; box-shadow: 0 0 0 3px rgba(139, 92, 246, .12); }
+    textarea.pf-in { resize: vertical; min-height: 84px; }
+    .pf-money { position: relative; max-width: 240px; }
+    .pf-money span { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-weight: 700; color: var(--mute); font-size: 14.5px; }
+    .pf-money input { padding-left: 42px; font-size: 18px; font-weight: 700; }
+    .pf-seg { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pf-seg button { padding: 9px 14px; border: 1px solid var(--line); border-radius: 11px; font-size: 13.5px; font-weight: 600; color: #4b4b63; background: #fff; }
+    .pf-seg button:hover { border-color: #c4b5fd; }
+    .pf-seg button.on { border-color: #8b5cf6; background: #f5f3ff; color: #5b21b6; box-shadow: 0 0 0 2px rgba(139, 92, 246, .15); }
+    .pf-days { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13.5px; color: var(--mute); }
+    .pf-days input { width: 90px; }
+    .pf-foot { display: flex; justify-content: flex-end; gap: 10px; padding-top: 6px; border-top: 1px solid #f3f3f8; margin-top: 6px; padding-top: 16px; }
+    .pf-btn { display: inline-flex; align-items: center; gap: 7px; padding: 11px 18px; border-radius: 12px; font-size: 14px; font-weight: 700; }
+    .pf-btn.ghost { border: 1px solid var(--line); color: #2a2a38; background: #fff; }
+    .pf-btn.main { background: var(--grad); color: #fff; box-shadow: 0 6px 16px -6px rgba(139, 92, 246, .55); }
 
-<div class="py-6 max-w-2xl mx-auto space-y-5">
+    .pf-prev small { display: block; font-size: 11.5px; text-transform: uppercase; letter-spacing: .1em; font-weight: 700; color: var(--mute); margin-bottom: 10px; }
+    .pf-pc { border: 1px solid var(--line); border-radius: 16px; padding: 18px; position: relative; overflow: hidden; background: #fff; }
+    .pf-pc::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--grad); }
+    .pf-pc h4 { font-size: 16px; font-weight: 700; word-break: break-word; }
+    .pf-pc p { font-size: 12.5px; color: var(--mute); margin-top: 3px; white-space: pre-line; word-break: break-word; }
+    .pf-pc .pr { margin-top: 12px; display: flex; align-items: baseline; gap: 6px; }
+    .pf-pc .pr b { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+    .pf-pc .pr span { font-size: 12.5px; color: var(--mute); }
+    .pf-note { font-size: 12.5px; color: var(--mute); margin-top: 12px; line-height: 1.45; }
+    @media (max-width: 900px) { .pf-wrap { grid-template-columns: 1fr; } .pf-prev { order: -1; } }
+</style>
 
-    @include('personal.financial._nav', ['activeTab' => 'plans'])
+<div class="pf" x-data="{
+        name: @js((string) $val('name')),
+        description: @js((string) $val('description')),
+        price: @js($priceVal),
+        periodicity: @js((string) $val('periodicity', 'monthly')),
+        days: @js((string) $val('custom_days')),
+        opts: { monthly: 'por mês', quarterly: 'por trimestre', semiannual: 'por semestre', annual: 'por ano', custom: 'personalizado' },
+        useModel(m) { this.name = m.name; this.description = m.description; this.periodicity = m.periodicity; this.$nextTick(() => this.$refs.price.focus()); },
+        num() { const s = String(this.price).trim(); return s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s; },
+        priceText() {
+            const n = parseFloat(this.num());
+            return isNaN(n) ? 'R$ 0,00' : 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        },
+        perText() { return this.periodicity === 'custom' ? 'a cada ' + (this.days || '—') + ' dias' : this.opts[this.periodicity]; },
+        submit(e) { this.$refs.priceReal.value = this.num(); }
+    }">
+    @include('personal.financial._nav', ['activeTab' => 'plans', 'light' => true])
 
-    <div class="flex items-center gap-3">
-        <a href="{{ route('personal.financial.plans') }}" class="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition-colors" title="Voltar para Planos">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-        </a>
-        <h1 class="text-xl font-bold text-slate-100">{{ isset($plan) ? 'Editar Plano' : 'Novo Plano' }}</h1>
-    </div>
+    <a href="{{ route('personal.financial.plans') }}" class="pf-back">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"/></svg>
+        Voltar para os planos
+    </a>
+    <h1 class="pf-title">{{ $editing ? 'Editar plano' : 'Novo plano' }}</h1>
+    <p class="pf-sub">{{ $editing ? 'Mudar o valor aqui vale para as próximas cobranças; as que já foram geradas continuam como estão.' : 'Dê um nome que o aluno entenda, o valor e de quanto em quanto tempo ele paga.' }}</p>
 
     @if($errors->any())
-        <div class="bg-red-500/10 border border-red-500/30 text-red-300 px-4 py-3 rounded-xl text-sm space-y-1">
-            @foreach($errors->all() as $e)<p>• {{ $e }}</p>@endforeach
-        </div>
+        <div class="pf-err">@foreach($errors->all() as $e)<div>• {{ $e }}</div>@endforeach</div>
     @endif
 
-    <form method="POST" action="{{ $action }}" class="bg-[#0f1a2e]/80 border border-slate-700/50 rounded-2xl p-6 space-y-5">
-        @csrf @method($method)
+    <div class="pf-wrap">
+        <form method="POST" action="{{ $action }}" class="pf-card" @submit="submit">
+            @csrf
+            @if($editing) @method('PUT') @endif
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <div class="sm:col-span-2">
-                <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Nome do Plano *</label>
-                <input type="text" name="name" value="{{ $old('name') }}" required
-                    class="w-full bg-slate-800/60 border border-slate-700/50 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 placeholder-slate-500"
-                    placeholder="Ex: Consultoria Mensal">
-            </div>
-
-            <div>
-                <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Valor (R$) *</label>
-                <input type="number" name="price" value="{{ $old('price') }}" min="0" step="0.01" required
-                    class="w-full bg-slate-800/60 border border-slate-700/50 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
-            </div>
-
-            <div x-data="{
-                    periodicity: '{{ $old('periodicity', 'monthly') }}',
-                    periodicityOpen: false,
-                    periodicityOpts: [
-                        {value:'monthly',    label:'Mensal'},
-                        {value:'quarterly',  label:'Trimestral'},
-                        {value:'semiannual', label:'Semestral'},
-                        {value:'annual',     label:'Anual'},
-                        {value:'custom',     label:'Personalizado'}
-                    ]
-                }" @click.outside="periodicityOpen = false">
-                <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Periodicidade *</label>
-                <input type="hidden" name="periodicity" :value="periodicity">
-                <div class="relative">
-                    <button type="button" @click="periodicityOpen = !periodicityOpen"
-                        class="w-full bg-slate-800/60 border border-slate-700/50 rounded-xl px-4 py-2.5 text-sm text-slate-100 text-left flex items-center justify-between focus:outline-none focus:ring-2 focus:ring-emerald-500/50 transition-colors">
-                        <span x-text="periodicityOpts.find(o => o.value === periodicity)?.label ?? 'Mensal'"></span>
-                        <svg class="w-4 h-4 text-slate-400 shrink-0 transition-transform" :class="periodicityOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                    </button>
-                    <div x-show="periodicityOpen" x-cloak class="absolute z-20 mt-1 w-full bg-[#0f1a2e] border border-slate-700/60 rounded-xl shadow-2xl overflow-hidden">
-                        <ul>
-                            <template x-for="o in periodicityOpts" :key="o.value">
-                                <li @click="periodicity = o.value; periodicityOpen = false"
-                                    :class="periodicity === o.value ? 'bg-emerald-600/20 text-emerald-300' : 'text-slate-200 hover:bg-slate-700/50'"
-                                    class="px-4 py-2.5 text-sm cursor-pointer transition-colors" x-text="o.label">
-                                </li>
-                            </template>
-                        </ul>
+            @unless($editing)
+                <div class="pf-models">
+                    <small>Começar de um modelo (opcional)</small>
+                    <div class="pf-chips">
+                        @foreach($models as $m)
+                            <button type="button" class="pf-chip" @click="useModel(@js($m))">{{ $m['name'] }}</button>
+                        @endforeach
                     </div>
                 </div>
-                <div x-show="periodicity === 'custom'" x-cloak class="mt-3">
-                    <label class="block text-xs text-slate-400 mb-1">Quantidade de dias *</label>
-                    <input type="number" name="custom_days" value="{{ $old('custom_days') }}" min="1"
-                        class="w-full bg-slate-800/60 border border-slate-700/50 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
+            @endunless
+
+            <div class="pf-f">
+                <label for="pf-name">Nome do plano</label>
+                <input id="pf-name" class="pf-in" type="text" name="name" x-model="name" required maxlength="255" placeholder="Ex.: Personal 3x por semana">
+            </div>
+
+            <div class="pf-f">
+                <label for="pf-price">Valor</label>
+                <div class="pf-money">
+                    <span>R$</span>
+                    <input id="pf-price" class="pf-in" type="text" inputmode="decimal" x-ref="price" x-model="price" required placeholder="0,00" autocomplete="off">
+                </div>
+                <input type="hidden" name="price" x-ref="priceReal" value="{{ old('price', $editing ? $plan->price : '') }}">
+            </div>
+
+            <div class="pf-f">
+                <label>De quanto em quanto tempo ele paga</label>
+                <input type="hidden" name="periodicity" :value="periodicity">
+                <div class="pf-seg">
+                    <button type="button" :class="periodicity === 'monthly' && 'on'" @click="periodicity = 'monthly'">Todo mês</button>
+                    <button type="button" :class="periodicity === 'quarterly' && 'on'" @click="periodicity = 'quarterly'">A cada 3 meses</button>
+                    <button type="button" :class="periodicity === 'semiannual' && 'on'" @click="periodicity = 'semiannual'">A cada 6 meses</button>
+                    <button type="button" :class="periodicity === 'annual' && 'on'" @click="periodicity = 'annual'">Uma vez por ano</button>
+                    <button type="button" :class="periodicity === 'custom' && 'on'" @click="periodicity = 'custom'">Outro prazo</button>
+                </div>
+                <div class="pf-days" x-show="periodicity === 'custom'" x-cloak>
+                    A cada <input class="pf-in" type="number" min="1" name="custom_days" x-model="days" :required="periodicity === 'custom'"> dias
                 </div>
             </div>
 
-            <div class="sm:col-span-2">
-                <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Descrição</label>
-                <textarea name="description" rows="3"
-                    class="w-full bg-slate-800/60 border border-slate-700/50 rounded-xl px-4 py-2.5 text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 placeholder-slate-500 resize-none"
-                    placeholder="Detalhes do plano...">{{ $old('description') }}</textarea>
+            <div class="pf-f">
+                <label for="pf-desc">Descrição <small>(opcional)</small></label>
+                <textarea id="pf-desc" class="pf-in" name="description" x-model="description" placeholder="O que está incluído: quantas aulas, se tem dieta, avaliação…"></textarea>
             </div>
 
-            @if(isset($plan))
-            <div class="sm:col-span-2 flex items-center gap-3">
-                <input type="checkbox" name="active" id="active" value="1" {{ $old('active', $plan->active ? '1' : '') == '1' ? 'checked' : '' }}
-                    class="w-4 h-4 rounded text-emerald-500 bg-slate-700 border-slate-600">
-                <label for="active" class="text-sm text-slate-300">Plano ativo</label>
+            <div class="pf-foot">
+                <a href="{{ route('personal.financial.plans') }}" class="pf-btn ghost">Cancelar</a>
+                <button type="submit" class="pf-btn main">{{ $editing ? 'Salvar alterações' : 'Criar plano' }}</button>
             </div>
-            @endif
-        </div>
+        </form>
 
-        <div class="flex items-center justify-end gap-3 pt-2">
-            <a href="{{ route('personal.financial.plans') }}" class="px-4 py-2 rounded-xl text-sm text-slate-400 hover:text-slate-200 transition-colors">Cancelar</a>
-            <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-medium transition-colors">
-                {{ isset($plan) ? 'Salvar Alterações' : 'Criar Plano' }}
-            </button>
+        <div class="pf-prev">
+            <small>Como vai aparecer</small>
+            <div class="pf-pc">
+                <h4 x-text="name || 'Nome do plano'"></h4>
+                <p x-show="description" x-text="description"></p>
+                <div class="pr"><b x-text="priceText()"></b><span x-text="perText()"></span></div>
+            </div>
+            <p class="pf-note">Depois de criado, é só escolher esse plano no cadastro do aluno.</p>
         </div>
-    </form>
+    </div>
 </div>

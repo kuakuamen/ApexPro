@@ -1,438 +1,304 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <title>Relatorio de Evolucao - {{ $student->name }}</title>
-    <style>
-        @page {
-            size: A4;
-            margin: 0;
-        }
-        * {
-            box-sizing: border-box;
-        }
-        html, body {
-            margin: 0;
-            padding: 0;
-            background: #111827;
-        }
-        body {
-            font-family: DejaVu Sans, sans-serif;
-            color: #e5e7eb;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-        }
-        .report-page {
-            min-height: 100vh;
-            background: #111827;
-            padding: 24px 38px 24px 24px;
-        }
-        .header {
-            width: auto;
-            border: 1.5px solid #334155;
-            border-radius: 14px;
-            background: #0f172a;
-            padding: 18px 20px;
-            margin-bottom: 18px;
-            overflow: hidden;
-        }
-        .header-table {
-            width: 100%;
-            border-collapse: collapse;
-            table-layout: fixed;
-        }
-        .header-left, .header-right {
-            vertical-align: top;
-        }
-        .header-left {
-            width: 58%;
-            padding-right: 12px;
-        }
-        .header-right {
-            width: 42%;
-            text-align: right;
-            padding-left: 12px;
-            word-break: break-word;
-        }
-        .brand-row {
-            margin-bottom: 8px;
-        }
-        .brand-title {
-            display: inline-block;
-            vertical-align: middle;
-            font-size: 24px;
-            font-weight: 700;
-            letter-spacing: .2px;
-        }
-        .brand-title .apx {
-            color: #67e8f9;
-        }
-        .subtitle {
-            font-size: 12px;
-            color: #94a3b8;
-        }
-        .meta-line {
-            font-size: 12px;
-            color: #cbd5e1;
-            margin-top: 4px;
-        }
-        .meta-strong {
-            color: #f8fafc;
-            font-weight: 700;
-        }
-        .status-chip {
-            display: inline-block;
-            margin-top: 8px;
-            padding: 4px 9px;
-            border-radius: 999px;
-            border: 1px solid #0f766e;
-            background: #0f3f3b;
-            color: #5eead4;
-            font-size: 10px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: .4px;
-        }
+<meta charset="UTF-8">
+<title>Relatório de evolução - {{ $student->name }}</title>
+<style>
+    @page { size: A4; margin: 26px 28px 40px; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: DejaVu Sans, sans-serif; color: #14141c; font-size: 10px; }
+    .muted { color: #6b6b80; }
+    table { border-collapse: collapse; width: 100%; }
 
-        .section {
-            width: auto;
-            margin-top: 14px;
-            border: 1px solid #1f2937;
-            border-radius: 14px;
-            overflow: hidden;
-            background: #111827;
-        }
-        .section-header {
-            padding: 11px 14px;
-            background: #0f172a;
-            border-bottom: 1px solid #1f2937;
-            font-size: 15px;
-            font-weight: 700;
-            color: #a5b4fc;
-        }
-        .section-body {
-            padding: 14px;
-        }
+    .hero { background: #0b0b14; border-radius: 14px; padding: 18px 20px; color: #fff; }
+    .hero td { vertical-align: top; }
+    .brand { font-size: 13px; font-weight: bold; color: #22d3ee; letter-spacing: .3px; }
+    .brand span { color: #c084fc; }
+    .hero h1 { margin: 6px 0 2px; font-size: 21px; color: #fff; }
+    .hero .sub { color: #a5a7c4; font-size: 10.5px; }
+    .hero .meta { text-align: right; font-size: 9.5px; color: #a5a7c4; line-height: 1.6; }
+    .hero .meta b { color: #fff; }
+    .bar { height: 4px; border-radius: 4px; margin-top: 14px; background: #6366f1; }
+    .bar i { display: block; float: left; height: 4px; width: 33.3%; }
 
-        .cards {
-            width: 100%;
-            border-collapse: separate;
-            border-spacing: 10px 0;
-            margin: 0 -10px;
-        }
-        .card {
-            width: 33.33%;
-            border: 1px solid #334155;
-            border-radius: 12px;
-            background: #1e293b;
-            padding: 12px;
-            vertical-align: top;
-        }
-        .card-label {
-            font-size: 10px;
-            text-transform: uppercase;
-            letter-spacing: .4px;
-            color: #93c5fd;
-            margin-bottom: 5px;
-        }
-        .card-value {
-            font-size: 26px;
-            line-height: 1.1;
-            font-weight: 700;
-            color: #ffffff;
-        }
-        .card-diff {
-            margin-top: 6px;
-            font-size: 11px;
-            color: #94a3b8;
-        }
-        .diff-good {
-            color: #34d399;
-            font-weight: 700;
-        }
-        .diff-bad {
-            color: #f87171;
-            font-weight: 700;
-        }
-        .diff-neutral {
-            color: #cbd5e1;
-            font-weight: 700;
-        }
+    .sec { margin-top: 16px; page-break-inside: avoid; }
+    .sec-t { font-size: 13px; font-weight: bold; margin: 0 0 8px; color: #14141c; }
+    .sec-t small { font-size: 9.5px; font-weight: normal; color: #6b6b80; margin-left: 6px; }
 
-        .block-title {
-            font-size: 12px;
-            color: #d1d5db;
-            font-weight: 700;
-            margin: 8px 0 6px;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 10px;
-            table-layout: fixed;
-        }
-        thead tr {
-            background: #1e293b;
-        }
-        th {
-            padding: 7px 7px;
-            text-align: left;
-            color: #cbd5e1;
-            border-bottom: 1px solid #334155;
-            font-weight: 700;
-        }
-        td {
-            padding: 6px 7px;
-            color: #e5e7eb;
-            border-bottom: 1px solid #1f2937;
-            vertical-align: top;
-            word-wrap: break-word;
-        }
-        tbody tr:nth-child(even) td {
-            background: #0f172a;
-        }
-        .center {
-            text-align: center;
-        }
-        .empty {
-            padding: 8px 2px;
-            font-size: 11px;
-            color: #94a3b8;
-        }
-        .helper-note {
-            margin-top: 8px;
-            font-size: 10px;
-            color: #94a3b8;
-        }
-        .footer {
-            margin-top: 18px;
-            border-top: 1px solid #1f2937;
-            padding-top: 10px;
-            text-align: center;
-            font-size: 9px;
-            color: #64748b;
-        }
-    </style>
+    .kpis td { width: 25%; padding: 0 4px; vertical-align: top; }
+    .kpis td:first-child { padding-left: 0; } .kpis td:last-child { padding-right: 0; }
+    .kpi { border: 1px solid #ececf3; border-radius: 12px; padding: 11px 12px; background: #fff; }
+    .kpi .l { font-size: 8.5px; text-transform: uppercase; letter-spacing: .5px; color: #6b6b80; }
+    .kpi .v { font-size: 20px; font-weight: bold; margin: 4px 0 6px; color: #14141c; }
+    .kpi .v small { font-size: 10px; font-weight: normal; color: #6b6b80; }
+    .kpi .d { font-size: 8.5px; color: #6b6b80; margin-top: 3px; }
+
+    .pill { display: inline-block; padding: 2px 7px; border-radius: 20px; font-weight: bold; font-size: 9px; }
+    .good { background: #dcfce7; color: #047857; }
+    .bad { background: #ffe4e6; color: #be123c; }
+    .neutral { background: #eef0f6; color: #4b4b63; }
+
+    .hl td { padding: 0 4px 0 0; }
+    .hl-c { border-radius: 10px; padding: 8px 10px; background: #f5f3ff; border: 1px solid #e4dcfd; }
+    .hl-c b { display: block; font-size: 14px; color: #5b21b6; }
+    .hl-c span { font-size: 8.5px; color: #6b6b80; }
+
+    .charts td { width: 50%; vertical-align: top; padding: 0 5px 10px; }
+    .charts td.l { padding-left: 0; } .charts td.r { padding-right: 0; }
+    .chart { border: 1px solid #ececf3; border-radius: 12px; padding: 10px 10px 6px; }
+    .chart h3 { margin: 0 0 2px; font-size: 10.5px; }
+    .legend { font-size: 8.5px; color: #6b6b80; margin-bottom: 4px; }
+    .dot { display: inline-block; width: 7px; height: 7px; border-radius: 4px; margin: 0 3px 0 6px; }
+    .chart img { width: 100%; }
+
+    .card { border: 1px solid #ececf3; border-radius: 12px; overflow: hidden; }
+    .tbl th { background: #f6f7fb; color: #6b6b80; font-size: 8.5px; text-transform: uppercase; letter-spacing: .4px; padding: 7px 9px; text-align: center; font-weight: bold; }
+    .tbl th.lft, .tbl td.lft { text-align: left; }
+    .tbl td { padding: 6px 9px; border-top: 1px solid #f0f1f6; text-align: center; font-size: 9.5px; }
+    .tbl td.lft { font-weight: bold; color: #2a2a38; }
+    .tbl td.old { color: #8b8ba0; }
+    .tbl td.new { font-weight: bold; }
+    .tbl .grp td { background: #fbfbfe; color: #6366f1; font-weight: bold; text-align: left; font-size: 9px; text-transform: uppercase; letter-spacing: .5px; padding: 6px 9px; }
+    .hint { font-weight: normal; color: #8b8ba0; font-size: 8px; }
+
+    .map td { padding: 5px 6px; border-top: 1px solid #f0f1f6; font-size: 9.5px; vertical-align: middle; }
+    .map .c { text-align: center; white-space: nowrap; }
+    .map .map-gh td { border-top: 0; padding-top: 9px; color: #6366f1; font-weight: bold; font-size: 8.5px; text-transform: uppercase; letter-spacing: .5px; border-bottom: 1px solid #ececf3; }
+    .map .map-gh td.c { color: #8b8ba0; }
+    .map .n { display: block; width: 17px; height: 17px; line-height: 17px; border-radius: 9px; background: #8b5cf6; color: #fff; font-weight: bold; font-size: 8.5px; text-align: center; }
+    .old-t { color: #8b8ba0; }
+    .side-h { font-size: 9px; font-weight: bold; color: #6366f1; }
+    .note { margin-top: 6px; font-size: 8.5px; color: #8b8ba0; }
+
+    .footer { position: fixed; bottom: -26px; left: 0; right: 0; text-align: center; font-size: 8px; color: #8b8ba0; }
+</style>
 </head>
 <body>
 @php
-    $professionalName = $professional->name ?? 'Profissional';
-    $professionalEmail = $professional->email ?? null;
-    $professionalPhone = $professional->phone ?? null;
-    $professionalCref = $professional->cref ?? null;
-    $periodText = (($comparisonRows['prev_date'] ?? null) && ($comparisonRows['last_date'] ?? null))
-        ? (($comparisonRows['prev_date'] ?? '') . ' ate ' . ($comparisonRows['last_date'] ?? ''))
-        : 'Sem periodo comparativo';
-    $totalAssessments = count($history ?? []);
-    $hasComparisonRows =
-        count($comparisonRows['corpo'] ?? []) > 0 ||
-        count($comparisonRows['circs'] ?? []) > 0 ||
-        count($comparisonRows['dobras'] ?? []) > 0;
+    $R = $report;
+    // As duas avaliações comparadas: as que o personal escolheu na tela (padrão: anterior → última)
+    $P = $R['pair'];
+    $S = $P ? $P['kpis'] : null;
+    $cmp = $P;
+    $first = $P ? $P['since_first'] : null;
+    $sinceRow = function ($field) use ($first) { if (! $first) return null; foreach ($first['groups'] as $g) foreach ($g['rows'] as $row) if ($row['field'] === $field) return $row; return null; };
+    $fmt = fn ($v, $d = 1) => $v === null ? '—' : number_format((float) $v, $d, ',', '.');
+    $sign = fn ($d, $dec = 1) => $d === null ? '—' : (abs($d) < 0.05 ? '=' : ($d > 0 ? '+' : '−') . number_format(abs($d), $dec, ',', '.'));
+    $tone = function ($d, $good) { if ($d === null || abs($d) < 0.05 || ! $good) return 'neutral'; return (($good === 'down') === ($d < 0)) ? 'good' : 'bad'; };
+    $period = ($R['count'] >= 2) ? ($R['dates'][0] . ' a ' . end($R['dates'])) : ($R['dates'][0] ?? '—');
+    $ser = $R['series'];
+
+    // Destaques: maiores mudanças em medidas-chave (desde o início quando há 3+ avaliações)
+    $base = $cmp;
+    $highlights = [];
+    if ($base) {
+        $pick = ['weight' => 'de peso', 'body_fat' => 'pontos de gordura', 'sum_skinfolds' => 'na soma das dobras', 'waist' => 'de cintura', 'abdomen' => 'de abdômen', 'hips' => 'de quadril', 'muscle_mass' => 'de massa muscular'];
+        foreach ($base['groups'] as $g) foreach ($g['rows'] as $row) {
+            if (isset($pick[$row['field']]) && $row['delta'] !== null && abs($row['delta']) >= 0.1) {
+                $highlights[$row['field']] = [$row['delta_text'] . ' ' . ($row['field'] === 'body_fat' ? '' : $row['unit']), $pick[$row['field']]];
+            }
+        }
+        $highlights = array_slice(array_replace(array_intersect_key(array_flip(array_keys($pick)), $highlights), $highlights), 0, 4, true);
+    }
+
+    $charts = [];
+    if ($R['count'] >= 2) {
+        if (isset($ser['weight']) || isset($ser['muscle_mass'])) {
+            $sets = []; $leg = [];
+            if (isset($ser['weight'])) { $sets[] = ['color' => '#6366f1', 'values' => $ser['weight'], 'fill' => true]; $leg[] = ['#6366f1', 'Peso (kg)']; }
+            if (isset($ser['muscle_mass'])) { $sets[] = ['color' => '#10b981', 'values' => $ser['muscle_mass']]; $leg[] = ['#10b981', 'Massa muscular (kg)']; }
+            $charts[] = ['Peso e massa muscular', $leg, \App\Support\EvolutionChart::line($R['dates'], $sets, 360, 190)];
+        }
+        if (isset($ser['body_fat'])) {
+            $charts[] = ['% de gordura corporal', [['#f59e0b', '% de gordura']], \App\Support\EvolutionChart::line($R['dates'], [['color' => '#f59e0b', 'values' => $ser['body_fat'], 'fill' => true]], 360, 190, '%')];
+        }
+        $circ = array_filter(['waist' => ['#06b6d4', 'Cintura'], 'abdomen' => ['#a855f7', 'Abdômen'], 'hips' => ['#ec4899', 'Quadril']], fn ($v, $k) => isset($ser[$k]), ARRAY_FILTER_USE_BOTH);
+        if ($circ) {
+            $charts[] = ['Cintura, abdômen e quadril (cm)', array_values($circ), \App\Support\EvolutionChart::line($R['dates'], array_map(fn ($k) => ['color' => $circ[$k][0], 'values' => $ser[$k]], array_keys($circ)), 360, 190)];
+        }
+        if (isset($ser['sum_skinfolds'])) {
+            $charts[] = ['Soma das dobras cutâneas (mm)', [['#e11d48', 'Soma das dobras']], \App\Support\EvolutionChart::line($R['dates'], [['color' => '#e11d48', 'values' => $ser['sum_skinfolds'], 'fill' => true]], 360, 190)];
+        }
+    }
 @endphp
 
-<div class="report-page">
-    <div class="header">
-        <table class="header-table">
-            <tr>
-                <td class="header-left">
-                    <div class="brand-row">
-                        <span class="brand-title"><span class="apx">ApexPro</span></span>
-                    </div>
-                    <div class="subtitle">Relatorio de Evolucao Fisica - Monitoramento de Performance</div>
-                    <div class="meta-line">Aluno: <span class="meta-strong">{{ $student->name }}</span></div>
-                    <div class="meta-line">Profissional: <span class="meta-strong">{{ $professionalName }}</span></div>
-                    @if($professionalCref)
-                        <div class="meta-line">Registro profissional: <span class="meta-strong">{{ $professionalCref }}</span></div>
+<div class="footer">ApexPro · Relatório de evolução de {{ $student->name }} · gerado em {{ $generatedAt->format('d/m/Y \à\s H:i') }}</div>
+
+{{-- Cabeçalho --}}
+<div class="hero">
+    <table><tr>
+        <td style="width:60%">
+            @include('pdf._brand', ['owner' => $professional])
+            <h1>{{ $student->name }}</h1>
+            <div class="sub">Relatório de evolução física · {{ $P ? ($P['from_date'] . ' → ' . $P['to_date']) : $period }} · {{ $R['count'] }} {{ $R['count'] === 1 ? 'avaliação' : 'avaliações' }}</div>
+        </td>
+        <td class="meta" style="width:40%">
+            Profissional: <b>{{ $professional->name ?? 'Profissional' }}</b><br>
+            @if(!empty($professional->cref))CREF: <b>{{ $professional->cref }}</b><br>@endif
+            @if(!empty($professional->phone))Telefone: <b>{{ $professional->phone }}</b><br>@endif
+            @if(!empty($professional->email))E-mail: <b>{{ $professional->email }}</b><br>@endif
+            Emitido em: <b>{{ $generatedAt->format('d/m/Y H:i') }}</b>
+        </td>
+    </tr></table>
+    <div class="bar"><i style="background:#22d3ee"></i><i style="background:#6366f1"></i><i style="background:#a855f7"></i></div>
+</div>
+
+@if(!$S)
+    <div class="sec"><div class="card" style="padding:16px">Ainda não há avaliações suficientes para comparar. Assim que a próxima avaliação for registrada, este relatório mostrará a evolução.</div></div>
+@else
+    {{-- Resumo --}}
+    <div class="sec">
+        <div class="sec-t">Resumo em {{ $cmp['to_date'] }} <small>comparado com a avaliação de {{ $cmp['from_date'] }}</small></div>
+        <table class="kpis"><tr>
+            @foreach([['weight', 'Peso', 'kg', 'down', 1], ['muscle_mass', 'Massa muscular', 'kg', 'up', 1], ['body_fat', '% de gordura', '%', 'down', 1], ['imc', 'IMC', '', 'down', 1]] as [$f, $lab, $u, $good, $dec])
+                @php $k = $S[$f] ?? null; @endphp
+                <td><div class="kpi">
+                    <div class="l">{{ $lab }}</div>
+                    <div class="v">{{ $fmt($k['value'] ?? null, $dec) }} <small>{{ $u }}</small></div>
+                    <span class="pill {{ $tone($k['diff'] ?? null, $good) }}">{{ $sign($k['diff'] ?? null) }} {{ $u }}</span>
+                    @php $sr = $sinceRow($f); @endphp
+                    @if($sr && $sr['delta'] !== null)
+                        <div class="d">desde a primeira ({{ $first['from_date'] }}): <b>{{ $sign($sr['delta']) }} {{ $u }}</b></div>
                     @endif
-                    <div class="meta-line">Periodo analisado: <span class="meta-strong">{{ $periodText }}</span></div>
-                    <span class="status-chip">Documento confidencial</span>
-                </td>
-                <td class="header-right">
-                    <div class="meta-line">Emitido em: <span class="meta-strong">{{ $generatedAt->format('d/m/Y H:i') }}</span></div>
-                    <div class="meta-line">Sistema: <span class="meta-strong">ApexPro</span></div>
-                    <div class="meta-line">Total de avaliacoes: <span class="meta-strong">{{ $totalAssessments }}</span></div>
-                    @if($professionalEmail)
-                        <div class="meta-line">Contato: <span class="meta-strong">{{ $professionalEmail }}</span></div>
-                    @endif
-                    @if($professionalPhone)
-                        <div class="meta-line">Telefone: <span class="meta-strong">{{ $professionalPhone }}</span></div>
-                    @endif
-                </td>
-            </tr>
-        </table>
+                </div></td>
+            @endforeach
+        </tr></table>
     </div>
 
-    <div class="section">
-        <div class="section-header">Resumo Atual</div>
-        <div class="section-body">
-            @if($summary)
-                @php
-                    $muscleDiff = $summary['muscle_mass']['diff'] ?? null;
-                    $fatDiff = $summary['body_fat']['diff'] ?? null;
-                @endphp
-                <table class="cards">
+    @if($highlights)
+        <div class="sec">
+            <div class="sec-t">Destaques <small>{{ $cmp['from_date'] }} → {{ $cmp['to_date'] }}</small></div>
+            <table class="hl"><tr>
+                @foreach($highlights as [$val, $txt])
+                    <td style="width:{{ round(100 / count($highlights), 2) }}%"><div class="hl-c"><b>{{ $val }}</b><span>{{ $txt }}</span></div></td>
+                @endforeach
+            </tr></table>
+        </div>
+    @endif
+
+    {{-- Gráficos --}}
+    @if($charts)
+        <div class="sec" style="page-break-inside:auto">
+            <div class="sec-t">Gráficos da evolução</div>
+            <table class="charts">
+                @foreach(array_chunk($charts, 2) as $pair)
                     <tr>
-                        <td class="card">
-                            <div class="card-label">Peso Atual</div>
-                            <div class="card-value">{{ number_format((float) ($summary['weight']['value'] ?? 0), 1, ',', '.') }} kg</div>
-                            <div class="card-diff">
-                                Variacao:
-                                <span class="diff-neutral">
-                                    {{ ($summary['weight']['diff'] ?? null) !== null ? (($summary['weight']['diff'] > 0 ? '+' : '') . number_format((float) $summary['weight']['diff'], 1, ',', '.')) : '-' }}
-                                </span>
-                            </div>
-                        </td>
-                        <td class="card">
-                            <div class="card-label">Massa Muscular</div>
-                            <div class="card-value">{{ number_format((float) ($summary['muscle_mass']['value'] ?? 0), 1, ',', '.') }} kg</div>
-                            <div class="card-diff">
-                                Variacao:
-                                <span class="{{ $muscleDiff === null ? 'diff-neutral' : ($muscleDiff > 0 ? 'diff-good' : ($muscleDiff < 0 ? 'diff-bad' : 'diff-neutral')) }}">
-                                    {{ $muscleDiff !== null ? (($muscleDiff > 0 ? '+' : '') . number_format((float) $muscleDiff, 1, ',', '.')) : '-' }}
-                                </span>
-                            </div>
-                        </td>
-                        <td class="card">
-                            <div class="card-label">% Gordura</div>
-                            <div class="card-value">{{ number_format((float) ($summary['body_fat']['value'] ?? 0), 1, ',', '.') }}%</div>
-                            <div class="card-diff">
-                                Variacao:
-                                <span class="{{ $fatDiff === null ? 'diff-neutral' : ($fatDiff < 0 ? 'diff-good' : ($fatDiff > 0 ? 'diff-bad' : 'diff-neutral')) }}">
-                                    {{ $fatDiff !== null ? (($fatDiff > 0 ? '+' : '') . number_format((float) $fatDiff, 1, ',', '.')) : '-' }}
-                                </span>
-                            </div>
-                        </td>
+                        @foreach($pair as $i => [$title, $leg, $img])
+                            <td class="{{ $i === 0 ? 'l' : 'r' }}"><div class="chart">
+                                <h3>{{ $title }}</h3>
+                                <div class="legend">@foreach($leg as [$c, $t])<span class="dot" style="background:{{ $c }}"></span>{{ $t }}@endforeach</div>
+                                <img src="{{ $img }}" alt="">
+                            </div></td>
+                        @endforeach
+                        @if(count($pair) === 1)<td class="r"></td>@endif
                     </tr>
-                </table>
-            @else
-                <p class="empty">Sem dados suficientes para resumo (necessario pelo menos 2 avaliacoes).</p>
-            @endif
+                @endforeach
+            </table>
         </div>
-    </div>
+    @endif
 
-    <div class="section">
-        <div class="section-header">Comparativo de Medidas</div>
-        <div class="section-body">
-            @if($hasComparisonRows)
-                @if(count($comparisonRows['corpo'] ?? []) > 0)
-                    <div class="block-title">Composicao Corporal</div>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th style="width:36%;">Medida</th>
-                                <th class="center" style="width:21%;">{{ $comparisonRows['prev_date'] ?? 'Anterior' }}</th>
-                                <th class="center" style="width:21%;">{{ $comparisonRows['last_date'] ?? 'Atual' }}</th>
-                                <th class="center" style="width:22%;">Variacao</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($comparisonRows['corpo'] as $row)
-                                <tr>
-                                    <td>{{ $row['label'] }}</td>
-                                    <td class="center">{{ $row['prev'] }}</td>
-                                    <td class="center">{{ $row['last'] }}</td>
-                                    <td class="center diff-neutral">{{ $row['delta_text'] }}</td>
-                                </tr>
+    {{-- Mapa de medidas --}}
+    @php
+        $mapRows = $P ? $P['map'] : null;
+        $mapFrom = $cmp['from_date'] ?? '';
+        $mv = fn ($r) => $r ? ('<span class="old-t">' . e($r['prev_text']) . '</span> → <b>' . e($r['last_text']) . '</b>' . ($r['delta'] !== null ? ' <span class="pill neutral">' . e($r['delta_text']) . '</span>' : '')) : '<span class="old-t"><i>não medido</i></span>';
+    @endphp
+    @if($mapRows)
+        <div class="sec">
+            <div class="sec-t">Mapa de medidas <small>circunferências em cm · {{ $mapFrom }} → {{ $cmp['to_date'] ?? '' }}</small></div>
+            <div class="card" style="padding:12px">
+                <table><tr>
+                    <td style="width:190px;vertical-align:top;padding-right:12px">
+                        <img src="{{ \App\Support\BodyMap::svg(\App\Support\BodyMap::points($R['series']), true) }}" style="width:180px" alt="">
+                    </td>
+                    <td style="vertical-align:top">
+                        <table class="map">
+                            @foreach(\App\Support\BodyMap::GROUP_TITLES as $gk => $gt)
+                                @php $pts = array_values(array_filter($mapRows, fn ($p) => $p['group'] === $gk)); @endphp
+                                @if($pts)
+                                    <tr class="map-gh">
+                                        <td colspan="2">{{ $gt }}</td>
+                                        @if($gk === 'tronco')<td colspan="2" class="c">antes → agora</td>@else<td class="c">Direito</td><td class="c">Esquerdo</td>@endif
+                                    </tr>
+                                    @foreach($pts as $p)
+                                        <tr>
+                                            <td style="width:22px"><span class="n">{{ $p['n'] }}</span></td>
+                                            <td><b>{{ $p['label'] }}</b><br><span class="hint">{{ $p['hint'] }}</span></td>
+                                            @if($p['pair'])
+                                                <td class="c">{!! $mv($p['right']) !!}</td><td class="c">{!! $mv($p['left']) !!}</td>
+                                            @else
+                                                <td class="c" colspan="2">{!! $mv($p['value']) !!}</td>
+                                            @endif
+                                        </tr>
+                                    @endforeach
+                                @endif
                             @endforeach
-                        </tbody>
-                    </table>
-                @endif
-
-                @if(count($comparisonRows['circs'] ?? []) > 0)
-                    <div class="block-title">Circunferencias (cm)</div>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th style="width:36%;">Medida</th>
-                                <th class="center" style="width:21%;">{{ $comparisonRows['prev_date'] ?? 'Anterior' }}</th>
-                                <th class="center" style="width:21%;">{{ $comparisonRows['last_date'] ?? 'Atual' }}</th>
-                                <th class="center" style="width:22%;">Variacao</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($comparisonRows['circs'] as $row)
-                                <tr>
-                                    <td>{{ $row['label'] }}</td>
-                                    <td class="center">{{ $row['prev'] }}</td>
-                                    <td class="center">{{ $row['last'] }}</td>
-                                    <td class="center diff-neutral">{{ $row['delta_text'] }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                @endif
-
-                @if(count($comparisonRows['dobras'] ?? []) > 0)
-                    <div class="block-title">Dobras Cutaneas (mm)</div>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th style="width:36%;">Medida</th>
-                                <th class="center" style="width:21%;">{{ $comparisonRows['prev_date'] ?? 'Anterior' }}</th>
-                                <th class="center" style="width:21%;">{{ $comparisonRows['last_date'] ?? 'Atual' }}</th>
-                                <th class="center" style="width:22%;">Variacao</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($comparisonRows['dobras'] as $row)
-                                <tr>
-                                    <td>{{ $row['label'] }}</td>
-                                    <td class="center">{{ $row['prev'] }}</td>
-                                    <td class="center">{{ $row['last'] }}</td>
-                                    <td class="center {{ $row['delta_class'] }}">{{ $row['delta_text'] }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                @endif
-
-                <p class="helper-note">Legenda: dobras cutaneas destacam melhora/piora. Composicao e circunferencias aparecem em cor neutra para leitura tecnica.</p>
-            @else
-                <p class="empty">Sem comparativo disponivel.</p>
-            @endif
+                        </table>
+                    </td>
+                </tr></table>
+            </div>
         </div>
-    </div>
+    @endif
 
-    <div class="section">
-        <div class="section-header">Historico de Avaliacoes</div>
-        <div class="section-body">
-            @if(count($history) > 0)
-                <table>
-                    <thead>
-                        <tr>
-                            <th style="width:16%;">Data</th>
-                            <th class="center" style="width:16%;">Peso (kg)</th>
-                            <th class="center" style="width:18%;">Massa Muscular (kg)</th>
-                            <th class="center" style="width:14%;">% Gordura</th>
-                            <th class="center" style="width:12%;">IMC</th>
-                            <th class="center" style="width:14%;">Cintura (cm)</th>
-                            <th class="center" style="width:10%;">Status</th>
-                        </tr>
-                    </thead>
+    {{-- Comparativo completo --}}
+    @if($cmp)
+        <div class="sec" style="page-break-inside:auto">
+            <div class="sec-t">Comparativo de medidas <small>{{ $cmp['from_date'] }} → {{ $cmp['to_date'] }}</small></div>
+            <div class="note" style="margin:0 0 8px"><span class="pill good">verde</span> melhorou &nbsp; <span class="pill bad">vermelho</span> piorou &nbsp; <span class="pill neutral">cinza</span> circunferências e peso: o ideal depende do objetivo do aluno.</div>
+            <div class="card">
+                <table class="tbl">
+                    <thead><tr>
+                        <th class="lft" style="width:34%">Medida</th>
+                        <th>{{ $cmp['from_date'] }}</th>
+                        <th>{{ $cmp['to_date'] }}</th>
+                        <th>Variação</th>
+                        @if($first)<th>Desde {{ $first['from_date'] }}</th>@endif
+                    </tr></thead>
                     <tbody>
-                        @foreach($history as $index => $row)
-                            <tr>
-                                <td>{{ $row['date'] ?? '-' }}</td>
-                                <td class="center">{{ $row['weight'] ?? '-' }}</td>
-                                <td class="center">{{ $row['muscle_mass'] ?? '-' }}</td>
-                                <td class="center">{{ $row['body_fat'] ?? '-' }}</td>
-                                <td class="center">{{ $row['imc'] ?? '-' }}</td>
-                                <td class="center">{{ $row['waist'] ?? '-' }}</td>
-                                <td class="center">{{ $index === 0 ? 'Atual' : 'Historico' }}</td>
-                            </tr>
+                        @foreach($cmp['groups'] as $g)
+                            @php $fr = $first ? collect($first['groups'])->firstWhere('key', $g['key']) : null; $frRows = $fr ? collect($fr['rows'])->keyBy('field') : collect(); @endphp
+                            <tr class="grp"><td colspan="{{ $first ? 5 : 4 }}">{{ $g['title'] }}</td></tr>
+                            @foreach($g['rows'] as $row)
+                                <tr>
+                                    <td class="lft">{{ $row['label'] }} @if($row['unit'])<span class="hint">({{ $row['unit'] }})</span>@endif</td>
+                                    <td class="old">{{ $row['prev_text'] }}</td>
+                                    <td class="new">{{ $row['last_text'] }}</td>
+                                    <td><span class="pill {{ $row['tone'] }}">{{ $row['delta_text'] }}</span></td>
+                                    @if($first)
+                                        @php $fx = $frRows->get($row['field']); @endphp
+                                        <td><span class="pill {{ $fx['tone'] ?? 'neutral' }}">{{ $fx['delta_text'] ?? '—' }}</span></td>
+                                    @endif
+                                </tr>
+                            @endforeach
                         @endforeach
                     </tbody>
                 </table>
-            @else
-                <p class="empty">Sem historico disponivel.</p>
-            @endif
+            </div>
+        </div>
+    @endif
+@endif
+
+{{-- Histórico --}}
+@if(count($R['history']) > 0)
+    <div class="sec" style="page-break-inside:auto">
+        <div class="sec-t">Histórico de avaliações</div>
+        <div class="card">
+            <table class="tbl">
+                <thead><tr>
+                    <th class="lft">Data</th><th>Peso (kg)</th><th>Massa musc. (kg)</th><th>% gordura</th><th>IMC</th><th>Cintura (cm)</th><th>Quadril (cm)</th><th>Dobras (mm)</th>
+                </tr></thead>
+                <tbody>
+                    @foreach($R['history'] as $i => $h)
+                        <tr>
+                            <td class="lft">{{ $h['date'] ?? '—' }} @if($i === 0)<span class="pill good" style="font-size:7.5px">atual</span>@endif</td>
+                            <td>{{ $h['weight'] ?? '—' }}</td><td>{{ $h['muscle_mass'] ?? '—' }}</td><td>{{ $h['body_fat'] ?? '—' }}</td>
+                            <td>{{ $h['imc'] ?? '—' }}</td><td>{{ $h['waist'] ?? '—' }}</td><td>{{ $h['hips'] ?? '—' }}</td><td>{{ $h['sum_skinfolds'] ?? '—' }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
         </div>
     </div>
-
-    <div class="footer">
-        Documento gerado automaticamente pelo ApexPro em {{ $generatedAt->format('d/m/Y \\a\\s H:i') }}.
-        Uso interno do profissional responsavel pelo aluno.
-    </div>
-</div>
+@endif
 </body>
 </html>

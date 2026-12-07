@@ -51,7 +51,10 @@ class PersonalController extends Controller
             ->get();
 
         $totalStudents = $students->count();
-        $activeStudents = $students->where('is_active', true)->count();
+        $studentStatuses = \App\Support\StudentStatus::forStudents($user, $students);
+        $activeStudents = $studentStatuses->where('status', 'ativo')->count();
+        $blockedStudents = $studentStatuses->where('status', 'bloqueado')->count();
+        $inactiveStudents = $studentStatuses->where('status', 'inativo')->count();
         $newThisMonth = $students->filter(
             fn ($student) => $student->created_at && $student->created_at->greaterThanOrEqualTo(now()->startOfMonth())
         )->count();
@@ -97,6 +100,22 @@ class PersonalController extends Controller
             ->take(5)
             ->values();
 
+        // Pagamentos atrasados: mesma regra da aba "Atrasados" do financeiro
+        $overduePayments = \App\Models\Payment::where('personal_id', $user->id)
+            ->where(fn ($q) => $q->where('status', 'overdue')
+                ->orWhere(fn ($q2) => $q2->where('status', 'pending')->where('due_date', '<', now()->startOfDay())));
+        $overduePaymentsCount = (clone $overduePayments)->count();
+        $overduePaymentsTotal = (float) (clone $overduePayments)->sum('amount');
+
+        $revenue = \App\Support\MonthRevenue::for($user);
+        $inactive = \App\Support\InactiveStudents::for($user);
+        $todayWorkouts = \App\Support\WorkoutSummary::today($user);
+
+        // Agenda: compromissos de hoje e os próximos
+        $agenda = app(\App\Services\AgendaService::class);
+        $agendaToday = $agenda->between($user, now()->startOfDay(), now()->endOfDay());
+        $agendaNext = $agenda->between($user, now()->subMinutes(30), now()->addDays(30))->take(5);
+
         $subscriptionPlans = app(SubscriptionController::class)->getPlans();
 
         $subscription = $user->professionalSubscription;
@@ -128,7 +147,17 @@ class PersonalController extends Controller
             'pendingAssessmentsList',
             'studentsWithoutAssessmentCount',
             'studentsWithoutFirstAssessmentList',
-            'subscriptionPlans'
+            'subscriptionPlans',
+            'overduePaymentsCount',
+            'overduePaymentsTotal',
+            'studentStatuses',
+            'blockedStudents',
+            'inactiveStudents',
+            'agendaToday',
+            'agendaNext',
+            'revenue',
+            'inactive',
+            'todayWorkouts'
         ));
     }
 
@@ -147,7 +176,15 @@ class PersonalController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view('personal.students.index', compact('students'));
+        // Ativo (em dia) / Bloqueado (venceu) / Inativo (3+ dias bloqueado ou desativado)
+        $statuses = \App\Support\StudentStatus::forStudents($user, $students);
+        $counts = [
+            'ativo' => $statuses->where('status', 'ativo')->count(),
+            'bloqueado' => $statuses->where('status', 'bloqueado')->count(),
+            'inativo' => $statuses->where('status', 'inativo')->count(),
+        ];
+
+        return view('personal.students.index', compact('students', 'statuses', 'counts'));
     }
 
     // ── Perfil do Personal ────────────────────────────────────────────────────
@@ -180,10 +217,12 @@ class PersonalController extends Controller
             'password'             => ['nullable', 'string', 'min:8', 'confirmed'],
             'profile_photo'        => ['nullable', 'image', 'max:5120'],
             'remove_profile_photo' => ['nullable', 'boolean'],
+            'brand_logo'           => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:4096'],
+            'remove_brand_logo'    => ['nullable', 'boolean'],
         ]);
 
         $data = collect($validated)
-            ->except('password', 'password_confirmation', 'profile_photo', 'remove_profile_photo')
+            ->except('password', 'password_confirmation', 'profile_photo', 'remove_profile_photo', 'brand_logo', 'remove_brand_logo')
             ->toArray();
 
         if (!empty($data['address_state'])) {
@@ -207,82 +246,82 @@ class PersonalController extends Controller
             $data['profile_photo_path'] = $request->file('profile_photo')->store('profile-photos', 'public');
         }
 
+        // logotipo do personal (vai no topo dos PDFs)
+        if (!empty($validated['remove_brand_logo']) && !empty($user->brand_logo_path)) {
+            Storage::disk('public')->delete($user->brand_logo_path);
+            $data['brand_logo_path'] = null;
+        }
+
+        if ($request->hasFile('brand_logo')) {
+            if (!empty($user->brand_logo_path)) {
+                Storage::disk('public')->delete($user->brand_logo_path);
+            }
+
+            $data['brand_logo_path'] = $request->file('brand_logo')->store('brand-logos', 'public');
+        }
+
         $user->update($data);
 
         return redirect()->route('personal.profile')->with('success', 'Perfil atualizado com sucesso!');
     }
 
     /**
-     * Listagem de alunos com pendências de avaliação (atrasada ou inexistente).
+     * Avaliações dos alunos: atrasadas, vencendo nos próximos 7 dias e quem nunca avaliou.
+     * Cada aluno tem o seu prazo (assessment_frequency, padrão 30 dias).
      */
     public function pendingAssessments(Request $request)
     {
         /** @var User $user */
         $user = Auth::user();
-        $type = $request->query('type', 'all'); // 'overdue', 'missing', or 'all'
-        $search = $request->query('search');
+        $type = in_array($request->query('type'), ['overdue', 'soon', 'missing', 'ok'], true) ? $request->query('type') : null;
+        $search = trim((string) $request->query('search'));
+        $today = now()->startOfDay();
 
-        $query = $user->students()
-            ->with(['measurements' => function($q) {
-                $q->latest('date');
-            }])
-            ->where('is_active', true);
+        $students = $user->students()
+            ->where('is_active', true)
+            ->with(['measurements' => fn ($q) => $q->select('id', 'student_id', 'date', 'weight')->latest('date')->latest('id')])
+            ->orderBy('name')
+            ->get(['users.id', 'users.name', 'users.email', 'users.phone', 'users.profile_photo_path', 'users.assessment_frequency', 'users.created_at']);
 
-        // Filtro por nome (busca)
-        if ($search) {
-            $query->where('name', 'like', "%{$search}%");
+        // Próxima avaliação já marcada na agenda
+        $scheduled = \App\Models\AgendaEvent::where('personal_id', $user->id)->where('type', 'avaliacao')->where('status', 'scheduled')
+            ->where('starts_at', '>=', now()->subHour())->whereIn('student_id', $students->pluck('id'))
+            ->orderBy('starts_at')->get()->groupBy('student_id')->map->first();
+
+        $students->each(function ($st) use ($today, $scheduled) {
+            $last = $st->measurements->first();
+            $freq = (int) ($st->assessment_frequency ?: 30);
+            $st->freq = $freq;
+            $st->last_date = $last?->date;
+            $st->last_weight = $last?->weight;
+            $st->count = $st->measurements->count();
+            $st->next_due = $last?->date ? $last->date->copy()->startOfDay()->addDays($freq) : null;
+            $st->days = $st->next_due ? (int) $today->diffInDays($st->next_due, false) : null; // negativo = atrasado
+            $st->state = ! $last ? 'missing' : ($st->days < 0 ? 'overdue' : ($st->days <= 7 ? 'soon' : 'ok'));
+            $st->scheduled_at = $scheduled[$st->id]->starts_at ?? null;
+            $st->waiting = (int) $st->created_at?->startOfDay()->diffInDays($today);
+        });
+
+        $counts = $students->countBy('state');
+        $counts = ['overdue' => $counts['overdue'] ?? 0, 'soon' => $counts['soon'] ?? 0, 'missing' => $counts['missing'] ?? 0, 'ok' => $counts['ok'] ?? 0];
+        $total = $students->count();
+
+        // Sem aba escolhida: abre na primeira que tem alguém (atrasadas → vencendo → sem avaliação → em dia)
+        $type ??= collect(['overdue', 'soon', 'missing'])->first(fn ($t) => $counts[$t] > 0) ?? 'ok';
+
+        $list = $students->where('state', $type);
+        if ($search !== '') {
+            $list = $list->filter(fn ($st) => mb_stripos($st->name, $search) !== false);
         }
+        $list = match ($type) {
+            'overdue' => $list->sortBy('days'),       // mais atrasado primeiro
+            'soon', 'ok' => $list->sortBy('days'),   // vence antes primeiro
+            default   => $list->sortByDesc('waiting'), // esperando há mais tempo primeiro
+        };
+        $list = $list->values();
+        $scheduledCount = $list->whereNotNull('scheduled_at')->count();
 
-        $allStudents = $query->orderBy('name')->get();
-
-        // Filtrar na coleção (PHP) pois a lógica de data é complexa para SQL puro sem subqueries pesadas
-        $students = $allStudents->filter(function ($student) use ($type) {
-            $lastAssessment = $student->measurements->first();
-            
-            // Caso 1: Sem avaliação
-            if ($student->measurements->isEmpty()) {
-                return $type === 'missing' || $type === 'all';
-            }
-
-            // Caso 2: Avaliação atrasada (> frequência do aluno)
-            $frequency = $student->assessment_frequency ?? 30;
-            
-            if ($lastAssessment && $lastAssessment->date && $lastAssessment->date->diffInDays(now()) > $frequency) {
-                return $type === 'overdue' || $type === 'all';
-            }
-
-            return false;
-        });
-
-        // Adicionar metadados para a view
-        $students->transform(function ($student) {
-            $lastAssessment = $student->measurements->first();
-            $student->last_assessment_date = $lastAssessment?->date;
-            
-            $daysSince = $lastAssessment?->date ? $lastAssessment->date->diffInDays(now()) : 0;
-            $frequency = $student->assessment_frequency ?? 30;
-            $overdue = max(0, $daysSince - $frequency);
-
-            $student->days_without_assessment = $daysSince;
-            $student->days_overdue = $overdue;
-
-            if ($student->measurements->isEmpty()) {
-                $student->status_label = 'Sem Avaliação';
-                $student->status_color = 'red';
-            } else {
-                $student->status_label = 'Atrasada (' . intval($overdue) . ' dias)';
-                $student->status_color = 'orange';
-            }
-            
-            return $student;
-        });
-
-        // Ordenação: Prioridade para quem nunca avaliou, depois os mais atrasados
-        $students = $students->sortByDesc(function ($student) {
-            return $student->measurements->isEmpty() ? 999999 : $student->days_overdue;
-        })->values(); // Resetar chaves para paginação manual se necessário, ou apenas limpar
-
-        return view('personal.assessments.pending', compact('students', 'type', 'search'));
+        return view('personal.assessments.pending', compact('list', 'type', 'search', 'counts', 'total', 'scheduledCount'));
     }
 
     /**
@@ -290,7 +329,87 @@ class PersonalController extends Controller
      */
     public function createStudent()
     {
-        return view('personal.students.create');
+        $plans = \App\Models\FinancialPlan::where('personal_id', Auth::id())->where('active', true)->orderBy('price')->get();
+
+        return view('personal.students.create', compact('plans'));
+    }
+
+    /** Campos do bloco "Plano e pagamento" do cadastro/edição do aluno. */
+    private function validatedPlanInput(Request $request, bool $editing): array
+    {
+        // Formulário sem o bloco de plano (ex.: outra tela): não mexe no plano.
+        if (! $request->has("plan_id")) {
+            return [];
+        }
+
+        $price = trim((string) $request->input('plan_price'));
+        if (str_contains($price, ',')) {
+            $request->merge(['plan_price' => str_replace(['.', ','], ['', '.'], $price)]);
+        }
+
+        $planRule = ['nullable', 'integer', \Illuminate\Validation\Rule::exists('financial_plans', 'id')->where('personal_id', Auth::id())];
+
+        return $request->validate([
+            'plan_id'       => $planRule,
+            'plan_price'    => 'nullable|numeric|min:0',
+            'plan_start'    => 'nullable|date',
+            'plan_paid'     => 'nullable|in:0,1',
+            'plan_method'   => 'nullable|in:pix,cartao,dinheiro,outro',
+            'plan_next_due' => 'nullable|date',
+        ], [
+            'plan_id.exists' => 'Escolha um dos seus planos.',
+            'plan_price.numeric' => 'Valor do plano inválido.',
+        ]);
+    }
+
+    /** Aplica o plano escolhido: vincula, troca ou encerra. Devolve a mensagem para o personal. */
+    private function applyStudentPlan(User $student, array $p, ?string $reason = null): ?string
+    {
+        if ($p === []) {
+            return null;
+        }
+
+        $current = \App\Support\StudentBilling::current(Auth::id(), $student->id);
+        $planId = $p['plan_id'] ?? null;
+        $reason = trim((string) $reason) ?: null;
+        $log = fn (string $action, ?string $fromPlan, $fromPrice, ?string $toPlan, $toPrice) => \App\Models\StudentPlanChange::create([
+            'personal_id' => Auth::id(), 'student_id' => $student->id, 'action' => $action,
+            'from_plan' => $fromPlan, 'from_price' => $fromPrice, 'to_plan' => $toPlan, 'to_price' => $toPrice, 'reason' => $reason,
+        ]);
+
+        if (! $planId) {
+            if ($current) {
+                $log('encerrou', $current->financialPlan?->name, $current->amount(), null, null);
+                \App\Support\StudentBilling::end($current);
+
+                return 'Plano encerrado.';
+            }
+
+            return null;
+        }
+
+        $plan = \App\Models\FinancialPlan::where('personal_id', Auth::id())->findOrFail($planId);
+
+        if ($current) {
+            $before = [$current->financial_plan_id, $current->financialPlan?->name, (float) $current->amount(), $current->due_date?->toDateString()];
+            $sp = \App\Support\StudentBilling::change($current, $plan, $p['plan_price'] ?? null, $p['plan_next_due'] ?? null);
+            $after = [$sp->financial_plan_id, $plan->name, (float) $sp->amount(), $sp->due_date?->toDateString()];
+            if ($before !== $after || $reason) {
+                $log($before[0] !== $after[0] ? 'trocou' : 'alterou', $before[1], $before[2], $after[1], $after[2]);
+            }
+
+            return $before[0] !== $after[0] ? 'Plano trocado para ' . $plan->name . '.' : null;
+        }
+
+        $log('vinculou', null, null, $plan->name, ($p['plan_price'] ?? null) !== null && ($p['plan_price'] ?? '') !== '' ? (float) $p['plan_price'] : (float) $plan->price);
+        \App\Support\StudentBilling::assign(Auth::id(), $student->id, $plan, [
+            'start_date'     => $p['plan_start'] ?? now()->toDateString(),
+            'price'          => $p['plan_price'] ?? null,
+            'paid_now'       => ($p['plan_paid'] ?? '0') === '1',
+            'payment_method' => $p['plan_method'] ?? null,
+        ]);
+
+        return ($p['plan_paid'] ?? '0') === '1' ? 'Plano vinculado e 1ª mensalidade registrada como paga.' : 'Plano vinculado; a 1ª mensalidade ficou em aberto.';
     }
 
     /**
@@ -303,7 +422,7 @@ class PersonalController extends Controller
         $maxStudents = $user->max_students ?? 0;
         $currentStudents = $user->students()->count();
 
-        if ($currentStudents >= $maxStudents) {
+        if (!\App\Support\ApexPlans::isUnlimited($maxStudents) && $currentStudents >= $maxStudents) {
             return redirect()->back()->with('error', "Você atingiu o limite de {$maxStudents} alunos do seu plano. Faça upgrade para adicionar mais alunos.");
         }
 
@@ -330,10 +449,13 @@ class PersonalController extends Controller
             'address_number' => 'required|string|max:30',
         ]);
 
+        $planInput = $this->validatedPlanInput($request, false);
+
         $validated['address_state'] = mb_strtoupper($validated['address_state']);
         $validated['address'] = "{$validated['address_street']}, {$validated['address_number']} - {$validated['address_neighborhood']}, {$validated['address_city']}/{$validated['address_state']} - CEP {$validated['address_cep']}";
 
-        DB::transaction(function () use ($validated) {
+        $planMsg = null;
+        DB::transaction(function () use ($validated, $planInput, &$planMsg) {
             // 1. Criar Usuário
             $student = User::create([
                 'name' => $validated['name'],
@@ -360,9 +482,12 @@ class PersonalController extends Controller
                 'professional_id' => Auth::id(),
                 'type' => 'personal',
             ]);
+
+            // 3. Plano e pagamento (opcional)
+            $planMsg = $this->applyStudentPlan($student, $planInput);
         });
 
-        return redirect()->route('personal.dashboard')->with('success', 'Aluno cadastrado com sucesso!');
+        return redirect()->route('personal.dashboard')->with('success', 'Aluno cadastrado com sucesso!' . ($planMsg ? ' ' . $planMsg : ''));
     }
 
     /**
@@ -371,7 +496,12 @@ class PersonalController extends Controller
     public function editStudent(User $student)
     {
         $this->validateStudentBelongsToPersonal($student);
-        return view('personal.students.edit', compact('student'));
+        $currentPlan = \App\Support\StudentBilling::current(Auth::id(), $student->id);
+        $plans = \App\Models\FinancialPlan::where('personal_id', Auth::id())
+            ->where(fn ($q) => $q->where('active', true)->orWhere('id', $currentPlan?->financial_plan_id))
+            ->orderBy('price')->get();
+
+        return view('personal.students.edit', compact('student', 'plans', 'currentPlan'));
     }
 
     /**
@@ -406,10 +536,30 @@ class PersonalController extends Controller
         $validated['address_state'] = mb_strtoupper($validated['address_state']);
         $validated['address'] = "{$validated['address_street']}, {$validated['address_number']} - {$validated['address_neighborhood']}, {$validated['address_city']}/{$validated['address_state']} - CEP {$validated['address_cep']}";
 
-        $student->update($validated);
+        $planInput = $this->validatedPlanInput($request, true);
+
+        $planMsg = DB::transaction(function () use ($student, $validated, $planInput) {
+            $student->update($validated);
+
+            return $this->applyStudentPlan($student, $planInput);
+        });
 
         return redirect()->route('personal.students.show', $student)
-            ->with('success', 'Perfil do aluno atualizado com sucesso!');
+            ->with('success', 'Perfil do aluno atualizado com sucesso!' . ($planMsg ? ' ' . $planMsg : ''));
+    }
+
+    /** Aba "Plano" da página do aluno: vincular, trocar ou encerrar, com motivo. */
+    public function updateStudentPlan(Request $request, User $student)
+    {
+        $this->validateStudentBelongsToPersonal($student);
+        $request->merge(['plan_id' => $request->input('plan_id', '')]);
+        $planInput = $this->validatedPlanInput($request, true);
+        $reason = $request->validate(['plan_reason' => 'nullable|string|max:1000'])['plan_reason'] ?? null;
+
+        $msg = DB::transaction(fn () => $this->applyStudentPlan($student, $planInput, $reason));
+
+        return redirect()->route('personal.students.show', ['student' => $student, 'aba' => 'plano'])
+            ->with('success', $msg ?: 'Plano atualizado.');
     }
 
     public function updateStudentPhoto(Request $request, User $student)
@@ -440,7 +590,14 @@ class PersonalController extends Controller
         $this->validateStudentBelongsToPersonal($student);
 
         $measurements = BodyMeasurement::where('student_id', $student->id)->latest()->get();
-        $workouts = $student->workoutPlans()->latest()->get();
+        $workouts = $student->workoutPlans()->with('days.exercises')->latest()->get();
+        // Último dia em que o aluno marcou exercício de cada treino (aba Treinos)
+        $workoutLastDone = \App\Models\WorkoutLog::where('workout_logs.student_id', $student->id)
+            ->join('exercises', 'exercises.id', '=', 'workout_logs.exercise_id')
+            ->join('workout_days', 'workout_days.id', '=', 'exercises.workout_day_id')
+            ->groupBy('workout_days.workout_plan_id')
+            ->selectRaw('workout_days.workout_plan_id as plan_id, MAX(workout_logs.date) as last_date')
+            ->pluck('last_date', 'plan_id');
         $diets = $student->dietPlans()->latest()->get();
 
         $measurementsChronological = BodyMeasurement::where('student_id', $student->id)
@@ -458,8 +615,20 @@ class PersonalController extends Controller
             ->latest()
             ->get();
 
+        $currentPlan = \App\Support\StudentBilling::current(Auth::id(), $student->id);
+        $planBase = \App\Models\Payment::where('personal_id', Auth::id())->where('student_id', $student->id);
+        $planOverdue = (float) (clone $planBase)->where(fn ($q) => $q->where('status', 'overdue')
+            ->orWhere(fn ($q2) => $q2->where('status', 'pending')->whereDate('due_date', '<', today())))->sum('amount');
+        $planLastPaid = (clone $planBase)->where('status', 'paid')->latest('paid_at')->first();
+
+        $evo = \App\Support\EvolutionReport::build($student, request()->integer('de') ?: null, request()->integer('ate') ?: null);
+        $plans = \App\Models\FinancialPlan::where('personal_id', Auth::id())
+            ->where(fn ($q) => $q->where('active', true)->orWhere('id', $currentPlan?->financial_plan_id))
+            ->orderBy('price')->get();
+        $planChanges = \App\Models\StudentPlanChange::where('personal_id', Auth::id())->where('student_id', $student->id)->latest('id')->limit(30)->get();
+
         return view('personal.students.show', compact(
-            'student', 'measurements', 'workouts', 'diets',
+            'student', 'evo', 'plans', 'planChanges', 'currentPlan', 'planOverdue', 'planLastPaid', 'measurements', 'workouts', 'workoutLastDone', 'diets',
             'measurementsChronological', 'evolutionDates', 'evolutionWeights', 'evolutionMuscleMasses', 'evolutionBodyFats',
             'aiAssessments'
         ));
@@ -546,6 +715,7 @@ class PersonalController extends Controller
             'pollock7_fat_mass' => 'nullable|numeric',
             'pollock7_lean_mass' => 'nullable|numeric',
             'notes' => 'nullable|string',
+            'posture_notes' => 'nullable|string|max:5000',
             'photo_front' => 'nullable|image|max:5120', // Max 5MB
             'photo_back' => 'nullable|image|max:5120',
             'photo_side' => 'nullable|image|max:5120',
@@ -744,6 +914,7 @@ class PersonalController extends Controller
             'pollock7_fat_mass' => 'nullable|numeric',
             'pollock7_lean_mass' => 'nullable|numeric',
             'notes' => 'nullable|string',
+            'posture_notes' => 'nullable|string|max:5000',
             'photo_front' => 'nullable|image|max:5120',
             'photo_back' => 'nullable|image|max:5120',
             'photo_side' => 'nullable|image|max:5120',
@@ -976,7 +1147,7 @@ class PersonalController extends Controller
         }
     }
 
-    private function calculateBodyComposition(&$data, User $student)
+    protected function calculateBodyComposition(&$data, User $student)
     {
         if (empty($data['weight'])) {
             return; // Peso é obrigatório para os cálculos
@@ -1002,13 +1173,16 @@ class PersonalController extends Controller
         $weight = (float) $data['weight'];
         $gender = $student->gender;
 
-        // Calcula Guedes (apenas 3 dobras: subescapular, suprailíaca, coxa)
+        // Calcula Guedes (3 dobras; homem: tricipital, supra-ilíaca, abdominal; mulher: subescapular, supra-ilíaca, coxa)
         $guedesResult = BodyCompositionService::calculateGuedes($weight, $age, $gender, $skinfolds);
         if ($guedesResult) {
             $data['guedes_density'] = $guedesResult['density'];
             $data['guedes_fat_pct'] = $guedesResult['fat_pct'];
             $data['guedes_fat_mass'] = $guedesResult['fat_mass'];
             $data['guedes_lean_mass'] = $guedesResult['lean_mass'];
+        } else {
+            // Sem as dobras de Guedes deste sexo: não guarda resultado antigo/errado
+            $data['guedes_density'] = $data['guedes_fat_pct'] = $data['guedes_fat_mass'] = $data['guedes_lean_mass'] = null;
         }
 
         // Pollock 3 e 7 dependem de sexo; sem gênero definido, evita fallback incorreto
@@ -1061,90 +1235,54 @@ class PersonalController extends Controller
     {
         $this->validateStudentBelongsToPersonal($student);
 
-        $measurements = BodyMeasurement::where('student_id', $student->id)
-            ->orderBy('date')
-            ->get(['date', 'weight', 'muscle_mass', 'body_fat', 'height', 'waist']);
-
-        $dates    = $measurements->pluck('date')->map(fn($d) => \Carbon\Carbon::parse($d)->format('d/m/Y'))->values();
-        $weights  = $measurements->pluck('weight')->values();
-        $muscles  = $measurements->pluck('muscle_mass')->values();
-        $bodyFats = $measurements->pluck('body_fat')->values();
-
-        $first    = $measurements->first();
-        $last     = $measurements->last();
-        $previous = $measurements->count() >= 2 ? $measurements->slice(-2, 1)->first() : null;
-
-        $weightDiff = ($previous && $previous->weight    && $last->weight)      ? round($last->weight      - $previous->weight,      1) : null;
-        $muscleDiff = ($previous && $previous->muscle_mass && $last->muscle_mass) ? round($last->muscle_mass - $previous->muscle_mass,  1) : null;
-        $fatDiff    = ($previous && $previous->body_fat  && $last->body_fat)    ? round($last->body_fat    - $previous->body_fat,      2) : null;
-
-        $summary = null;
-        if ($first && $last && $measurements->count() >= 2) {
-            $summary = [
-                'total'        => $measurements->count(),
-                'weight'       => ['value' => $last->weight,       'diff' => $weightDiff],
-                'muscle_mass'  => ['value' => $last->muscle_mass,  'diff' => $muscleDiff],
-                'body_fat'     => ['value' => $last->body_fat,     'diff' => $fatDiff],
-            ];
-        }
-
-        $history = $measurements->reverse()->map(function ($m) {
-            $imc = ($m->weight && $m->height) ? round($m->weight / (($m->height / 100) ** 2), 1) : null;
-            return [
-                'date'        => $m->date ? \Carbon\Carbon::parse($m->date)->format('d/m/Y') : null,
-                'weight'      => $m->weight      ? number_format($m->weight,      1, ',', '.') : null,
-                'muscle_mass' => $m->muscle_mass ? number_format($m->muscle_mass, 1, ',', '.') : null,
-                'body_fat'    => $m->body_fat    ? number_format($m->body_fat,    1, ',', '.') : null,
-                'imc'         => $imc            ? number_format($imc,            1, ',', '.') : null,
-                'waist'       => $m->waist       ? number_format($m->waist,       1, ',', '.') : null,
-            ];
-        })->values();
-
-        // Comparativo completo entre as duas últimas avaliações
-        $lastTwoFull = BodyMeasurement::where('student_id', $student->id)
-            ->orderByDesc('date')
-            ->limit(2)
-            ->get();
-
-        $comparison = null;
-        if ($lastTwoFull->count() >= 2) {
-            $compLast = $lastTwoFull->first();
-            $compPrev = $lastTwoFull->last();
-            $compFields = [
-                'weight', 'body_fat', 'muscle_mass',
-                'chest', 'waist', 'abdomen', 'hips',
-                'right_arm', 'left_arm', 'right_thigh', 'left_thigh', 'right_calf', 'left_calf',
-                'ombro', 'torax', 'abdomen_inferior',
-                'left_arm_contracted', 'right_arm_contracted',
-                'left_forearm', 'right_forearm',
-                'subescapular', 'tricipital', 'bicipital', 'toracica',
-                'abdominal_fold', 'axilar_media', 'suprailiaca', 'coxa_fold', 'panturrilha_fold',
-                'sum_skinfolds',
-            ];
-            $prevData = [];
-            $lastData = [];
-            foreach ($compFields as $f) {
-                $prevData[$f] = $compPrev->$f !== null ? (float) $compPrev->$f : null;
-                $lastData[$f] = $compLast->$f !== null ? (float) $compLast->$f : null;
-            }
-            $comparison = [
-                'prev_date' => $compPrev->date?->format('d/m/Y'),
-                'last_date' => $compLast->date?->format('d/m/Y'),
-                'prev'      => $prevData,
-                'last'      => $lastData,
-            ];
+        $r = \App\Support\EvolutionReport::build($student, request()->integer('from') ?: null, request()->integer('to') ?: null);
+        $series = $r['series'];
+        $groups = [];
+        foreach (\App\Support\EvolutionReport::GROUPS as $key => $g) {
+            $groups[$key] = ['title' => $g['title'], 'items' => array_map(fn ($i) => ['field' => $i[0], 'label' => $i[1], 'unit' => $i[2], 'good' => $i[3]], $g['items'])];
         }
 
         return response()->json([
             'student'    => ['id' => $student->id, 'name' => $student->name],
-            'dates'      => $dates,
-            'weights'    => $weights,
-            'muscles'    => $muscles,
-            'bodyFats'   => $bodyFats,
-            'summary'    => $summary,
-            'history'    => $history,
-            'comparison' => $comparison,
+            'dates'      => $r['dates'],
+            'weights'    => $series['weight'] ?? array_fill(0, $r['count'], null),
+            'muscles'    => $series['muscle_mass'] ?? array_fill(0, $r['count'], null),
+            'bodyFats'   => $series['body_fat'] ?? array_fill(0, $r['count'], null),
+            'summary'    => $r['summary'],
+            'history'    => $r['history'],
+            'comparison' => \App\Support\EvolutionReport::legacyComparison($r),
+            // Novos: todas as medidas por data, comparativos prontos e o quadro das coxas
+            'series'     => $series,
+            'groups'     => $groups,
+            'vs_prev'    => $r['vs_prev'],
+            'vs_first'   => $r['vs_first'],
+            'thighs'     => $r['thighs'],
+            'thighs_first' => $r['thighs_first'],
+            'map'       => $r['map'],
+            // Comparativo livre: o personal escolhe as duas avaliações (?from=ID&to=ID)
+            'evaluations' => $r['evaluations'],
+            'pair'      => $r['pair'],
         ]);
+    }
+
+    /** PDF "Resultado da avaliação" para entregar ao aluno (funciona já na 1ª avaliação). */
+    public function measurementResultPdf(BodyMeasurement $measurement)
+    {
+        $student = User::findOrFail($measurement->student_id);
+        $this->validateStudentBelongsToPersonal($student);
+
+        $r = \App\Support\AssessmentResult::build($measurement, Auth::id());
+
+        $slug = strtolower((string) preg_replace('/[^a-z0-9]+/i', '-', \Illuminate\Support\Str::ascii($student->name)));
+        $slug = trim($slug, '-') ?: 'aluno';
+
+        $pdf = Pdf::loadView('personal.measurements.result-pdf', [
+            'r' => $r,
+            'professional' => Auth::user(),
+            'generatedAt' => now()->timezone('America/Sao_Paulo'),
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->download('avaliacao-' . $slug . '-' . ($measurement->date?->format('Y-m-d') ?? now()->format('Y-m-d')) . '.pdf');
     }
 
     public function evolutionExportPdf(User $student)
@@ -1153,163 +1291,18 @@ class PersonalController extends Controller
         /** @var User $professional */
         $professional = Auth::user();
 
-        $measurements = BodyMeasurement::where('student_id', $student->id)
-            ->orderBy('date')
-            ->get(['date', 'weight', 'muscle_mass', 'body_fat', 'height', 'waist']);
+        $r = \App\Support\EvolutionReport::build($student, request()->integer('from') ?: null, request()->integer('to') ?: null);
 
-        $first = $measurements->first();
-        $last = $measurements->last();
-        $previous = $measurements->count() >= 2 ? $measurements->slice(-2, 1)->first() : null;
-
-        $weightDiff = ($previous && $last && $previous->weight !== null && $last->weight !== null)
-            ? round($last->weight - $previous->weight, 1)
-            : null;
-        $muscleDiff = ($previous && $last && $previous->muscle_mass !== null && $last->muscle_mass !== null)
-            ? round($last->muscle_mass - $previous->muscle_mass, 1)
-            : null;
-        $fatDiff = ($previous && $last && $previous->body_fat !== null && $last->body_fat !== null)
-            ? round($last->body_fat - $previous->body_fat, 2)
-            : null;
-
-        $summary = null;
-        if ($first && $last && $measurements->count() >= 2) {
-            $summary = [
-                'total'        => $measurements->count(),
-                'weight'       => ['value' => $last->weight,      'diff' => $weightDiff],
-                'muscle_mass'  => ['value' => $last->muscle_mass, 'diff' => $muscleDiff],
-                'body_fat'     => ['value' => $last->body_fat,    'diff' => $fatDiff],
-            ];
-        }
-
-        $history = $measurements->reverse()->map(function ($measurement) {
-            $imc = ($measurement->weight !== null && $measurement->height !== null && (float) $measurement->height > 0.0)
-                ? round($measurement->weight / (((float) $measurement->height / 100) ** 2), 1)
-                : null;
-
-            return [
-                'date'        => $measurement->date ? \Carbon\Carbon::parse($measurement->date)->format('d/m/Y') : null,
-                'weight'      => $measurement->weight !== null ? number_format((float) $measurement->weight, 1, ',', '.') : null,
-                'muscle_mass' => $measurement->muscle_mass !== null ? number_format((float) $measurement->muscle_mass, 1, ',', '.') : null,
-                'body_fat'    => $measurement->body_fat !== null ? number_format((float) $measurement->body_fat, 1, ',', '.') : null,
-                'imc'         => $imc !== null ? number_format($imc, 1, ',', '.') : null,
-                'waist'       => $measurement->waist !== null ? number_format((float) $measurement->waist, 1, ',', '.') : null,
-            ];
-        })->values();
-
-        $comparisonRows = $this->buildEvolutionPdfComparisonRows($student);
-
-        $slug = strtolower((string) preg_replace('/[^a-z0-9]+/i', '-', $student->name));
-        $slug = trim($slug, '-');
-        if ($slug === '') {
-            $slug = 'aluno';
-        }
+        $slug = strtolower((string) preg_replace('/[^a-z0-9]+/i', '-', \Illuminate\Support\Str::ascii($student->name)));
+        $slug = trim($slug, '-') ?: 'aluno';
 
         $pdf = Pdf::loadView('personal.evolution.pdf', [
             'student' => $student,
             'professional' => $professional,
-            'summary' => $summary,
-            'history' => $history,
-            'comparisonRows' => $comparisonRows,
+            'report' => $r,
             'generatedAt' => now()->timezone('America/Sao_Paulo'),
         ])->setPaper('a4', 'portrait');
 
         return $pdf->download('evolucao-' . $slug . '-' . now()->format('Ymd-His') . '.pdf');
-    }
-
-    private function buildEvolutionPdfComparisonRows(User $student): array
-    {
-        $rows = [
-            'corpo' => [],
-            'circs' => [],
-            'dobras' => [],
-            'prev_date' => null,
-            'last_date' => null,
-        ];
-
-        $lastTwo = BodyMeasurement::where('student_id', $student->id)
-            ->orderByDesc('date')
-            ->limit(2)
-            ->get();
-
-        if ($lastTwo->count() < 2) {
-            return $rows;
-        }
-
-        $last = $lastTwo->first();
-        $prev = $lastTwo->last();
-        $rows['prev_date'] = $prev->date?->format('d/m/Y');
-        $rows['last_date'] = $last->date?->format('d/m/Y');
-
-        $groups = [
-            'corpo' => [
-                ['label' => 'Peso (kg)',           'field' => 'weight',      'downIsGood' => false, 'neutral' => true],
-                ['label' => '% Gordura',           'field' => 'body_fat',    'downIsGood' => true,  'neutral' => true],
-                ['label' => 'Massa Muscular (kg)', 'field' => 'muscle_mass', 'downIsGood' => false, 'neutral' => true],
-            ],
-            'circs' => [
-                ['label' => 'Peitoral',      'field' => 'chest',       'downIsGood' => false, 'neutral' => true],
-                ['label' => 'Cintura',       'field' => 'waist',       'downIsGood' => true,  'neutral' => true],
-                ['label' => 'Abdômen',       'field' => 'abdomen',     'downIsGood' => true,  'neutral' => true],
-                ['label' => 'Quadril',       'field' => 'hips',        'downIsGood' => false, 'neutral' => true],
-                ['label' => 'Braço D',       'field' => 'right_arm',   'downIsGood' => false, 'neutral' => true],
-                ['label' => 'Braço E',       'field' => 'left_arm',    'downIsGood' => false, 'neutral' => true],
-                ['label' => 'Coxa D',        'field' => 'right_thigh', 'downIsGood' => false, 'neutral' => true],
-                ['label' => 'Coxa E',        'field' => 'left_thigh',  'downIsGood' => false, 'neutral' => true],
-                ['label' => 'Panturrilha D', 'field' => 'right_calf',  'downIsGood' => false, 'neutral' => true],
-                ['label' => 'Panturrilha E', 'field' => 'left_calf',   'downIsGood' => false, 'neutral' => true],
-            ],
-            'dobras' => [
-                ['label' => 'Subescapular', 'field' => 'subescapular',     'downIsGood' => true, 'neutral' => false],
-                ['label' => 'Tricipital',   'field' => 'tricipital',       'downIsGood' => true, 'neutral' => false],
-                ['label' => 'Bicipital',    'field' => 'bicipital',        'downIsGood' => true, 'neutral' => false],
-                ['label' => 'Torácica',     'field' => 'toracica',         'downIsGood' => true, 'neutral' => false],
-                ['label' => 'Abdominal',    'field' => 'abdominal_fold',   'downIsGood' => true, 'neutral' => false],
-                ['label' => 'Axilar Média', 'field' => 'axilar_media',     'downIsGood' => true, 'neutral' => false],
-                ['label' => 'Supra-ilíaca', 'field' => 'suprailiaca',      'downIsGood' => true, 'neutral' => false],
-                ['label' => 'Coxa',         'field' => 'coxa_fold',        'downIsGood' => true, 'neutral' => false],
-                ['label' => 'Panturrilha',  'field' => 'panturrilha_fold', 'downIsGood' => true, 'neutral' => false],
-                ['label' => 'Soma (mm)',    'field' => 'sum_skinfolds',    'downIsGood' => true, 'neutral' => false],
-            ],
-        ];
-
-        foreach ($groups as $group => $definitions) {
-            foreach ($definitions as $definition) {
-                $field = $definition['field'];
-                $previousValue = $prev->$field !== null ? (float) $prev->$field : null;
-                $lastValue = $last->$field !== null ? (float) $last->$field : null;
-
-                if ($previousValue === null && $lastValue === null) {
-                    continue;
-                }
-
-                $delta = ($previousValue !== null && $lastValue !== null)
-                    ? round($lastValue - $previousValue, 2)
-                    : null;
-
-                $deltaText = '—';
-                if ($delta !== null) {
-                    $deltaText = $delta == 0.0
-                        ? '='
-                        : ($delta > 0 ? '+' : '') . number_format($delta, 1, ',', '.');
-                }
-
-                $deltaClass = 'delta-neutral';
-                if (!$definition['neutral'] && $delta !== null && $delta != 0.0) {
-                    $deltaClass = $definition['downIsGood']
-                        ? ($delta < 0 ? 'delta-good' : 'delta-bad')
-                        : ($delta > 0 ? 'delta-good' : 'delta-bad');
-                }
-
-                $rows[$group][] = [
-                    'label' => $definition['label'],
-                    'prev' => $previousValue !== null ? number_format($previousValue, 1, ',', '.') : '—',
-                    'last' => $lastValue !== null ? number_format($lastValue, 1, ',', '.') : '—',
-                    'delta_text' => $deltaText,
-                    'delta_class' => $deltaClass,
-                ];
-            }
-        }
-
-        return $rows;
     }
 }

@@ -1,60 +1,40 @@
-<!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>ApexPro - Recuperar Senha</title>
-    <link rel="icon" href="{{ asset('favicon.ico') }}">
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-</head>
-<body class="h-full bg-gray-900 text-gray-100">
-    <div class="min-h-full flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-        <div class="sm:mx-auto sm:w-full sm:max-w-md">
-            <div class="flex flex-col items-center mb-8">
-                <a href="{{ route('login') }}" class="flex items-center gap-3 mb-4 group">
-                    <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-500 to-purple-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
-                        <span class="font-bold text-white text-2xl">A</span>
-                    </div>
-                </a>
-                <h2 class="text-center text-3xl font-extrabold tracking-tight">Recuperar senha</h2>
-                <p class="mt-2 text-center text-sm text-gray-400">Informe seu e-mail para receber o link de redefinição.</p>
+@extends('layouts.auth')
+
+@section('title', 'Recuperar senha')
+
+@section('content')
+    <h2>Esqueceu a senha?</h2>
+    <p class="auth-sub">Sem problema. Informe o e-mail da sua conta e enviaremos um link para você criar uma senha nova.</p>
+
+    @if (session('status'))
+        <div class="auth-alert is-ok" role="status">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            <span>{{ session('status') }}</span>
+        </div>
+    @endif
+
+    @if ($errors->any())
+        <div class="auth-alert is-error" role="alert">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span>{{ $errors->first() }}</span>
+        </div>
+    @endif
+
+    <form action="{{ route('password.email') }}" method="POST" data-once>
+        @csrf
+        <div class="auth-field">
+            <label for="email" class="auth-label"><span>E-mail</span></label>
+            <div class="auth-input-wrap">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7l9 6 9-6M5 5h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z"/></svg>
+                <input id="email" name="email" type="email" autocomplete="email" required autofocus
+                       class="auth-input @error('email') is-invalid @enderror" placeholder="seu@email.com" value="{{ old('email') }}">
             </div>
         </div>
 
-        <div class="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-            <div class="bg-gray-800/50 backdrop-blur-xl border border-gray-700/50 py-10 px-6 shadow-2xl rounded-2xl sm:px-12">
-                @if (session('status'))
-                    <div class="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-4 mb-6 text-sm text-emerald-300">
-                        {{ session('status') }}
-                    </div>
-                @endif
+        <button type="submit" class="auth-btn auth-btn-primary" data-label="Enviando..." style="margin-top:8px">
+            <span>Enviar link de recuperação</span>
+        </button>
+    </form>
 
-                @if ($errors->any())
-                    <div class="rounded-lg bg-red-500/10 border border-red-500/20 p-4 mb-6 text-sm text-red-300">
-                        {{ $errors->first() }}
-                    </div>
-                @endif
-
-                <form class="space-y-6" action="{{ route('password.email') }}" method="POST">
-                    @csrf
-                    <div>
-                        <label for="email" class="block text-sm font-medium text-gray-300">Email</label>
-                        <input id="email" name="email" type="email" autocomplete="email" required value="{{ old('email') }}"
-                            class="mt-1 block w-full rounded-lg bg-gray-900/50 border border-gray-600 px-4 py-3 text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
-                            placeholder="seu@email.com">
-                    </div>
-
-                    <button type="submit" class="w-full flex justify-center py-3 px-4 rounded-lg text-sm font-bold text-white bg-gradient-to-r from-cyan-600 to-purple-600 hover:from-cyan-500 hover:to-purple-500 transition-all">
-                        Enviar link de recuperação
-                    </button>
-
-                    <a href="{{ route('login') }}" class="block text-center text-sm font-medium text-cyan-400 hover:text-cyan-300 transition-colors">
-                        Voltar para o login
-                    </a>
-                </form>
-            </div>
-        </div>
-    </div>
-</body>
-</html>
+    <a href="{{ route('login') }}" class="auth-link auth-back">&larr; Voltar para o login</a>
+@endsection

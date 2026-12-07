@@ -101,7 +101,7 @@ class DietAiService
             "1. Retorne somente JSON valido, sem markdown.\n" .
             "2. Monte de 4 a 6 refeicoes.\n" .
             "3. Em cada refeicao, inclua ao menos 2 alimentos.\n" .
-            "4. Campo calories deve ser string numerica aproximada por alimento.\n" .
+            "4. Para CADA alimento informe calories (kcal, string numerica) e os macros em gramas: protein, carbs, fat (numeros). Use valores da Tabela TACO/IBGE para a quantidade indicada; confira que calories ~= 4*protein + 4*carbs + 9*fat.\n" .
             "5. Campo observation e obrigatorio em TODOS os alimentos, com orientacao objetiva (preparo/consumo/horario). Nao pode ser vazio, null, '-' nem 'opcional'.\n" .
             "6. O plano precisa ser pratico para rotina real.\n" .
             "7. Linguagem e nomes em portugues.\n\n" .
@@ -119,6 +119,9 @@ class DietAiService
             "          \"name\": \"Ovos mexidos\",\n" .
             "          \"quantity\": \"2 unidades\",\n" .
             "          \"calories\": \"140\",\n" .
+            "          \"protein\": 12,\n" .
+            "          \"carbs\": 1,\n" .
+            "          \"fat\": 10,\n" .
             "          \"observation\": \"Consumir 60-90 min antes do treino para energia\"\n" .
             "        }\n" .
             "      ]\n" .
@@ -222,7 +225,8 @@ class DietAiService
                     $quantity = 'Porcao sugerida';
                 }
 
-                $calories = trim((string) ($food['calories'] ?? ''));
+                $numbers = \App\Support\Nutrition::cleanFood($food);
+                $calories = (string) ($numbers['calories'] ?? '');
                 $observation = trim((string) ($food['observation'] ?? ''));
                 if ($observation === '') {
                     $observation = $this->defaultObservationForFood($foodName, $mealName);
@@ -232,6 +236,9 @@ class DietAiService
                     'name' => $foodName,
                     'quantity' => $quantity,
                     'calories' => $calories,
+                    'protein' => $numbers['protein'],
+                    'carbs' => $numbers['carbs'],
+                    'fat' => $numbers['fat'],
                     'observation' => $observation,
                 ];
             }
@@ -365,5 +372,52 @@ class DietAiService
         }
 
         return "Consumir {$food} na porcao sugerida e manter hidratacao.";
+    }
+    /**
+     * Estima kcal e macros para alimentos informados pelo personal.
+     * Entrada: [['name' => 'Arroz branco cozido', 'quantity' => '150 g'], ...]
+     * Saída (mesma ordem): [['calories' => '192', 'protein' => 3.8, 'carbs' => 42.0, 'fat' => 0.3], ...]
+     */
+    public function estimateFoods(array $foods): array
+    {
+        if (empty($this->apiKeys)) {
+            throw new \RuntimeException('Chave API do Gemini nao esta configurada.');
+        }
+
+        $lines = [];
+        foreach (array_values($foods) as $i => $food) {
+            $lines[] = ($i + 1) . '. ' . trim((string) ($food['name'] ?? '')) . ' | quantidade: ' . (trim((string) ($food['quantity'] ?? '')) ?: '1 porcao');
+        }
+
+        $prompt = "Voce e um nutricionista. Para cada alimento abaixo, calcule kcal e macros (gramas) para a QUANTIDADE indicada.\n" .
+            "Use a Tabela TACO (Brasil) quando existir; senao, a tabela do IBGE ou USDA. Alimento cru x cozido faz diferenca: siga o que estiver escrito (se nao disser, considere o jeito mais comum de consumo no Brasil).\n" .
+            "Confira que calories ~= 4*protein + 4*carbs + 9*fat.\n" .
+            "Retorne SOMENTE JSON valido, sem markdown, uma lista na MESMA ORDEM, assim:\n" .
+            "[{\"calories\": 192, \"protein\": 3.8, \"carbs\": 42.0, \"fat\": 0.3}]\n\n" .
+            "ALIMENTOS:\n" . implode("\n", $lines);
+
+        try {
+            $response = $this->callWithFallback(
+                fn($client, $model) => $client->generativeModel($model)->generateContent($prompt)
+            );
+            $text = preg_replace('/^```json\s*|\s*```$/', '', trim((string) $response->text()));
+            $rows = json_decode($text, true);
+        } catch (\Throwable $e) {
+            Log::error('Erro Gemini estimar alimentos: ' . $e->getMessage());
+            throw new \RuntimeException('Nao consegui calcular agora. Tente de novo em alguns segundos.');
+        }
+
+        if (!is_array($rows)) {
+            Log::error('JSON invalido ao estimar alimentos: ' . substr((string) ($text ?? ''), 0, 500));
+            throw new \RuntimeException('Nao consegui calcular agora. Tente de novo em alguns segundos.');
+        }
+
+        $out = [];
+        foreach (array_values($foods) as $i => $_) {
+            $row = is_array($rows[$i] ?? null) ? $rows[$i] : [];
+            $out[] = \App\Support\Nutrition::cleanFood($row);
+        }
+
+        return $out;
     }
 }

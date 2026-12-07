@@ -70,31 +70,28 @@ class BodyCompositionService
     }
 
     /**
-     * Calcula composição corporal usando GUEDES (3 dobras: subescapular, suprailíaca, coxa)
+     * Calcula composição corporal usando GUEDES (3 dobras: homem tricipital, supra-ilíaca, abdominal; mulher subescapular, supra-ilíaca, coxa)
      * Masculino e Feminino têm fórmulas diferentes (constante diferente)
      */
     public static function calculateGuedes($weight, $age, $gender, $skinfolds)
     {
-        // Dobras: subescapular, suprailíaca, coxa
-        $subescapular = self::toPositiveFloat($skinfolds['subescapular'] ?? null);
-        $suprailiaca = self::toPositiveFloat($skinfolds['suprailiaca'] ?? null);
-        $coxa = self::toPositiveFloat($skinfolds['coxa_fold'] ?? null);
-
-        // Se algum valor é null, retorna null (não calcula)
-        if ($subescapular === null || $suprailiaca === null || $coxa === null) {
-            return null;
+        // Guedes (1985):
+        // Masculino: tricipital + supra-ilíaca + abdominal → D = 1.17136 - 0.06706 * LOG10(soma)
+        // Feminino:  subescapular + supra-ilíaca + coxa     → D = 1.16650 - 0.07063 * LOG10(soma)
+        $male = self::isMale($gender);
+        $keys = $male ? ['tricipital', 'suprailiaca', 'abdominal_fold'] : ['subescapular', 'suprailiaca', 'coxa_fold'];
+        $sum = 0.0;
+        foreach ($keys as $k) {
+            $v = self::toPositiveFloat($skinfolds[$k] ?? null);
+            if ($v === null) {
+                return null; // falta dobra: não calcula
+            }
+            $sum += $v;
         }
 
-        $sum = $subescapular + $suprailiaca + $coxa;
-
-        // Fórmula de densidade de Guedes
-        // Masculino: Densidade = 1.17136 - 0.06706 * LOG10(sum)
-        // Feminino:  Densidade = 1.16055 - 0.06706 * LOG10(sum)
-        if (self::isMale($gender)) {
-            $density = 1.17136 - (0.06706 * log10($sum));
-        } else {
-            $density = 1.16055 - (0.06706 * log10($sum));
-        }
+        $density = $male
+            ? 1.17136 - (0.06706 * log10($sum))
+            : 1.16650 - (0.07063 * log10($sum));
 
         return self::buildResult($density, (float) $weight);
     }

@@ -74,7 +74,7 @@ class AuthController extends Controller
         }
 
         return back()->withErrors([
-            'email' => 'As credenciais fornecidas não correspondem aos nossos registros.',
+            'email' => 'E-mail ou senha incorretos. Confira e tente de novo.',
         ])->onlyInput('email');
     }
 

@@ -7,6 +7,15 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // SQLite (testes automatizados) não tem MODIFY COLUMN: recria a coluna com os mesmos valores.
+        if (DB::getDriverName() === 'sqlite') {
+            \Illuminate\Support\Facades\Schema::table('professional_subscriptions', function ($table) {
+                $table->enum('status', ['pending', 'active', 'trial', 'overdue', 'suspended', 'cancelled'])->default('pending')->change();
+            });
+
+            return;
+        }
+
         // Add 'trial' to professional_subscriptions.status
         DB::statement("ALTER TABLE professional_subscriptions MODIFY COLUMN status ENUM('pending','active','trial','overdue','suspended','cancelled') NOT NULL DEFAULT 'pending'");
 

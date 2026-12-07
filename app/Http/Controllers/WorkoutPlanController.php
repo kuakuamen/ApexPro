@@ -9,6 +9,7 @@ use App\Models\ProfessionalStudent;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use App\Models\WorkoutLog;
@@ -64,10 +65,26 @@ class WorkoutPlanController extends Controller
             }
             
             // Validar se exercício existe
-            $exercise = \App\Models\Exercise::find($exerciseId);
+            $exercise = \App\Models\Exercise::with('day')->find($exerciseId);
             if (!$exercise) {
                 return response()->json(['error' => 'Exercício não encontrado'], 404);
             }
+
+            // Só o aluno dono do treino marca o exercício
+            if ((int) WorkoutPlan::whereKey($exercise->day?->workout_plan_id)->value('student_id') !== (int) $user->id) {
+                return response()->json(['error' => 'Exercício não é do seu treino'], 403);
+            }
+
+            // Carga e repetições feitas em cada série (vindas da tela de treino)
+            $sets = collect((array) $request->input('sets', []))
+                ->take(12)
+                ->map(fn ($s) => [
+                    'kg' => mb_substr(trim((string) data_get($s, 'kg', '')), 0, 20),
+                    'reps' => mb_substr(trim((string) data_get($s, 'reps', '')), 0, 20),
+                    'done' => (bool) data_get($s, 'done', true),
+                ])
+                ->values()
+                ->all();
             
             $date = now('America/Sao_Paulo')->toDateString();
 
@@ -85,7 +102,10 @@ class WorkoutPlanController extends Controller
                         'exercise_id' => $exerciseId,
                         'date' => $date,
                         'completed_at' => now('America/Sao_Paulo'),
+                        'sets_data' => $sets ?: null,
                     ]);
+                } elseif ($sets) {
+                    $log->update(['sets_data' => $sets]);
                 }
 
                 return response()->json(['status' => 'completed', 'message' => 'Exercício marcado']);
@@ -392,13 +412,28 @@ class WorkoutPlanController extends Controller
         $user = Auth::user();
         
         if ($user->role === 'personal') {
-            // Personal vê os treinos que criou para seus alunos
-            $workouts = $user->students()
-                ->with('workoutPlans')
-                ->get()
-                ->pluck('workoutPlans')
-                ->flatten()
-                ->sortByDesc('created_at');
+            // Personal vê os treinos dos seus alunos (busca por nome do aluno ou do treino)
+            $search = trim((string) request()->query('q', ''));
+            $students = $user->students()->with(['workoutPlans.days.exercises'])->get();
+            $workouts = $students
+                ->flatMap(fn ($st) => $st->workoutPlans->each(fn ($w) => $w->setRelation('student', $st)))
+                ->when($search !== '', fn ($c) => $c->filter(fn ($w) => str_contains(mb_strtolower($w->student->name . ' ' . $w->name), mb_strtolower($search))))
+                ->sortByDesc('created_at')
+                ->values();
+
+            // Último dia em que cada aluno marcou exercício feito
+            $lastTrainedAt = WorkoutLog::whereIn('student_id', $students->pluck('id'))
+                ->groupBy('student_id')
+                ->selectRaw('student_id, MAX(date) as last_date')
+                ->pluck('last_date', 'student_id');
+
+            // Alunos ativos sem nenhum treino ativo (atalho para criar)
+            $studentsWithoutWorkout = $students
+                ->filter(fn ($st) => $st->is_active && ! $st->workoutPlans->contains('is_active', true))
+                ->sortBy('name')
+                ->values();
+
+            return view('workouts.index', compact('workouts', 'search', 'lastTrainedAt', 'studentsWithoutWorkout'));
         } else {
             // Aluno vê seus próprios treinos ativos
             $workouts = $user->workoutPlans()
@@ -429,7 +464,9 @@ class WorkoutPlanController extends Controller
         // Se vier student_id na URL, pré-seleciona
         $selectedStudentId = $request->query('student_id');
 
-        return view('workouts.create', compact('students', 'selectedStudentId', 'catalogExercises'));
+        $importSessions = $this->importableSessions($user);
+
+        return view('workouts.create', compact('students', 'selectedStudentId', 'catalogExercises', 'importSessions'));
     }
 
     /**
@@ -455,77 +492,132 @@ class WorkoutPlanController extends Controller
             abort(403, 'Este aluno não está vinculado a você.');
         }
 
-        $validated = $request->validate([
+        $validated = $request->validate(array_merge([
             'student_id' => 'required|exists:users,id',
-            'name' => 'required|string|max:255',
-            'goal' => 'nullable|string|max:255',
-            'days' => 'required|array|min:1',
-            'days.*.name' => 'required|string',
-            'days.*.exercises' => 'required|array|min:1',
-            'days.*.exercises.*.name' => 'required|string',
-            'days.*.exercises.*.sets' => 'nullable|string',
-            'days.*.exercises.*.reps' => 'nullable|string',
-            'days.*.exercises.*.rest_time' => 'nullable|string',
-            'days.*.exercises.*.observation' => 'nullable|string|max:500',
-            'days.*.exercises.*.video_url' => 'nullable|url|max:500',
-        ]);
+        ], $this->workoutRules()));
 
         try {
-            // Inativar treinos anteriores do aluno
-            WorkoutPlan::where('student_id', $validated['student_id'])
-                ->where('is_active', true)
-                ->update(['is_active' => false]);
+            $deactivateOthers = $request->boolean('deactivate_others');
+            DB::transaction(function () use ($validated, $deactivateOthers) {
+                // O aluno pode ter vários treinos ativos (ex.: "Treino de férias").
+                // Só inativa os outros se o personal marcar a opção no formulário.
+                if ($deactivateOthers) {
+                    WorkoutPlan::where('student_id', $validated['student_id'])
+                        ->where('is_active', true)
+                        ->update(['is_active' => false]);
+                }
 
-            // Criar o Plano
-            $plan = WorkoutPlan::create([
-                'student_id' => $validated['student_id'],
-                'personal_id' => Auth::id(),
-                'name' => $validated['name'],
-                'goal' => $validated['goal'],
-                'start_date' => now(),
-                'is_active' => true,
-            ]);
-
-            // Criar Dias e Exercícios (somente catálogo com mídia)
-            foreach ($validated['days'] as $dayIndex => $dayData) {
-                $day = $plan->days()->create([
-                    'name' => $dayData['name'],
-                    'order' => $dayIndex,
+                $plan = WorkoutPlan::create([
+                    'student_id' => $validated['student_id'],
+                    'personal_id' => Auth::id(),
+                    'name' => $validated['name'],
+                    'goal' => $validated['goal'] ?? null,
+                    'start_date' => now(),
+                    'is_active' => true,
                 ]);
 
-                foreach ($dayData['exercises'] as $exerciseIndex => $exerciseData) {
-                    $isCustomExercise = !empty($exerciseData['custom_exercise']);
-                    if ($isCustomExercise) {
-                        $customName = trim((string) ($exerciseData['name'] ?? ''));
-                        if ($customName === '') {
-                            throw new \RuntimeException('Exercicio personalizado sem nome.');
-                        }
-                        $resolvedExercise = [
-                            'name' => $customName,
-                            'media_url' => null,
-                        ];
-                    } else {
-                        $resolvedExercise = $this->exerciseCatalog->resolveCatalogExerciseOrFail((string) $exerciseData['name']);
-                    }
-
-                    $day->exercises()->create([
-                        'name' => $resolvedExercise['name'],
-                        'sets' => $exerciseData['sets'] ?? null,
-                        'reps' => $exerciseData['reps'] ?? null,
-                        'rest_time' => $exerciseData['rest_time'] ?? null,
-                        'observation' => $exerciseData['observation'] ?? null,
-                        'video_url' => $resolvedExercise['media_url'],
-                        'order' => $exerciseIndex,
-                    ]);
-                }
-            }
+                $this->saveSessions($plan, $validated['days']);
+            });
         } catch (\RuntimeException $e) {
             return back()->withInput()->withErrors(['days' => $e->getMessage()]);
         }
-
         return redirect()->route('workouts.index')->with('success', 'Treino criado com sucesso!');
     }
 
+    /** Regras do editor de treino (sessões com exercícios, no estilo Next Fit). */
+    private function workoutRules(): array
+    {
+        return [
+            'name' => 'required|string|max:255',
+            'goal' => 'nullable|string|max:255',
+            'days' => 'required|array|min:1',
+            'days.*.name' => 'required|string|max:120',
+            'days.*.exercises' => 'required|array|min:1',
+            'days.*.exercises.*.name' => 'required|string',
+            'days.*.exercises.*.sets' => 'nullable|string|max:20',
+            'days.*.exercises.*.reps' => 'nullable|string|max:60',
+            'days.*.exercises.*.exercise_type' => 'nullable|in:reps,seconds',
+            'days.*.exercises.*.load' => 'nullable|string|max:60',
+            'days.*.exercises.*.group_key' => 'nullable|string|max:40',
+            'days.*.exercises.*.rest_time' => 'nullable|string|max:20',
+            'days.*.exercises.*.observation' => 'nullable|string|max:500',
+            'days.*.exercises.*.custom_exercise' => 'nullable',
+            'days.*.exercises.*.video_url' => 'nullable|string|max:500',
+        ];
+    }
+
+    /** Grava as sessões (dias) e os exercícios do plano. */
+    private function saveSessions(WorkoutPlan $plan, array $sessions): void
+    {
+        foreach (array_values($sessions) as $dayIndex => $dayData) {
+            $day = $plan->days()->create([
+                'name' => trim($dayData['name']),
+                'order' => $dayIndex,
+            ]);
+
+            // Conjugado só vale com 2+ exercícios na mesma chave.
+            $groupSizes = collect($dayData['exercises'])->pluck('group_key')->filter()->countBy();
+
+            foreach (array_values($dayData['exercises']) as $exerciseIndex => $exerciseData) {
+                if (! empty($exerciseData['custom_exercise'])) {
+                    $customName = trim((string) ($exerciseData['name'] ?? ''));
+                    if ($customName === '') {
+                        throw new \RuntimeException('Exercicio personalizado sem nome.');
+                    }
+                    $resolvedExercise = ['name' => $customName, 'media_url' => null];
+                } else {
+                    $resolvedExercise = $this->exerciseCatalog->resolveCatalogExerciseOrFail((string) $exerciseData['name']);
+                }
+
+                $rest = trim((string) ($exerciseData['rest_time'] ?? ''));
+                if ($rest !== '' && ctype_digit($rest)) {
+                    $rest .= 's';
+                }
+                $group = $exerciseData['group_key'] ?? null;
+
+                $day->exercises()->create([
+                    'name' => $resolvedExercise['name'],
+                    'sets' => $exerciseData['sets'] ?? null,
+                    'reps' => $exerciseData['reps'] ?? null,
+                    'exercise_type' => ($exerciseData['exercise_type'] ?? 'reps') === 'seconds' ? 'seconds' : 'reps',
+                    'load' => ($exerciseData['load'] ?? null) ?: null,
+                    'group_key' => $group && ($groupSizes[$group] ?? 0) > 1 ? $group : null,
+                    'rest_time' => $rest !== '' ? $rest : null,
+                    'observation' => $exerciseData['observation'] ?? null,
+                    'video_url' => $resolvedExercise['media_url'],
+                    'order' => $exerciseIndex,
+                ]);
+            }
+        }
+    }
+
+    /**
+     * Sessões de treinos anteriores do personal, para o botão "Importar sessão".
+     */
+    private function importableSessions(User $user, ?int $exceptPlanId = null): array
+    {
+        return WorkoutPlan::where('personal_id', $user->id)
+            ->when($exceptPlanId, fn ($q) => $q->where('id', '!=', $exceptPlanId))
+            ->with(['student:id,name', 'days.exercises'])
+            ->latest()
+            ->take(30)
+            ->get()
+            ->map(fn (WorkoutPlan $plan) => [
+                'label' => $plan->name . ($plan->student ? ' · ' . $plan->student->name : ''),
+                'name' => $plan->name,
+                'goal' => (string) $plan->goal,
+                'student' => $plan->student->name ?? '',
+                'sessions' => $plan->days->sortBy('order')->values()->map(fn ($day) => [
+                    'name' => $day->name,
+                    'exercises' => $day->exercises->map(fn ($ex) => $ex->only([
+                        'name', 'sets', 'reps', 'exercise_type', 'load', 'group_key', 'rest_time', 'observation', 'video_url',
+                    ]))->values(),
+                ]),
+            ])
+            ->filter(fn ($p) => count($p['sessions']) > 0)
+            ->values()
+            ->all();
+    }
     /**
      * Exibe o formulário de edição.
      */
@@ -542,7 +634,9 @@ class WorkoutPlanController extends Controller
         $students = $user->students()->get();
         $catalogExercises = $this->exerciseCatalog->getCatalogItems();
 
-        return view('workouts.edit', compact('workout', 'students', 'catalogExercises'));
+        $importSessions = $this->importableSessions($user, $workout->id);
+
+        return view('workouts.edit', compact('workout', 'students', 'catalogExercises', 'importSessions'));
     }
 
     /**
@@ -557,66 +651,21 @@ class WorkoutPlanController extends Controller
             abort(403);
         }
 
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'goal' => 'nullable|string|max:255',
-            'days' => 'required|array|min:1',
-            'days.*.name' => 'required|string',
-            'days.*.exercises' => 'required|array|min:1',
-            'days.*.exercises.*.name' => 'required|string',
-            'days.*.exercises.*.sets' => 'nullable|string',
-            'days.*.exercises.*.reps' => 'nullable|string',
-            'days.*.exercises.*.rest_time' => 'nullable|string',
-            'days.*.exercises.*.observation' => 'nullable|string|max:500',
-            'days.*.exercises.*.video_url' => 'nullable|url|max:500',
-        ]);
+        $validated = $request->validate($this->workoutRules());
 
         try {
-            // Atualizar dados básicos
-            $workout->update([
-                'name' => $validated['name'],
-                'goal' => $validated['goal'],
-            ]);
-
-            // Recria estrutura de dias/exercícios
-            $workout->days()->delete(); // Cascade deve apagar exercises
-
-            foreach ($validated['days'] as $dayIndex => $dayData) {
-                $day = $workout->days()->create([
-                    'name' => $dayData['name'],
-                    'order' => $dayIndex,
+            // Se algo falhar no meio, nada muda (antes o treino podia ficar sem dias).
+            DB::transaction(function () use ($validated, $workout) {
+                $workout->update([
+                    'name' => $validated['name'],
+                    'goal' => $validated['goal'] ?? null,
                 ]);
-
-                foreach ($dayData['exercises'] as $exerciseIndex => $exerciseData) {
-                    $isCustomExercise = !empty($exerciseData['custom_exercise']);
-                    if ($isCustomExercise) {
-                        $customName = trim((string) ($exerciseData['name'] ?? ''));
-                        if ($customName === '') {
-                            throw new \RuntimeException('Exercicio personalizado sem nome.');
-                        }
-                        $resolvedExercise = [
-                            'name' => $customName,
-                            'media_url' => null,
-                        ];
-                    } else {
-                        $resolvedExercise = $this->exerciseCatalog->resolveCatalogExerciseOrFail((string) $exerciseData['name']);
-                    }
-
-                    $day->exercises()->create([
-                        'name' => $resolvedExercise['name'],
-                        'sets' => $exerciseData['sets'] ?? null,
-                        'reps' => $exerciseData['reps'] ?? null,
-                        'rest_time' => $exerciseData['rest_time'] ?? null,
-                        'observation' => $exerciseData['observation'] ?? null,
-                        'video_url' => $resolvedExercise['media_url'],
-                        'order' => $exerciseIndex,
-                    ]);
-                }
-            }
+                $workout->days()->delete(); // cascade apaga os exercícios
+                $this->saveSessions($workout, $validated['days']);
+            });
         } catch (\RuntimeException $e) {
             return back()->withInput()->withErrors(['days' => $e->getMessage()]);
         }
-
         return redirect()->route('workouts.show', $workout)->with('success', 'Treino atualizado com sucesso!');
     }
 
@@ -633,21 +682,16 @@ class WorkoutPlanController extends Controller
         }
 
         if (!$workout->is_active) {
-            // Ativando: inativa todos os outros treinos do aluno primeiro
-            WorkoutPlan::where('student_id', $workout->student_id)
-                ->where('id', '!=', $workout->id)
-                ->update(['is_active' => false]);
-
+            // Ativando: os outros treinos ativos continuam ativos; o aluno escolhe qual fazer.
             $workout->update(['is_active' => true]);
-            $msg = 'Treino ativado. Os outros treinos foram inativados.';
+            $msg = 'Treino ativado. Ele já aparece para o aluno.';
         } else {
             // Inativando
             $workout->update(['is_active' => false]);
             $msg = 'Treino inativado.';
         }
 
-        return redirect()->route('personal.students.show', $workout->student_id)
-            ->with('success', $msg);
+        return back()->with('success', $msg);
     }
 
     public function destroy(WorkoutPlan $workout)
@@ -680,8 +724,19 @@ class WorkoutPlanController extends Controller
         $workout->load(['student', 'personal', 'days.exercises']);
         $workout->setRelation('days', $workout->days->sortBy('order')->values());
 
+        // Foto de cada exercício (1º quadro do GIF da execução), embutida no PDF
+        $thumbs = [];
+        foreach ($workout->days as $day) {
+            foreach ($day->exercises as $ex) {
+                if ($ex->video_url && ($uri = \App\Support\ExerciseThumb::dataUri($ex->video_url))) {
+                    $thumbs[$ex->id] = $uri;
+                }
+            }
+        }
+
         $pdf = Pdf::loadView('workouts.pdf', [
             'workout' => $workout,
+            'thumbs' => $thumbs,
             'generatedAt' => now('America/Sao_Paulo'),
         ])->setPaper('a4');
 
@@ -796,11 +851,43 @@ class WorkoutPlanController extends Controller
             $currentDayId = $currentDay?->id;
         }
 
+        // Visão do personal: quando o aluno fez cada dia deste treino
+        $execution = null;
+        if (! $isStudentViewer && $user->role === 'personal') {
+            $workout->loadMissing('student');
+            $dayOf = [];
+            foreach ($workout->days as $day) {
+                foreach ($day->exercises as $ex) {
+                    $dayOf[(int) $ex->id] = $day->id;
+                }
+            }
+            $logs = empty($dayOf) ? collect() : WorkoutLog::where('student_id', $workout->student_id)
+                ->whereIn('exercise_id', array_keys($dayOf))
+                ->get(['exercise_id', 'date']);
+            $dates = $logs->map(fn ($l) => \Carbon\Carbon::parse($l->date)->toDateString())->unique();
+            $since = now()->subDays(30)->toDateString();
+            $lastByDay = [];
+            $timesByDay = [];
+            foreach ($logs->groupBy(fn ($l) => $dayOf[(int) $l->exercise_id]) as $dayId => $dayLogs) {
+                $d = $dayLogs->map(fn ($l) => \Carbon\Carbon::parse($l->date)->toDateString())->unique();
+                $lastByDay[$dayId] = $d->max();
+                $timesByDay[$dayId] = $d->count();
+            }
+            $execution = [
+                'last' => $dates->max(),
+                'days_30' => $dates->filter(fn ($d) => $d >= $since)->count(),
+                'total_days' => $dates->count(),
+                'last_by_day' => $lastByDay,
+                'times_by_day' => $timesByDay,
+            ];
+        }
+
         return view('workouts.show', compact(
             'workout',
             'todayLogs',
             'completedExerciseIdsEver',
-            'currentDayId'
+            'currentDayId',
+            'execution'
         ));
     }
 }

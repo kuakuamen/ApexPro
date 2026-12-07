@@ -361,7 +361,7 @@ class AdminController extends Controller
             [
                 'plan_id'     => 'basic',
                 'plan_name'   => 'Básico',
-                'max_students' => 10,
+                'max_students' => 0,
                 'price'        => 0,
                 'status'       => 'pending',
             ]
@@ -502,7 +502,7 @@ class AdminController extends Controller
             [
                 'plan_id' => 'basic',
                 'plan_name' => 'Basico',
-                'max_students' => 10,
+                'max_students' => 0,
                 'price' => 0,
                 'status' => 'pending',
             ]

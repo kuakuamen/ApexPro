@@ -1,554 +1,278 @@
 @extends('layouts.app')
+@section('title', 'Relatórios')
+@section('theme', 'light')
+
 @section('content')
+@php
+    $brl = fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
+    $metodo = ['pix' => 'Pix', 'cartao' => 'Cartão', 'dinheiro' => 'Dinheiro', 'outro' => 'Outro'];
+    $q = array_filter(['month' => $filterMonth, 'year' => $filterYear, 'student_id' => $studentId, 'plan_id' => $planFilter, 'method' => $methodFilter], fn ($v) => $v !== null && $v !== '');
+    $q['month'] = $filterMonth; // 0 = ano inteiro
+    $hasFilter = $studentId || $planFilter || $methodFilter;
+    $maxMes = max(1, collect($receitaMensal)->max('valor'));
+    $formaCor = ['Pix' => '#06b6d4', 'Cartão' => '#8b5cf6', 'Dinheiro' => '#10b981', 'Outro' => '#f59e0b', 'Não informado' => '#c4c4d4'];
+    $planCores = ['#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#f43f5e', '#64748b'];
+    $today = now()->startOfDay();
+    $meses = collect(range(1, 12))->mapWithKeys(fn ($m) => [$m => \Illuminate\Support\Str::ucfirst(\Illuminate\Support\Carbon::create(2000, $m, 1)->translatedFormat('F'))]);
+@endphp
+<style>
+    .rp { color: #14141c; display: flex; flex-direction: column; gap: 18px; padding-bottom: 30px; }
+    .rp-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+    .rp-top h1 { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+    .rp-top p { font-size: 14px; color: #6b6b80; margin-top: 2px; }
+    .rp-exp { display: flex; gap: 8px; margin-left: auto; }
+    .rp-btn { display: inline-flex; align-items: center; gap: 7px; padding: 10px 15px; border-radius: 12px; font-size: 14px; font-weight: 700; border: 1px solid #ececf3; color: #3b3b4f; background: #fff; white-space: nowrap; transition: .12s; }
+    .rp-btn:hover { border-color: #c4b5fd; background: #faf8ff; }
+    .rp-btn svg { width: 16px; height: 16px; }
+    .rp-card { background: #fff; border: 1px solid #ececf3; border-radius: 20px; padding: 20px 22px; box-shadow: 0 1px 2px rgba(20,20,40,.04), 0 10px 30px -18px rgba(20,20,40,.18); min-width: 0; }
+    .rp-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; padding: 14px 16px; }
+    .rp-filters label { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #6b6b80; }
+    .rp-filters select { border: 1px solid #ececf3; background: #f7f7fb; border-radius: 11px; padding: 9px 32px 9px 11px; font-size: 13.5px; font-weight: 600; color: #14141c; min-width: 120px; text-transform: none; letter-spacing: 0; }
+    .rp-filters select:focus { outline: none; border-color: #c4b5fd; box-shadow: 0 0 0 3px rgba(139,92,246,.12); }
+    .rp-clear { font-size: 13px; font-weight: 700; color: #6d28d9; padding: 10px 4px; }
+    .rp-kpis { display: grid; grid-template-columns: 1.4fr repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .rp-kpi small { display: block; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #6b6b80; }
+    .rp-kpi b { display: block; font-size: 26px; font-weight: 800; letter-spacing: -.02em; margin-top: 6px; }
+    .rp-kpi span { font-size: 13px; color: #6b6b80; }
+    .rp-kpi.hero { background: linear-gradient(135deg, #0e7490, #6d28d9); border: 0; color: #fff; }
+    .rp-kpi.hero small, .rp-kpi.hero span { color: rgba(255,255,255,.8); }
+    .rp-kpi.hero b { font-size: 32px; }
+    .rp-var { display: inline-block; margin-top: 6px; padding: 3px 9px; border-radius: 99px; font-size: 12px; font-weight: 800; background: rgba(255,255,255,.18); color: #fff; }
+    .rp-kpi .red { color: #e11d48; }
+    .rp-h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    .rp-h h2 { font-size: 16px; font-weight: 800; }
+    .rp-h span { font-size: 12.5px; color: #6b6b80; }
+    .rp-h .r { margin-left: auto; }
+    .rp-bars { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; align-items: end; height: 190px; }
+    .rp-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; text-decoration: none; }
+    .rp-bar i { display: block; width: 100%; max-width: 38px; border-radius: 9px 9px 4px 4px; background: #e9e5fb; min-height: 4px; transition: .12s; }
+    .rp-bar:hover i { background: #c4b5fd; }
+    .rp-bar.on i { background: linear-gradient(180deg, #22d3ee, #a855f7); }
+    .rp-bar.fut i { background: repeating-linear-gradient(45deg, #f3f3f8, #f3f3f8 4px, #fff 4px, #fff 8px); border: 1px dashed #e2e2ea; }
+    .rp-bar em { font-style: normal; font-size: 11.5px; font-weight: 700; color: #6b6b80; }
+    .rp-bar.on em { color: #5b21b6; }
+    .rp-bar u { text-decoration: none; font-size: 10.5px; font-weight: 700; color: #9a9ab0; white-space: nowrap; }
+    .rp-bar.on u { color: #14141c; }
+    .rp-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .rp-split { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: #f3f3f8; margin-bottom: 14px; }
+    .rp-split i { display: block; height: 100%; }
+    .rp-li { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid #f1f1f6; font-size: 13.5px; }
+    .rp-li:first-of-type { border-top: 0; }
+    .rp-li .dot { width: 10px; height: 10px; border-radius: 3px; }
+    .rp-li .n { color: #6b6b80; font-size: 12.5px; }
+    .rp-li b { font-weight: 800; text-align: right; min-width: 92px; }
+    .rp-li .pct { font-size: 12px; color: #9a9ab0; font-weight: 700; }
+    .rp-tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .rp-tbl th { text-align: left; font-size: 11.5px; font-weight: 800; color: #9a9ab0; text-transform: uppercase; letter-spacing: .05em; padding: 8px 10px; border-bottom: 1px solid #f1f1f6; }
+    .rp-tbl td { padding: 10px; border-bottom: 1px solid #f6f6fa; color: #3b3b4f; white-space: nowrap; }
+    .rp-tbl td.name { color: #14141c; font-weight: 700; white-space: normal; }
+    .rp-tbl td.name a:hover { color: #6d28d9; }
+    .rp-tbl .num { text-align: right; }
+    .rp-tbl td.num { font-weight: 800; color: #14141c; }
+    .rp-tbl tfoot td { border: 0; padding-top: 12px; font-weight: 800; color: #14141c; }
+    .rp-tbl s { color: #9a9ab0; font-weight: 600; font-size: 12px; margin-right: 4px; }
+    .rp-scroll { overflow-x: auto; }
+    .rp-pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 700; background: #f1f1f6; color: #4b4b63; }
+    .rp-pill.pix { background: #ecfeff; color: #0e7490; }
+    .rp-pill.cartao { background: #f5f3ff; color: #6d28d9; }
+    .rp-pill.dinheiro { background: #f0fdf4; color: #047857; }
+    .rp-pill.late { background: #ffe4e6; color: #be123c; }
+    .rp-pill.soon { background: #fef3c7; color: #92400e; }
+    .rp-empty { color: #9a9ab0; font-size: 13.5px; padding: 18px 0; text-align: center; }
+    .rp-link { font-size: 13px; font-weight: 700; color: #6d28d9; }
+    @media (max-width: 1100px) { .rp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rp-two { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) { .rp-kpis { grid-template-columns: 1fr; } .rp-bars { gap: 3px; } .rp-bar u { display: none; } }
+</style>
 
-<div class="min-h-screen bg-[#060d1a] text-white p-4 md:p-6 space-y-6">
+<div class="rp">
+    @include('personal.financial._nav', ['activeTab' => 'reports', 'light' => true])
 
-    {{-- ── Cabeçalho ── --}}
-    <div class="flex items-center justify-between flex-wrap gap-3">
-        <div class="flex items-center gap-3">
-            <a href="{{ route('personal.financial.dashboard') }}"
-               class="w-8 h-8 rounded-lg bg-slate-700/50 hover:bg-slate-700 flex items-center justify-center transition-colors">
-                <svg class="w-4 h-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-                </svg>
+    <div class="rp-top">
+        <div>
+            <h1>Relatórios</h1>
+            <p>{{ $periodLabel }}{{ $hasFilter ? ' · com filtro' : '' }} — o que entrou, como entrou e o que ficou em aberto.</p>
+        </div>
+        <div class="rp-exp">
+            <a class="rp-btn" href="{{ route('personal.financial.reports.export-pdf', $q) }}">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3M6 20h12a2 2 0 002-2V8l-6-6H6a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>PDF
             </a>
-            <h1 class="text-xl font-bold text-slate-100">Relatórios Financeiros</h1>
-        </div>
-        <form method="GET" action="{{ route('personal.financial.reports') }}" class="flex items-center gap-2 flex-wrap"
-            x-data="{
-                month: '{{ $filterMonth }}',
-                year:  '{{ $filterYear }}',
-                monthOpen: false,
-                yearOpen:  false,
-                months: [
-                    {value:'0',  label:'Todos os meses'},
-                    @foreach(range(1,12) as $m)
-                    {value:'{{ $m }}', label:'{{ \Carbon\Carbon::create(null,$m)->translatedFormat('F') }}'},
-                    @endforeach
-                ],
-                years: [
-                    @foreach(range(now()->year - 2, now()->year + 1) as $y)
-                    {value:'{{ $y }}', label:'{{ $y }}'},
-                    @endforeach
-                ]
-            }">
-            <input type="hidden" name="month" :value="month">
-            <input type="hidden" name="year"  :value="year">
-
-            {{-- Month dropdown --}}
-            <div class="relative" @click.outside="monthOpen = false">
-                <button type="button" @click="monthOpen = !monthOpen"
-                    class="bg-slate-800 border border-slate-700 text-slate-200 text-sm rounded-lg px-3 py-2 flex items-center gap-2 focus:outline-none focus:border-teal-500 min-w-[150px] justify-between">
-                    <span x-text="months.find(m => m.value == month)?.label ?? 'Todos os meses'"></span>
-                    <svg class="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform" :class="monthOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                </button>
-                <div x-show="monthOpen" x-cloak class="absolute z-20 mt-1 w-full bg-[#0f1a2e] border border-slate-700/60 rounded-xl shadow-2xl overflow-hidden">
-                    <ul class="max-h-52 overflow-y-auto">
-                        <template x-for="m in months" :key="m.value">
-                            <li @click="month = m.value; monthOpen = false"
-                                :class="month == m.value ? 'bg-teal-600/20 text-teal-300' : 'text-slate-200 hover:bg-slate-700/50'"
-                                class="px-3 py-2 text-sm cursor-pointer transition-colors" x-text="m.label"></li>
-                        </template>
-                    </ul>
-                </div>
-            </div>
-
-            {{-- Year dropdown --}}
-            <div class="relative" @click.outside="yearOpen = false">
-                <button type="button" @click="yearOpen = !yearOpen"
-                    class="bg-slate-800 border border-slate-700 text-slate-200 text-sm rounded-lg px-3 py-2 flex items-center gap-2 focus:outline-none focus:border-teal-500 justify-between">
-                    <span x-text="year"></span>
-                    <svg class="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform" :class="yearOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                </button>
-                <div x-show="yearOpen" x-cloak class="absolute z-20 mt-1 w-full bg-[#0f1a2e] border border-slate-700/60 rounded-xl shadow-2xl overflow-hidden">
-                    <ul>
-                        <template x-for="y in years" :key="y.value">
-                            <li @click="year = y.value; yearOpen = false"
-                                :class="year == y.value ? 'bg-teal-600/20 text-teal-300' : 'text-slate-200 hover:bg-slate-700/50'"
-                                class="px-3 py-2 text-sm cursor-pointer transition-colors" x-text="y.label"></li>
-                        </template>
-                    </ul>
-                </div>
-            </div>
-
-            <button type="submit" class="bg-teal-600 hover:bg-teal-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
-                Filtrar
-            </button>
-            <a href="{{ route('personal.financial.reports.export-pdf', array_merge(request()->query(), ['month'=>$filterMonth,'year'=>$filterYear])) }}"
-               target="_blank"
-               class="flex items-center gap-1.5 bg-rose-600/80 hover:bg-rose-600 text-white text-sm font-medium px-3 py-2 rounded-lg transition-colors">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                PDF
+            <a class="rp-btn" href="{{ route('personal.financial.reports.export-excel', $q) }}">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18M10 3v18M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z"/></svg>Excel
             </a>
-            <a href="{{ route('personal.financial.reports.export-excel', array_merge(request()->query(), ['month'=>$filterMonth,'year'=>$filterYear])) }}"
-               class="flex items-center gap-1.5 bg-emerald-700/80 hover:bg-emerald-700 text-white text-sm font-medium px-3 py-2 rounded-lg transition-colors">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                Excel
-            </a>
-        </form>
-    </div>
-
-    {{-- ── Métricas Analíticas ── --}}
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="bg-[#0f1a2e]/80 border border-slate-700/50 rounded-2xl p-5">
-            <p class="text-xs text-slate-400 mb-1">Receita Recorrente Mensal (MRR)</p>
-            <p class="text-2xl font-bold text-teal-400">R$ {{ number_format($mrr, 2, ',', '.') }}</p>
-            <p class="text-xs text-slate-500 mt-1">Base: planos ativos normalizados por mês</p>
-        </div>
-        <div class="bg-[#0f1a2e]/80 border border-slate-700/50 rounded-2xl p-5">
-            <p class="text-xs text-slate-400 mb-1">Ticket Médio — {{ $filterMonth > 0 ? \Carbon\Carbon::create(null,$filterMonth)->translatedFormat('F').'/'.$filterYear : 'Ano '.$filterYear }}</p>
-            <p class="text-2xl font-bold text-indigo-400">R$ {{ number_format($ticketMedio, 2, ',', '.') }}</p>
-            <p class="text-xs text-slate-500 mt-1">Recebido ÷ alunos pagantes no mês</p>
-        </div>
-        <div class="bg-[#0f1a2e]/80 border border-slate-700/50 rounded-2xl p-5">
-            <p class="text-xs text-slate-400 mb-1">Taxa de Inadimplência</p>
-            <p class="text-2xl font-bold {{ $taxaInadimplencia > 20 ? 'text-rose-400' : ($taxaInadimplencia > 5 ? 'text-amber-400' : 'text-emerald-400') }}">
-                {{ $taxaInadimplencia }}%
-            </p>
-            <p class="text-xs text-slate-500 mt-1">{{ $alertasInadimplentes->count() }} aluno(s) em atraso/suspenso</p>
         </div>
     </div>
 
-    {{-- ── Alertas Financeiros ── --}}
-    @if($alertasVencimento->count() > 0)
-    <div class="grid grid-cols-1 gap-4">
-        <div class="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-5">
-            <div class="flex items-center gap-2 mb-3">
-                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                <p class="text-sm font-semibold text-amber-300">Vencendo em até 7 dias ({{ $alertasVencimento->count() }})</p>
-            </div>
-            <div class="space-y-1.5">
-                @foreach($alertasVencimento as $a)
-                <div class="flex justify-between items-center text-xs">
-                    <span class="text-slate-300">{{ $a->student->name }}</span>
-                    <span class="text-amber-400 font-medium">{{ $a->due_date->format('d/m/Y') }}</span>
-                </div>
-                @endforeach
-            </div>
-        </div>
-    </div>
-    @endif
-
-    {{-- ── Faturamento Futuro ── --}}
-    <div class="bg-[#0f1a2e]/80 border border-slate-700/50 rounded-2xl p-5">
-        <div class="flex items-center gap-2 mb-4">
-            <svg class="w-4 h-4 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
-            <h2 class="text-sm font-semibold text-slate-200">Faturamento Futuro (previsão)</h2>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            @foreach($faturamentoFuturo as $i => $f)
-            <div class="bg-teal-500/5 border border-teal-500/20 rounded-xl p-4">
-                <p class="text-xs text-slate-400 capitalize mb-1">{{ $f['label'] }}</p>
-                <p class="text-xl font-bold text-teal-300">R$ {{ number_format($f['valor'], 2, ',', '.') }}</p>
-                <p class="text-xs text-slate-500 mt-1">{{ $f['alunos'] }} aluno(s) com vencimento</p>
-            </div>
-            @endforeach
-        </div>
-        <p class="text-xs text-slate-600 mt-3">* Baseado nos planos ativos com data de vencimento no mês correspondente.</p>
-    </div>
-
-    {{-- ── Relatório por Período ── --}}
-    <div class="bg-[#0f1a2e]/80 border border-slate-700/50 rounded-2xl p-5 space-y-5">
-        <h2 class="text-sm font-semibold text-slate-200">
-            Relatório —
-            {{ \Carbon\Carbon::create(null,$filterMonth)->translatedFormat('F') }}/{{ $filterYear }}
-        </h2>
-
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-            @foreach([
-                ['Faturamento Esperado',  $totalFaturado,  'text-slate-200',   'bg-slate-500/10 border-slate-500/30'],
-                ['Recebido',  $totalRecebido,  'text-emerald-400', 'bg-emerald-500/10 border-emerald-500/30'],
-                ['Pendente',  $totalPendente,  'text-amber-400',   'bg-amber-500/10 border-amber-500/30'],
-                ['Vencido',   $totalVencido,   'text-rose-400',    'bg-rose-500/10 border-rose-500/30'],
-            ] as [$lbl, $val, $color, $bg])
-            <div class="border {{ $bg }} rounded-xl p-4">
-                <p class="text-xs text-slate-400 mb-1">{{ $lbl }}</p>
-                <p class="text-lg font-bold {{ $color }}">R$ {{ number_format($val, 2, ',', '.') }}</p>
-            </div>
-            @endforeach
-        </div>
-
-        {{-- Filtros avançados --}}
-        <script>
-            window._rptStudents = {!! json_encode($students->map(fn($s) => ['id'=>$s->id,'label'=>$s->name])->values()) !!};
-            window._rptPlans    = {!! json_encode($plans->map(fn($p) => ['id'=>$p->id,'label'=>$p->name])->values()) !!};
-        </script>
-        <form method="GET" action="{{ route('personal.financial.reports') }}" class="flex flex-wrap gap-2 items-end"
-            x-data="{
-                studentId:    '{{ $studentId }}',
-                planId:       '{{ $planFilter }}',
-                statusFilter: '{{ $statusFilter }}',
-                studentOpen: false, planOpen: false, statusOpen: false,
-                students: window._rptStudents,
-                studentSearch: '',
-                plans: window._rptPlans,
-                planSearch: '',
-                statusOpts: [{value:'',label:'Todos'},{value:'paid',label:'Pago'},{value:'pending',label:'Pendente'},{value:'overdue',label:'Vencido'}],
-                get filteredStudents() { const q=this.studentSearch.toLowerCase(); return q?this.students.filter(s=>s.label.toLowerCase().includes(q)):[{id:'',label:'Todos'},...this.students]; },
-                get filteredPlans()    { const q=this.planSearch.toLowerCase();    return q?this.plans.filter(p=>p.label.toLowerCase().includes(q)):[{id:'',label:'Todos'},...this.plans]; }
-            }">
-            <input type="hidden" name="month" value="{{ $filterMonth }}">
-            <input type="hidden" name="year"  value="{{ $filterYear }}">
-            <input type="hidden" name="student_id"    :value="studentId">
-            <input type="hidden" name="plan_id"       :value="planId">
-            <input type="hidden" name="status_filter" :value="statusFilter">
-
-            {{-- Aluno --}}
-            <div class="flex flex-col gap-1">
-                <label class="text-xs text-slate-400">Aluno</label>
-                <div class="relative" @click.outside="studentOpen = false">
-                    <button type="button" @click="studentOpen = !studentOpen"
-                        class="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg px-3 py-2 flex items-center gap-2 min-w-[150px] justify-between focus:outline-none focus:border-teal-500 transition-colors">
-                        <span class="truncate" x-text="studentId ? (students.find(s=>s.id==studentId)?.label ?? 'Todos') : 'Todos'"></span>
-                        <svg class="w-3 h-3 text-slate-400 shrink-0 transition-transform" :class="studentOpen?'rotate-180':''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                    </button>
-                    <div x-show="studentOpen" x-cloak class="absolute z-20 mt-1 w-full bg-[#0f1a2e] border border-slate-700/60 rounded-xl shadow-2xl overflow-hidden">
-                        <div class="p-1.5 border-b border-slate-700/40">
-                            <input type="text" x-model="studentSearch" @click.stop placeholder="Buscar..." class="w-full bg-slate-800/80 border border-slate-700/50 rounded-lg px-2 py-1 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-teal-500/50">
-                        </div>
-                        <ul class="max-h-40 overflow-y-auto">
-                            <template x-for="s in filteredStudents" :key="s.id">
-                                <li @click="studentId = s.id; studentOpen = false; studentSearch = ''"
-                                    :class="studentId == s.id ? 'bg-teal-600/20 text-teal-300' : 'text-slate-200 hover:bg-slate-700/50'"
-                                    class="px-3 py-2 text-xs cursor-pointer transition-colors" x-text="s.label"></li>
-                            </template>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Plano --}}
-            <div class="flex flex-col gap-1">
-                <label class="text-xs text-slate-400">Plano</label>
-                <div class="relative" @click.outside="planOpen = false">
-                    <button type="button" @click="planOpen = !planOpen"
-                        class="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg px-3 py-2 flex items-center gap-2 min-w-[130px] justify-between focus:outline-none focus:border-teal-500 transition-colors">
-                        <span class="truncate" x-text="planId ? (plans.find(p=>p.id==planId)?.label ?? 'Todos') : 'Todos'"></span>
-                        <svg class="w-3 h-3 text-slate-400 shrink-0 transition-transform" :class="planOpen?'rotate-180':''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                    </button>
-                    <div x-show="planOpen" x-cloak class="absolute z-20 mt-1 w-full bg-[#0f1a2e] border border-slate-700/60 rounded-xl shadow-2xl overflow-hidden">
-                        <div class="p-1.5 border-b border-slate-700/40">
-                            <input type="text" x-model="planSearch" @click.stop placeholder="Buscar..." class="w-full bg-slate-800/80 border border-slate-700/50 rounded-lg px-2 py-1 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-teal-500/50">
-                        </div>
-                        <ul class="max-h-40 overflow-y-auto">
-                            <template x-for="p in filteredPlans" :key="p.id">
-                                <li @click="planId = p.id; planOpen = false; planSearch = ''"
-                                    :class="planId == p.id ? 'bg-teal-600/20 text-teal-300' : 'text-slate-200 hover:bg-slate-700/50'"
-                                    class="px-3 py-2 text-xs cursor-pointer transition-colors" x-text="p.label"></li>
-                            </template>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Status --}}
-            <div class="flex flex-col gap-1">
-                <label class="text-xs text-slate-400">Status</label>
-                <div class="relative" @click.outside="statusOpen = false">
-                    <button type="button" @click="statusOpen = !statusOpen"
-                        class="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg px-3 py-2 flex items-center gap-2 min-w-[100px] justify-between focus:outline-none focus:border-teal-500 transition-colors">
-                        <span x-text="statusOpts.find(o=>o.value===statusFilter)?.label ?? 'Todos'"></span>
-                        <svg class="w-3 h-3 text-slate-400 shrink-0 transition-transform" :class="statusOpen?'rotate-180':''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                    </button>
-                    <div x-show="statusOpen" x-cloak class="absolute z-20 mt-1 w-full bg-[#0f1a2e] border border-slate-700/60 rounded-xl shadow-2xl overflow-hidden">
-                        <ul>
-                            <template x-for="o in statusOpts" :key="o.value">
-                                <li @click="statusFilter = o.value; statusOpen = false"
-                                    :class="statusFilter === o.value ? 'bg-teal-600/20 text-teal-300' : 'text-slate-200 hover:bg-slate-700/50'"
-                                    class="px-3 py-2 text-xs cursor-pointer transition-colors" x-text="o.label"></li>
-                            </template>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-
-            <button type="submit" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-medium px-4 py-2 rounded-lg transition-colors self-end">
-                Aplicar
-            </button>
-            @if($studentId || $planFilter || $statusFilter)
-            <a href="{{ route('personal.financial.reports', ['month'=>$filterMonth,'year'=>$filterYear]) }}"
-               class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs px-3 py-2 rounded-lg transition-colors self-end">
-                Limpar
-            </a>
-            @endif
-        </form>
-
-        {{-- Tabela de pagamentos do período --}}
-        @if($pagamentosMes->isEmpty())
-        <p class="text-slate-500 text-sm text-center py-6">Nenhum pagamento encontrado para o período.</p>
-        @else
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead>
-                    <tr class="text-xs text-slate-500 border-b border-slate-700/50">
-                        <th class="text-left pb-2 font-medium">Aluno</th>
-                        <th class="text-left pb-2 font-medium">Plano</th>
-                        <th class="text-center pb-2 font-medium">Vencimento</th>
-                        <th class="text-center pb-2 font-medium">Pagamento</th>
-                        <th class="text-right pb-2 font-medium">Valor</th>
-                        <th class="text-center pb-2 font-medium">Status</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-800/50">
-                    @foreach($pagamentosMes as $pm)
-                    <tr class="hover:bg-slate-800/30 transition-colors">
-                        <td class="py-2 text-slate-200">{{ $pm->student->name ?? '—' }}</td>
-                        <td class="py-2 text-slate-400 text-xs">{{ $pm->studentPlan->financialPlan->name ?? '—' }}</td>
-                        <td class="py-2 text-center text-slate-400 text-xs">{{ $pm->due_date?->format('d/m/Y') }}</td>
-                        <td class="py-2 text-center text-slate-400 text-xs">{{ $pm->paid_at?->format('d/m/Y') ?? '—' }}</td>
-                        <td class="py-2 text-right font-medium text-slate-200">R$ {{ number_format($pm->amount, 2, ',', '.') }}</td>
-                        <td class="py-2 text-center">
-                            <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium {{ $pm->statusColor() }}">
-                                {{ $pm->statusLabel() }}
-                            </span>
-                        </td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-        @endif
-    </div>
-
-    {{-- ── Gráfico Faturamento Anual ── --}}
-    <div class="bg-[#0f1a2e]/80 border border-slate-700/50 rounded-2xl p-5">
-        <h2 class="text-sm font-semibold text-slate-200 mb-4">Faturamento Mensal {{ $filterYear }}</h2>
-        <div style="height:240px; position:relative">
-            <canvas id="reportChart"></canvas>
-            <div id="reportChartEmpty" style="display:none; position:absolute; inset:0;" class="flex flex-col items-center justify-center gap-2">
-                <svg class="w-8 h-8 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-                <p class="text-slate-500 text-sm">Nenhum pagamento registrado em {{ $filterYear }}</p>
-            </div>
-        </div>
-    </div>
-
-    {{-- ── Ranking de Alunos ── --}}
-    @if($ranking->count() > 0)
-    <div class="bg-[#0f1a2e]/80 border border-slate-700/50 rounded-2xl p-5">
-        <div class="flex items-center gap-2 mb-4">
-            <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/></svg>
-            <h2 class="text-sm font-semibold text-slate-200">Ranking de Alunos (últimos 12 meses)</h2>
-        </div>
-        <div class="space-y-2">
-            @foreach($ranking as $i => $r)
-            @php $pct = $ranking->first()->total > 0 ? ($r->total / $ranking->first()->total * 100) : 0; @endphp
-            <div class="flex items-center gap-3">
-                <span class="text-xs font-bold text-slate-500 w-4">{{ $i+1 }}</span>
-                <span class="text-sm text-slate-300 w-40 truncate">{{ $r->student->name ?? '—' }}</span>
-                <div class="flex-1 bg-slate-800 rounded-full h-2">
-                    <div class="h-2 rounded-full bg-teal-500" style="width:{{ $pct }}%"></div>
-                </div>
-                <span class="text-sm font-semibold text-teal-400 w-28 text-right">R$ {{ number_format($r->total, 2, ',', '.') }}</span>
-            </div>
-            @endforeach
-        </div>
-    </div>
-    @endif
-
-    {{-- ── Inadimplentes ── --}}
-    @if($inadimplentes->count() > 0)
-    <div class="bg-rose-950/40 border-2 border-rose-500/50 rounded-2xl p-5 shadow-lg shadow-rose-900/20">
-        <div class="flex items-center justify-between mb-5">
-            <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-rose-500/20 flex items-center justify-center">
-                    <svg class="w-5 h-5 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M5.07 19H19a2 2 0 001.73-3L13.73 4a2 2 0 00-3.46 0L3.34 16a2 2 0 001.73 3z"/></svg>
-                </div>
-                <div>
-                    <h2 class="text-base font-bold text-rose-300">Alunos Inadimplentes</h2>
-                    <p class="text-xs text-rose-500">Planos vencidos sem pagamento registrado</p>
-                </div>
-            </div>
-            <span class="bg-rose-500 text-white text-sm font-bold px-3 py-1 rounded-full">{{ $inadimplentes->count() }}</span>
-        </div>
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead>
-                    <tr class="text-xs text-rose-400/70 border-b border-rose-500/30">
-                        <th class="text-left pb-3 font-semibold">Aluno</th>
-                        <th class="text-left pb-3 font-semibold">Plano</th>
-                        <th class="text-center pb-3 font-semibold">Vencimento</th>
-                        <th class="text-center pb-3 font-semibold">Atraso</th>
-                        <th class="text-center pb-3 font-semibold">Status</th>
-                        <th class="text-right pb-3 font-semibold">Valor</th>
-                        <th class="text-center pb-3 font-semibold">Contato</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-rose-500/10">
-                    @foreach($inadimplentes as $in)
-                    @php
-                        $dias = $in->due_date ? (int) $in->due_date->diffInDays(now(), false) : 0;
-                        $phone = preg_replace('/\D/', '', $in->student->phone ?? '');
-                        $waMsg = urlencode('Olá ' . $in->student->name . ', identificamos que seu plano *' . ($in->financialPlan->name ?? '') . '* está com pagamento em aberto desde ' . ($in->due_date?->format('d/m/Y') ?? '') . '. Por favor, entre em contato para regularizar. 😊');
-                        $waLink = $phone ? 'https://wa.me/55' . $phone . '?text=' . $waMsg : null;
-                    @endphp
-                    <tr class="hover:bg-rose-500/5 transition-colors">
-                        <td class="py-3 text-slate-100 font-medium">{{ $in->student->name }}</td>
-                        <td class="py-3 text-slate-400 text-xs">{{ $in->financialPlan->name ?? '—' }}</td>
-                        <td class="py-3 text-center text-rose-400 text-xs font-medium">{{ $in->due_date?->format('d/m/Y') }}</td>
-                        <td class="py-3 text-center">
-                            @if($dias > 0)
-                            <span class="inline-flex items-center gap-1 text-xs font-bold text-rose-400">
-                                <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"/></svg>
-                                {{ $dias }}d
-                            </span>
-                            @else
-                            <span class="text-xs text-slate-500">—</span>
-                            @endif
-                        </td>
-                        <td class="py-3 text-center">
-                            <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold {{ $in->statusColor() }}">
-                                {{ $in->statusLabel() }}
-                            </span>
-                        </td>
-                        <td class="py-3 text-right font-bold text-rose-300">R$ {{ number_format($in->financialPlan->price ?? 0, 2, ',', '.') }}</td>
-                        <td class="py-3 text-center">
-                            @if($waLink)
-                            <a href="{{ $waLink }}" target="_blank"
-                               class="inline-flex items-center gap-1.5 bg-green-600/20 hover:bg-green-600/40 text-green-400 border border-green-600/30 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors"
-                               title="Enviar mensagem no WhatsApp">
-                                <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-                                WhatsApp
-                            </a>
-                            @else
-                            <span class="text-xs text-slate-600">Sem telefone</span>
-                            @endif
-                        </td>
-                    </tr>
-                    @endforeach
-                </tbody>
-                <tfoot>
-                    <tr class="border-t border-rose-500/30">
-                        <td colspan="5" class="pt-3 text-xs text-rose-400/70 font-semibold">Total em aberto</td>
-                        <td class="pt-3 text-right font-bold text-rose-300">
-                            R$ {{ number_format($inadimplentes->sum(fn($i) => $i->financialPlan->price ?? 0), 2, ',', '.') }}
-                        </td>
-                        <td></td>
-                    </tr>
-                </tfoot>
-            </table>
-        </div>
-    </div>
-    @endif
-
-    {{-- ── Histórico por Aluno ── --}}
-    <div class="bg-[#0f1a2e]/80 border border-slate-700/50 rounded-2xl p-5">
-        <h2 class="text-sm font-semibold text-slate-200 mb-4">Histórico por Aluno</h2>
-        <form method="GET" action="{{ route('personal.financial.reports') }}" class="flex flex-wrap gap-2 items-end mb-4">
-            <input type="hidden" name="month" value="{{ $filterMonth }}">
-            <input type="hidden" name="year"  value="{{ $filterYear }}">
-            <select name="student_id" class="bg-slate-800 border border-slate-700 text-slate-200 text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-teal-500 min-w-[180px]">
-                <option value="">Selecione um aluno</option>
-                @foreach($students as $s)
-                    <option value="{{ $s->id }}" @selected($s->id == $studentId)>{{ $s->name }}</option>
-                @endforeach
+    {{-- Filtros: mudam na hora --}}
+    <form method="GET" action="{{ route('personal.financial.reports') }}" class="rp-card rp-filters" x-data @change="$el.submit()">
+        <label>Período
+            <select name="month">
+                <option value="0" @selected($filterMonth === 0)>Ano inteiro</option>
+                @foreach($meses as $m => $nome)<option value="{{ $m }}" @selected($filterMonth === $m)>{{ $nome }}</option>@endforeach
             </select>
-            <button type="submit" class="bg-teal-600 hover:bg-teal-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
-                Ver Histórico
-            </button>
-        </form>
+        </label>
+        <label>Ano
+            <select name="year">@foreach($anos as $a)<option value="{{ $a }}" @selected($filterYear === $a)>{{ $a }}</option>@endforeach</select>
+        </label>
+        <label>Aluno
+            <select name="student_id">
+                <option value="">Todos</option>
+                @foreach($students as $s)<option value="{{ $s->id }}" @selected((int) $studentId === $s->id)>{{ $s->name }}</option>@endforeach
+            </select>
+        </label>
+        <label>Plano
+            <select name="plan_id">
+                <option value="">Todos</option>
+                @foreach($plans as $pl)<option value="{{ $pl->id }}" @selected((string) $planFilter === (string) $pl->id)>{{ $pl->name }}</option>@endforeach
+                <option value="avulso" @selected($planFilter === 'avulso')>Avulsos</option>
+            </select>
+        </label>
+        <label>Forma
+            <select name="method">
+                <option value="">Todas</option>
+                @foreach($metodo as $k => $v)<option value="{{ $k }}" @selected($methodFilter === $k)>{{ $v }}</option>@endforeach
+            </select>
+        </label>
+        @if($hasFilter)<a class="rp-clear" href="{{ route('personal.financial.reports', ['month' => $filterMonth, 'year' => $filterYear]) }}">Limpar filtros</a>@endif
+        <noscript><button type="submit" class="rp-btn">Ver</button></noscript>
+    </form>
 
-        @if($historyStudent)
-            <div class="flex items-center justify-between mb-3">
-                <p class="text-sm text-slate-300 font-medium">{{ $historyStudent->name }}</p>
-                <p class="text-sm text-emerald-400 font-semibold">Total recebido: R$ {{ number_format($historyTotal, 2, ',', '.') }}</p>
-            </div>
-            @if($historyPayments->isEmpty())
-                <p class="text-slate-500 text-sm">Nenhum pagamento encontrado.</p>
+    {{-- Números do período --}}
+    <div class="rp-kpis">
+        <div class="rp-card rp-kpi hero">
+            <small>Recebido · {{ $periodLabel }}</small>
+            <b>{{ $brl($totalRecebido) }}</b>
+            @if($variacao !== null)
+                <span class="rp-var">{{ $variacao >= 0 ? '▲' : '▼' }} {{ abs($variacao) }}% vs {{ $partial ? 'mesmo período de ' : '' }}{{ $prevLabel }}</span>
+            @elseif($totalAnterior == 0 && $totalRecebido > 0)
+                <span>Nada recebido em {{ $prevLabel }}</span>
+            @endif
+        </div>
+        <div class="rp-card rp-kpi">
+            <small>Pagamentos</small>
+            <b>{{ $recebidos->count() }}</b>
+            <span>de {{ $qtdPagantes }} {{ $qtdPagantes === 1 ? 'aluno' : 'alunos' }}</span>
+        </div>
+        <div class="rp-card rp-kpi">
+            <small>Média por aluno</small>
+            <b>{{ $brl($ticketMedio) }}</b>
+            <span>{{ $descontos > 0 ? $brl($descontos) . ' em descontos' : 'sem descontos no período' }}</span>
+        </div>
+        <div class="rp-card rp-kpi">
+            <small>Ficou em aberto</small>
+            <b class="{{ $totalVencido > 0 ? 'red' : '' }}">{{ $brl($totalVencido + $totalAVencer) }}</b>
+            <span>{{ $totalVencido > 0 ? $brl($totalVencido) . ' vencido' : 'nada vencido' }}{{ $totalAVencer > 0 ? ' · ' . $brl($totalAVencer) . ' a vencer' : '' }}</span>
+        </div>
+    </div>
+
+    {{-- Recebido mês a mês --}}
+    <div class="rp-card">
+        <div class="rp-h">
+            <h2>Recebido mês a mês</h2><span>{{ $filterYear }} · clique num mês para ver o relatório dele</span>
+            <span class="r">Total no ano: <b style="color:#14141c">{{ $brl(collect($receitaMensal)->sum('valor')) }}</b></span>
+        </div>
+        <div class="rp-bars">
+            @foreach($receitaMensal as $m)
+                <a class="rp-bar {{ $filterMonth === $m['m'] ? 'on' : '' }} {{ $m['futuro'] ? 'fut' : '' }}" href="{{ route('personal.financial.reports', array_merge($q, ['month' => $m['m']])) }}" title="{{ $m['label'] }}: {{ $brl($m['valor']) }}">
+                    <u>{{ $m['valor'] > 0 ? ($m['valor'] >= 1000 ? number_format($m['valor'] / 1000, 1, ',', '.') . 'k' : number_format($m['valor'], 0, ',', '.')) : '' }}</u>
+                    <i style="height: {{ $m['futuro'] ? 8 : max(2, round($m['valor'] / $maxMes * 100)) }}%"></i>
+                    <em>{{ $m['label'] }}</em>
+                </a>
+            @endforeach
+        </div>
+    </div>
+
+    <div class="rp-two">
+        {{-- Por forma de pagamento --}}
+        <div class="rp-card">
+            <div class="rp-h"><h2>Como os alunos pagaram</h2></div>
+            @if($porForma->isEmpty())
+                <p class="rp-empty">Nenhum pagamento no período.</p>
             @else
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm">
-                    <thead>
-                        <tr class="text-xs text-slate-500 border-b border-slate-700/50">
-                            <th class="text-left pb-2 font-medium">Plano</th>
-                            <th class="text-center pb-2 font-medium">Vencimento</th>
-                            <th class="text-center pb-2 font-medium">Pagamento</th>
-                            <th class="text-right pb-2 font-medium">Valor</th>
-                            <th class="text-center pb-2 font-medium">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-800/50">
-                        @foreach($historyPayments as $hp)
-                        <tr>
-                            <td class="py-2 text-slate-400 text-xs">{{ $hp->studentPlan->financialPlan->name ?? '—' }}</td>
-                            <td class="py-2 text-center text-slate-400 text-xs">{{ $hp->due_date?->format('d/m/Y') }}</td>
-                            <td class="py-2 text-center text-slate-400 text-xs">{{ $hp->paid_at?->format('d/m/Y') ?? '—' }}</td>
-                            <td class="py-2 text-right font-medium text-slate-200">R$ {{ number_format($hp->amount, 2, ',', '.') }}</td>
-                            <td class="py-2 text-center">
-                                <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium {{ $hp->statusColor() }}">
-                                    {{ $hp->statusLabel() }}
-                                </span>
-                            </td>
-                        </tr>
+                <div class="rp-split">@foreach($porForma as $f)<i style="width:{{ $totalRecebido > 0 ? $f['total'] / $totalRecebido * 100 : 0 }}%;background:{{ $formaCor[$f['label']] ?? '#c4c4d4' }}"></i>@endforeach</div>
+                @foreach($porForma as $f)
+                    <div class="rp-li">
+                        <i class="dot" style="background:{{ $formaCor[$f['label']] ?? '#c4c4d4' }}"></i>
+                        <span>{{ $f['label'] }} <span class="n">· {{ $f['qtd'] }}x</span></span>
+                        <span class="pct">{{ $totalRecebido > 0 ? round($f['total'] / $totalRecebido * 100) : 0 }}%</span>
+                        <b>{{ $brl($f['total']) }}</b>
+                    </div>
+                @endforeach
+            @endif
+        </div>
+
+        {{-- Por plano --}}
+        <div class="rp-card">
+            <div class="rp-h"><h2>Por plano</h2></div>
+            @if($porPlano->isEmpty())
+                <p class="rp-empty">Nenhum pagamento no período.</p>
+            @else
+                <div class="rp-split">@foreach($porPlano as $i => $f)<i style="width:{{ $totalRecebido > 0 ? $f['total'] / $totalRecebido * 100 : 0 }}%;background:{{ $planCores[$i % 6] }}"></i>@endforeach</div>
+                @foreach($porPlano as $i => $f)
+                    <div class="rp-li">
+                        <i class="dot" style="background:{{ $planCores[$i % 6] }}"></i>
+                        <span>{{ $f['label'] }} <span class="n">· {{ $f['alunos'] }} {{ $f['alunos'] === 1 ? 'aluno' : 'alunos' }}</span></span>
+                        <span class="pct">{{ $totalRecebido > 0 ? round($f['total'] / $totalRecebido * 100) : 0 }}%</span>
+                        <b>{{ $brl($f['total']) }}</b>
+                    </div>
+                @endforeach
+            @endif
+        </div>
+    </div>
+
+    {{-- Extrato --}}
+    <div class="rp-card">
+        <div class="rp-h"><h2>Extrato do que foi recebido</h2><span>{{ $recebidos->count() }} {{ $recebidos->count() === 1 ? 'pagamento' : 'pagamentos' }} · {{ $periodLabel }}</span></div>
+        @if($recebidos->isEmpty())
+            <p class="rp-empty">Nenhum pagamento recebido no período{{ $hasFilter ? ' com esses filtros' : '' }}.</p>
+        @else
+            <div class="rp-scroll">
+                <table class="rp-tbl">
+                    <thead><tr><th>Pago em</th><th>Aluno</th><th>Plano</th><th>Forma</th><th class="num">Valor</th></tr></thead>
+                    <tbody>
+                        @foreach($recebidos as $p)
+                            <tr>
+                                <td>{{ $p->paid_at?->format('d/m/Y') }}</td>
+                                <td class="name">@if($p->student)<a href="{{ route('personal.students.show', ['student' => $p->student_id, 'aba' => 'plano']) }}">{{ $p->student->name }}</a>@else — @endif</td>
+                                <td>{{ $p->studentPlan?->financialPlan?->name ?? ($p->student_plan_id ? '—' : 'Avulso' . ($p->notes ? ' · ' . $p->notes : '')) }}</td>
+                                <td>@if($p->payment_method)<span class="rp-pill {{ $p->payment_method }}">{{ $metodo[$p->payment_method] ?? $p->payment_method }}</span>@else — @endif</td>
+                                <td class="num">@if($p->original_amount && (float) $p->original_amount > (float) $p->amount)<s>{{ $brl($p->original_amount) }}</s>@endif{{ $brl($p->amount) }}</td>
+                            </tr>
                         @endforeach
                     </tbody>
+                    <tfoot><tr><td colspan="4">Total</td><td class="num">{{ $brl($totalRecebido) }}</td></tr></tfoot>
                 </table>
             </div>
-            @endif
-        @else
-            <p class="text-slate-500 text-sm text-center py-4">Selecione um aluno para ver o histórico.</p>
         @endif
     </div>
 
+    {{-- Em aberto --}}
+    <div class="rp-card">
+        <div class="rp-h">
+            <h2>Ficou em aberto</h2><span>vencimentos de {{ \Illuminate\Support\Str::lower($periodLabel) }} que ainda não foram pagos</span>
+            @if($abertos->isNotEmpty())<a class="rp-link r" href="{{ route('personal.financial.payments', ['tab' => 'overdue']) }}">Ir para Pagamentos →</a>@endif
+        </div>
+        @if($abertos->isEmpty())
+            <p class="rp-empty">Tudo pago. Nenhum vencimento em aberto no período.</p>
+        @else
+            <div class="rp-scroll">
+                <table class="rp-tbl">
+                    <thead><tr><th>Vencimento</th><th>Aluno</th><th>Plano</th><th>Situação</th><th class="num">Valor</th></tr></thead>
+                    <tbody>
+                        @foreach($abertos as $p)
+                            @php $late = $p->due_date->lt($today); @endphp
+                            <tr>
+                                <td>{{ $p->due_date->format('d/m/Y') }}</td>
+                                <td class="name">@if($p->student)<a href="{{ route('personal.students.show', ['student' => $p->student_id, 'aba' => 'plano']) }}">{{ $p->student->name }}</a>@else — @endif</td>
+                                <td>{{ $p->studentPlan?->financialPlan?->name ?? ($p->student_plan_id ? '—' : 'Avulso' . ($p->notes ? ' · ' . $p->notes : '')) }}</td>
+                                <td><span class="rp-pill {{ $late ? 'late' : 'soon' }}">{{ $late ? 'Vencido' : 'A vencer' }}</span></td>
+                                <td class="num">{{ $brl($p->amount) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot><tr><td colspan="4">Total em aberto</td><td class="num">{{ $brl($totalVencido + $totalAVencer) }}</td></tr></tfoot>
+                </table>
+            </div>
+        @endif
+    </div>
 </div>
-
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const ctx = document.getElementById('reportChart');
-    if (!ctx) return;
-    const data = @json($faturamentoPorMes);
-
-    const hasData = data.some(d => d.recebido > 0 || d.pendente > 0);
-    if (!hasData) {
-        ctx.style.display = 'none';
-        const empty = document.getElementById('reportChartEmpty');
-        if (empty) empty.style.display = 'flex';
-        return;
-    }
-
-    new Chart(ctx, {
-        type: 'bar',
-        data: {
-            labels: data.map(d => d.label),
-            datasets: [
-                {
-                    label: 'Recebido',
-                    data: data.map(d => d.recebido),
-                    backgroundColor: 'rgba(20,184,166,0.7)',
-                    borderRadius: 4,
-                },
-                {
-                    label: 'Pendente',
-                    data: data.map(d => d.pendente),
-                    backgroundColor: 'rgba(234,179,8,0.5)',
-                    borderRadius: 4,
-                },
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: {
-                x: { grid: { color: 'rgba(71,85,105,0.2)' }, ticks: { color: '#94a3b8' } },
-                y: {
-                    grid: { color: 'rgba(71,85,105,0.2)' },
-                    ticks: {
-                        color: '#94a3b8',
-                        callback: v => 'R$ ' + v.toLocaleString('pt-BR')
-                    }
-                }
-            },
-            plugins: {
-                legend: { labels: { color: '#e2e8f0', boxWidth: 12 } },
-                tooltip: {
-                    mode: 'index',
-                    intersect: false,
-                    callbacks: { label: ctx => ctx.dataset.label + ': R$ ' + ctx.parsed.y.toLocaleString('pt-BR', {minimumFractionDigits:2}) }
-                }
-            }
-        }
-    });
-});
-</script>
-
 @endsection

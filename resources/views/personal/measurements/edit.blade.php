@@ -1,7 +1,10 @@
 @extends('layouts.app')
+@section('theme', 'light')
 
 @section('content')
-<div class="bg-gray-800/50 backdrop-blur-sm border border-gray-700 shadow-lg overflow-hidden sm:rounded-lg max-w-4xl mx-auto">
+@include('personal.measurements._light')
+<div class="med-lt">
+<div class="bg-gray-800/50 backdrop-blur-sm border border-gray-700 shadow-lg sm:rounded-xl max-w-6xl mx-auto">
     <div class="px-4 py-5 border-b border-gray-700 sm:px-6 flex justify-between items-center">
         <div>
             <h3 class="text-lg leading-6 font-medium text-white">
@@ -16,7 +19,7 @@
         <form action="{{ route('personal.measurements.destroy', $measurement) }}" method="POST" onsubmit="return confirm('Tem certeza que deseja excluir esta avaliação?');">
             @csrf
             @method('DELETE')
-            <button type="submit" class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-red-500 bg-red-900/50 hover:bg-red-800/60 focus:outline-none transition-colors">
+            <button type="submit" class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-xl text-rose-700 bg-white border-rose-200 hover:bg-rose-50 focus:outline-none transition-colors">
                 Excluir Avaliação
             </button>
         </form>
@@ -213,7 +216,6 @@
                 </div>
             </div>
 
-            <h4 class="text-lg font-medium text-gray-200 mb-4 border-b border-gray-700 pb-2">Dobras Cutâneas (mm)</h4>
             <style>
                 .ios-skinfold-switch {
                     position: absolute;
@@ -262,9 +264,9 @@
             <div class="mb-4 rounded-xl border border-gray-700 bg-gray-800/60 px-4 py-3 shadow-sm">
                 <label for="skip_skinfold_protocol" class="flex cursor-pointer items-start justify-between gap-4">
                     <span class="min-w-0">
-                        <span class="block text-sm font-semibold" style="color: oklch(67.3% .182 276.935);">Sem informacao de dobras</span>
+                        <span class="block text-sm font-semibold" style="color: oklch(67.3% .182 276.935);">Sem informação de dobras</span>
                         <span class="mt-1 block text-xs leading-5 text-gray-400">
-                            Use esta opcao quando a avaliacao nao tiver coleta de dobras. O sistema salva sem exigir selecao de calculo.
+                            Use esta opção quando a avaliação não tiver coleta de dobras. O sistema salva sem pedir o protocolo de cálculo.
                         </span>
                     </span>
                     <span class="relative mt-0.5 shrink-0">
@@ -292,223 +294,35 @@
                     </span>
                 </label>
             </div>
-            <div id="skinfolds_container" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6" x-data="{ 
-                subescapular: @js($measurement->subescapular ? $measurement->subescapular : ''), 
-                tricipital: @js($measurement->tricipital ? $measurement->tricipital : ''), 
-                bicipital: @js($measurement->bicipital ? $measurement->bicipital : ''), 
-                toracica: @js($measurement->toracica ? $measurement->toracica : ''), 
-                abdominal_fold: @js($measurement->abdominal_fold ? $measurement->abdominal_fold : ''), 
-                axilar_media: @js($measurement->axilar_media ? $measurement->axilar_media : ''), 
-                suprailiaca: @js($measurement->suprailiaca ? $measurement->suprailiaca : ''), 
-                coxa_fold: @js($measurement->coxa_fold ? $measurement->coxa_fold : ''), 
-                panturrilha_fold: @js($measurement->panturrilha_fold ? $measurement->panturrilha_fold : ''),
-                calculateSum() {
-                    const sum = parseFloat(this.subescapular || 0) + parseFloat(this.tricipital || 0) + parseFloat(this.bicipital || 0) + parseFloat(this.toracica || 0) + parseFloat(this.abdominal_fold || 0) + parseFloat(this.axilar_media || 0) + parseFloat(this.suprailiaca || 0) + parseFloat(this.coxa_fold || 0) + parseFloat(this.panturrilha_fold || 0);
-                    document.querySelector('input[name=sum_skinfolds]').value = sum > 0 ? sum.toFixed(1) : '';
-                }
-            }" x-init="calculateSum()">
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Subescapular (mm)</label>
-                    <input type="number" step="0.1" name="subescapular" x-model="subescapular" @input="calculateSum()" value="{{ old('subescapular', $measurement->subescapular ? $measurement->subescapular : '') }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Tricipital (mm)</label>
-                    <input type="number" step="0.1" name="tricipital" x-model="tricipital" @input="calculateSum()" value="{{ old('tricipital', $measurement->tricipital ? $measurement->tricipital : '') }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Bicipital (mm)</label>
-                    <input type="number" step="0.1" name="bicipital" x-model="bicipital" @input="calculateSum()" value="{{ old('bicipital', $measurement->bicipital ? $measurement->bicipital : '') }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Torácica (mm)</label>
-                    <input type="number" step="0.1" name="toracica" x-model="toracica" @input="calculateSum()" value="{{ old('toracica', $measurement->toracica ? $measurement->toracica : '') }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Abdominal (mm)</label>
-                    <input type="number" step="0.1" name="abdominal_fold" x-model="abdominal_fold" @input="calculateSum()" value="{{ old('abdominal_fold', $measurement->abdominal_fold ? $measurement->abdominal_fold : '') }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Axilar Média (mm)</label>
-                    <input type="number" step="0.1" name="axilar_media" x-model="axilar_media" @input="calculateSum()" value="{{ old('axilar_media', $measurement->axilar_media ? $measurement->axilar_media : '') }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Supra-ilíaca (mm)</label>
-                    <input type="number" step="0.1" name="suprailiaca" x-model="suprailiaca" @input="calculateSum()" value="{{ old('suprailiaca', $measurement->suprailiaca ? $measurement->suprailiaca : '') }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Coxa (mm)</label>
-                    <input type="number" step="0.1" name="coxa_fold" x-model="coxa_fold" @input="calculateSum()" value="{{ old('coxa_fold', $measurement->coxa_fold ? $measurement->coxa_fold : '') }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Panturrilha (mm)</label>
-                    <input type="number" step="0.1" name="panturrilha_fold" x-model="panturrilha_fold" @input="calculateSum()" value="{{ old('panturrilha_fold', $measurement->panturrilha_fold ? $measurement->panturrilha_fold : '') }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Somatório de Dobras (mm)</label>
-                    <input type="number" step="0.1" name="sum_skinfolds" id="sum_skinfolds" value="{{ old('sum_skinfolds', $measurement->sum_skinfolds ? $measurement->sum_skinfolds : '') }}" class="mt-1 block w-full bg-gray-700/50 border border-indigo-500 rounded-lg px-4 py-3 text-indigo-300 focus:ring-indigo-500 focus:border-indigo-500" readonly>
-                </div>
-            </div>
+            @include('personal.measurements._skinfolds')
 
-            <h4 class="text-lg font-medium text-gray-200 mb-4 border-b border-gray-700 pb-2">Circunferências (cm)</h4>
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Ombro (cm)</label>
-                    <input type="number" step="0.1" name="ombro" value="{{ old('ombro', isset($measurement->ombro) ? number_format((float)str_replace(',', '.', $measurement->ombro), 2, '.', '') : null) }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Tórax (cm)</label>
-                    <input type="number" step="0.1" name="torax" value="{{ old('torax', isset($measurement->torax) ? number_format((float)str_replace(',', '.', $measurement->torax), 2, '.', '') : null) }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Cintura (cm)</label>
-                    <input type="number" step="0.1" name="waist" value="{{ old('waist', isset($measurement->waist) ? number_format((float)str_replace(',', '.', $measurement->waist), 2, '.', '') : null) }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:ring-indigo-500 focus:border-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Abdômen (cm)</label>
-                    <input type="number" step="0.1" name="abdomen" value="{{ old('abdomen', isset($measurement->abdomen) ? number_format((float)str_replace(',', '.', $measurement->abdomen), 2, '.', '') : null) }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:ring-indigo-500 focus:border-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Abdômen inferior (cm)</label>
-                    <input type="number" step="0.1" name="abdomen_inferior" value="{{ old('abdomen_inferior', isset($measurement->abdomen_inferior) ? number_format((float)str_replace(',', '.', $measurement->abdomen_inferior), 2, '.', '') : null) }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Quadril (cm)</label>
-                    <input type="number" step="0.1" name="hips" value="{{ old('hips', isset($measurement->hips) ? number_format((float)str_replace(',', '.', $measurement->hips), 2, '.', '') : null) }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:ring-indigo-500 focus:border-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Coxa proximal D (cm)</label>
-                    <input type="number" step="0.1" name="right_thigh_proximal" value="{{ old('right_thigh_proximal', isset($measurement->right_thigh_proximal) ? number_format((float)str_replace(',', '.', $measurement->right_thigh_proximal), 2, '.', '') : null) }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Coxa medial D (cm)</label>
-                    <input type="number" step="0.1" name="right_thigh_medial" value="{{ old('right_thigh_medial', isset($measurement->right_thigh_medial) ? number_format((float)str_replace(',', '.', $measurement->right_thigh_medial), 2, '.', '') : null) }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Coxa distal D (cm)</label>
-                    <input type="number" step="0.1" name="right_thigh_distal" value="{{ old('right_thigh_distal', isset($measurement->right_thigh_distal) ? number_format((float)str_replace(',', '.', $measurement->right_thigh_distal), 2, '.', '') : null) }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Coxa proximal E (cm)</label>
-                    <input type="number" step="0.1" name="left_thigh_proximal" value="{{ old('left_thigh_proximal', isset($measurement->left_thigh_proximal) ? number_format((float)str_replace(',', '.', $measurement->left_thigh_proximal), 2, '.', '') : null) }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Coxa medial E (cm)</label>
-                    <input type="number" step="0.1" name="left_thigh_medial" value="{{ old('left_thigh_medial', isset($measurement->left_thigh_medial) ? number_format((float)str_replace(',', '.', $measurement->left_thigh_medial), 2, '.', '') : null) }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Coxa distal E (cm)</label>
-                    <input type="number" step="0.1" name="left_thigh_distal" value="{{ old('left_thigh_distal', isset($measurement->left_thigh_distal) ? number_format((float)str_replace(',', '.', $measurement->left_thigh_distal), 2, '.', '') : null) }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Panturrilha D (cm)</label>
-                    <input type="number" step="0.1" name="right_calf" value="{{ old('right_calf', isset($measurement->right_calf) ? number_format((float)str_replace(',', '.', $measurement->right_calf), 2, '.', '') : null) }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:ring-indigo-500 focus:border-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Panturrilha E (cm)</label>
-                    <input type="number" step="0.1" name="left_calf" value="{{ old('left_calf', isset($measurement->left_calf) ? number_format((float)str_replace(',', '.', $measurement->left_calf), 2, '.', '') : null) }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:ring-indigo-500 focus:border-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Braço relaxado D (cm)</label>
-                    <input type="number" step="0.1" name="right_arm" value="{{ old('right_arm', isset($measurement->right_arm) ? number_format((float)str_replace(',', '.', $measurement->right_arm), 2, '.', '') : null) }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:ring-indigo-500 focus:border-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Braço contraído D (cm)</label>
-                    <input type="number" step="0.1" name="right_arm_contracted" value="{{ old('right_arm_contracted', isset($measurement->right_arm_contracted) ? number_format((float)str_replace(',', '.', $measurement->right_arm_contracted), 2, '.', '') : null) }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Braço relaxado E (cm)</label>
-                    <input type="number" step="0.1" name="left_arm" value="{{ old('left_arm', isset($measurement->left_arm) ? number_format((float)str_replace(',', '.', $measurement->left_arm), 2, '.', '') : null) }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:ring-indigo-500 focus:border-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Braço contraído E (cm)</label>
-                    <input type="number" step="0.1" name="left_arm_contracted" value="{{ old('left_arm_contracted', isset($measurement->left_arm_contracted) ? number_format((float)str_replace(',', '.', $measurement->left_arm_contracted), 2, '.', '') : null) }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Antebraço D (cm)</label>
-                    <input type="number" step="0.1" name="right_forearm" value="{{ old('right_forearm', isset($measurement->right_forearm) ? number_format((float)str_replace(',', '.', $measurement->right_forearm), 2, '.', '') : null) }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-400">Antebraço E (cm)</label>
-                    <input type="number" step="0.1" name="left_forearm" value="{{ old('left_forearm', isset($measurement->left_forearm) ? number_format((float)str_replace(',', '.', $measurement->left_forearm), 2, '.', '') : null) }}" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white">
-                </div>
-            </div>
+            @include('personal.measurements._circumferences')
+            @include('personal.measurements._calculations')
 
-            <div class="bg-gradient-to-r from-indigo-900/30 to-purple-900/30 border border-indigo-700/50 rounded-lg p-6 mb-6">
-                <h4 class="text-lg font-medium text-indigo-300 mb-4 flex items-center">
-                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
-                    Resultados dos Cálculos (Auto)
-                </h4>
-                <p class="text-xs text-gray-400 mb-4">Os valores abaixo serão recalculados automaticamente ao salvar.</p>
-                
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <!-- GUEDES -->
-                    <div class="space-y-3">
-                        <h5 class="text-sm font-semibold text-indigo-300 border-b border-indigo-700 pb-2">GUEDES (3 Dobras)</h5>
-                        <div>
-                            <label class="block text-xs font-medium text-gray-400">Densidade (g/ml)</label>
-                            <input type="number" step="0.0001" name="guedes_density" value="{{ old('guedes_density', $measurement->guedes_density) }}" class="mt-1 block w-full bg-gray-700/50 border border-gray-600 rounded-lg px-4 py-3 text-gray-300 cursor-not-allowed" readonly />
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-gray-400">% Gordura</label>
-                            <input type="number" step="0.01" name="guedes_fat_pct" value="{{ old('guedes_fat_pct', $measurement->guedes_fat_pct) }}" class="mt-1 block w-full bg-gray-700/50 border border-gray-600 rounded-lg px-4 py-3 text-gray-300 cursor-not-allowed" readonly />
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-gray-400">Massa Gordura (kg)</label>
-                            <input type="number" step="0.01" name="guedes_fat_mass" value="{{ old('guedes_fat_mass', $measurement->guedes_fat_mass) }}" class="mt-1 block w-full bg-gray-700/50 border border-gray-600 rounded-lg px-4 py-3 text-gray-300 cursor-not-allowed" readonly />
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-gray-400">Massa Livre (kg)</label>
-                            <input type="number" step="0.01" name="guedes_lean_mass" value="{{ old('guedes_lean_mass', $measurement->guedes_lean_mass) }}" class="mt-1 block w-full bg-gray-700/50 border border-gray-600 rounded-lg px-4 py-3 text-gray-300 cursor-not-allowed" readonly />
-                        </div>
-                    </div>
-
-                    <!-- POLLOCK 3 -->
-                    <div class="space-y-3">
-                        <h5 class="text-sm font-semibold text-purple-300 border-b border-purple-700 pb-2">POLLOCK 3</h5>
-                        <div>
-                            <label class="block text-xs font-medium text-gray-400">Densidade (g/ml)</label>
-                            <input type="number" step="0.0001" name="pollock3_density" value="{{ old('pollock3_density', $measurement->pollock3_density) }}" class="mt-1 block w-full bg-gray-700/50 border border-gray-600 rounded-lg px-4 py-3 text-gray-300 cursor-not-allowed" readonly />
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-gray-400">% Gordura</label>
-                            <input type="number" step="0.01" name="pollock3_fat_pct" value="{{ old('pollock3_fat_pct', $measurement->pollock3_fat_pct) }}" class="mt-1 block w-full bg-gray-700/50 border border-gray-600 rounded-lg px-4 py-3 text-gray-300 cursor-not-allowed" readonly />
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-gray-400">Massa Gordura (kg)</label>
-                            <input type="number" step="0.01" name="pollock3_fat_mass" value="{{ old('pollock3_fat_mass', $measurement->pollock3_fat_mass) }}" class="mt-1 block w-full bg-gray-700/50 border border-gray-600 rounded-lg px-4 py-3 text-gray-300 cursor-not-allowed" readonly />
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-gray-400">Massa Livre (kg)</label>
-                            <input type="number" step="0.01" name="pollock3_lean_mass" value="{{ old('pollock3_lean_mass', $measurement->pollock3_lean_mass) }}" class="mt-1 block w-full bg-gray-700/50 border border-gray-600 rounded-lg px-4 py-3 text-gray-300 cursor-not-allowed" readonly />
-                        </div>
-                    </div>
-
-                    <!-- POLLOCK 7 -->
-                    <div class="space-y-3">
-                        <h5 class="text-sm font-semibold text-pink-300 border-b border-pink-700 pb-2">POLLOCK 7 (Mais Preciso)</h5>
-                        <div>
-                            <label class="block text-xs font-medium text-gray-400">Densidade (g/ml)</label>
-                            <input type="number" step="0.0001" name="pollock7_density" value="{{ old('pollock7_density', $measurement->pollock7_density) }}" class="mt-1 block w-full bg-gray-700/50 border border-gray-600 rounded-lg px-4 py-3 text-gray-300 cursor-not-allowed" readonly />
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-gray-400">% Gordura</label>
-                            <input type="number" step="0.01" name="pollock7_fat_pct" value="{{ old('pollock7_fat_pct', $measurement->pollock7_fat_pct) }}" class="mt-1 block w-full bg-gray-700/50 border border-gray-600 rounded-lg px-4 py-3 text-gray-300 cursor-not-allowed" readonly />
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-gray-400">Massa Gordura (kg)</label>
-                            <input type="number" step="0.01" name="pollock7_fat_mass" value="{{ old('pollock7_fat_mass', $measurement->pollock7_fat_mass) }}" class="mt-1 block w-full bg-gray-700/50 border border-gray-600 rounded-lg px-4 py-3 text-gray-300 cursor-not-allowed" readonly />
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-gray-400">Massa Livre (kg)</label>
-                            <input type="number" step="0.01" name="pollock7_lean_mass" value="{{ old('pollock7_lean_mass', $measurement->pollock7_lean_mass) }}" class="mt-1 block w-full bg-gray-700/50 border border-gray-600 rounded-lg px-4 py-3 text-gray-300 cursor-not-allowed" readonly />
-                        </div>
-                    </div>
-                </div>
-            </div>
+            {{-- Resultados salvos dos protocolos: o sistema recalcula ao salvar. --}}
+            <input type="hidden" name="guedes_density" value="{{ old('guedes_density', $measurement->guedes_density) }}">
+            <input type="hidden" name="guedes_fat_pct" value="{{ old('guedes_fat_pct', $measurement->guedes_fat_pct) }}">
+            <input type="hidden" name="guedes_fat_mass" value="{{ old('guedes_fat_mass', $measurement->guedes_fat_mass) }}">
+            <input type="hidden" name="guedes_lean_mass" value="{{ old('guedes_lean_mass', $measurement->guedes_lean_mass) }}">
+            <input type="hidden" name="pollock3_density" value="{{ old('pollock3_density', $measurement->pollock3_density) }}">
+            <input type="hidden" name="pollock3_fat_pct" value="{{ old('pollock3_fat_pct', $measurement->pollock3_fat_pct) }}">
+            <input type="hidden" name="pollock3_fat_mass" value="{{ old('pollock3_fat_mass', $measurement->pollock3_fat_mass) }}">
+            <input type="hidden" name="pollock3_lean_mass" value="{{ old('pollock3_lean_mass', $measurement->pollock3_lean_mass) }}">
+            <input type="hidden" name="pollock7_density" value="{{ old('pollock7_density', $measurement->pollock7_density) }}">
+            <input type="hidden" name="pollock7_fat_pct" value="{{ old('pollock7_fat_pct', $measurement->pollock7_fat_pct) }}">
+            <input type="hidden" name="pollock7_fat_mass" value="{{ old('pollock7_fat_mass', $measurement->pollock7_fat_mass) }}">
+            <input type="hidden" name="pollock7_lean_mass" value="{{ old('pollock7_lean_mass', $measurement->pollock7_lean_mass) }}">
 
             <div class="mb-6">
                 <label class="block text-sm font-medium text-gray-300">Observações Gerais</label>
                 <textarea name="notes" rows="3" class="mt-1 block w-full bg-gray-700 border-gray-600 text-white shadow-sm sm:text-sm rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500">{{ old('notes', $measurement->notes) }}</textarea>
+                <p class="mt-1 text-xs text-gray-400">Aparece no PDF "Resultado da avaliação" que você entrega ao aluno.</p>
+            </div>
+
+            <div class="mb-6">
+                <label class="block text-sm font-medium text-gray-300">Análise postural (sua avaliação)</label>
+                <textarea name="posture_notes" rows="4" class="mt-1 block w-full bg-gray-700 border-gray-600 text-white shadow-sm sm:text-sm rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="Ex.: Ombros projetados para frente e escápula direita mais alta. Leve hiperlordose. Joelhos e pés alinhados. Vamos fortalecer as costas e alongar o peitoral.">{{ old('posture_notes', $measurement->posture_notes) }}</textarea>
+                <p class="mt-1 text-xs text-gray-400">O que você identificou na postura do aluno. Aparece no PDF "Resultado da avaliação", junto com a análise da IA (se houver).</p>
             </div>
 
             <!-- Anamnese desta Avaliação -->
@@ -938,10 +752,14 @@
     }
     
     function calculateGuedes(weight, age, gender, skinfolds) {
-        const sum = skinfolds.subescapular + skinfolds.suprailiaca + skinfolds.coxa_fold;
-        if (sum <= 0) return null;
+        // Guedes (1985): homem = tricipital + supra-ilíaca + abdominal; mulher = subescapular + supra-ilíaca + coxa
         const isMale = gender && (gender.toLowerCase().includes('masc') || gender.toLowerCase() === 'm' || gender.toLowerCase() === 'male');
-        const density = isMale ? 1.17136 - (0.06706 * Math.log10(sum)) : 1.16055 - (0.06706 * Math.log10(sum));
+        const keys = isMale ? ['tricipital', 'suprailiaca', 'abdominal_fold'] : ['subescapular', 'suprailiaca', 'coxa_fold'];
+        if (keys.some(k => !(skinfolds[k] > 0))) return null;
+        const sum = keys.reduce((t, k) => t + skinfolds[k], 0);
+        const density = isMale
+            ? 1.17136 - (0.06706 * Math.log10(sum))
+            : 1.16650 - (0.07063 * Math.log10(sum));
         const fatPct = ((4.95 / density) - 4.5) * 100;
         const fatMass = (fatPct / 100) * weight;
         const leanMass = weight - fatMass;
@@ -1404,4 +1222,5 @@
         };
     }
 </script>
+</div>
 @endsection

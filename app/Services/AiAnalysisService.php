@@ -120,7 +120,7 @@ class AiAnalysisService
      * @param array $studentData Dados do aluno (peso, altura, objetivo)
      * @return array
      */
-    public function analyzeImages(array $imagePaths, array $studentData): array
+    public function analyzeImages(array $imagePaths, array $studentData, bool $extended = false): array
     {
         Log::info('Iniciando análise com Gemini AI (Postura + Treino):', $imagePaths);
 
@@ -204,7 +204,7 @@ Use exatamente esta estrutura:
       {
         "name": "Treino A - ...",
         "exercises": [
-          { "name": "Exercicio em portugues", "sets": 4, "reps": "8-10", "notes": "orientacao tecnica objetiva" }
+          { "name": "Exercicio em portugues", "sets": 4, "reps": "8-10", "rest": 60, "notes": "orientacao tecnica objetiva" }
         ]
       }
     ]
@@ -216,6 +216,10 @@ Use exatamente esta estrutura:
   }
 }
 PROMPT;
+            $prompt .= $this->trainingVolumeBlock($studentData);
+            if ($extended) {
+                $prompt .= $this->extendedPostureBlock();
+            }
             $promptSize = strlen($prompt);
             Log::info("Gemini diagnóstico — prompt_bytes: {$promptSize}, imagens: " . count($imagePaths) . ", caminhos: " . implode(', ', $imagePaths));
 
@@ -481,7 +485,7 @@ RETORNE UM JSON ESTRUTURADO com:
             {
                 \"name\": \"Treino A\",
                 \"exercises\": [
-                    {\"name\": \"Exercício\", \"sets\": 3, \"reps\": \"10-12\", \"notes\": \"Notas\"}
+                    {\"name\": \"Exercício\", \"sets\": 3, \"reps\": \"10-12\", \"rest\": 60, \"notes\": \"Notas\"}
                 ]
             }
         ]
@@ -494,6 +498,7 @@ RETORNE UM JSON ESTRUTURADO com:
 }
 
 Retorne SOMENTE o JSON, sem markdown ou explicações adicionais.";
+            $prompt .= $this->trainingVolumeBlock($studentData);
 
             Log::info('Enviando requisição para Gemini 2.5-flash (sem imagens)');
 
@@ -539,10 +544,69 @@ Retorne SOMENTE o JSON, sem markdown ou explicações adicionais.";
         }
     }
     /**
+     * Rotina pedida pelo personal: dias por semana, exercícios por dia (WhatsApp),
+     * tempo por treino e local (painel). Sem esses campos o prompt fica como antes.
+     */
+    private function trainingVolumeBlock(array $studentData): string
+    {
+        $lines = [];
+        $days = (int) ($studentData['days_per_week'] ?? 0);
+        $perDay = (int) ($studentData['exercises_per_day'] ?? 0);
+        $minutes = (int) ($studentData['session_minutes'] ?? 0);
+        $location = (string) ($studentData['training_location'] ?? '');
+
+        if ($days >= 1 && $days <= 7) {
+            $lines[] = "- O microciclo deve ter EXATAMENTE {$days} dia(s) de treino em workout_recommendation.days.";
+        }
+        if ($perDay >= 1 && $perDay <= 20) {
+            $lines[] = "- Cada dia deve ter {$perDay} exercicio(s), contando os corretivos.";
+        }
+        if ($minutes >= 15 && $minutes <= 180) {
+            $lines[] = "- Cada treino deve caber em cerca de {$minutes} minutos (aquecimento, series e descansos incluidos); ajuste a quantidade de exercicios e series a esse tempo.";
+        }
+        $locationRule = match ($location) {
+            'academia' => '- Local: academia completa (maquinas, polias, barras e halteres disponiveis).',
+            'casa' => '- Local: em casa, apenas halteres, elasticos, caneleiras e peso do corpo. NAO use maquinas, polias nem barras de academia.',
+            'ar_livre' => '- Local: ao ar livre, apenas peso do corpo e implementos portateis (elastico, corda). NAO use maquinas, polias, barras nem halteres pesados.',
+            default => null,
+        };
+        if ($locationRule) {
+            $lines[] = $locationRule;
+        }
+
+        if (empty($lines)) {
+            return '';
+        }
+
+        return "\n\nROTINA DEFINIDA PELO PERSONAL (OBRIGATORIO)\n" . implode("\n", $lines) . "\n";
+    }
+
+    /**
+     * Campos extras da avaliação postural pedidos pelo assistente do WhatsApp:
+     * prováveis causas de cada desvio e exercícios corretivos com dosagem.
+     */
+    private function extendedPostureBlock(): string
+    {
+        return <<<'BLOCK'
+
+
+CAMPOS ADICIONAIS OBRIGATORIOS (incluir no MESMO objeto JSON, alem das chaves acima)
+"deviation_causes": [
+  { "deviation": "nome do desvio encontrado", "probable_causes": ["causa provavel 1 (habito, encurtamento, fraqueza, postura no trabalho...)"] }
+],
+"corrective_exercises": [
+  { "name": "Exercicio corretivo em portugues", "target": "desvio ou musculo alvo", "dosage": "ex: 3x15 ou 3x30s", "tips": "dica tecnica objetiva" }
+]
+- Liste causas somente para desvios com severidade leve ou maior; sao hipoteses, nao diagnostico.
+- Entre 4 e 8 exercicios corretivos, priorizando os desvios de prioridade alta.
+BLOCK;
+    }
+
+    /**
      * Gemini can return JSON wrapped in markdown or with extra text.
      * Try safe fallbacks before failing the request.
      */
-    private function decodeGeminiJson(string $rawText): ?array
+    protected function decodeGeminiJson(string $rawText): ?array
     {
         $candidates = [];
 

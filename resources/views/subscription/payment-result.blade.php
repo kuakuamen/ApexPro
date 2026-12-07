@@ -10,7 +10,14 @@
                 <svg class="w-8 h-8 text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </div>
             <h1 class="text-2xl font-bold text-white mb-2">Pagamento Aprovado!</h1>
-            <p class="text-sm text-zinc-400 mb-8">Sua assinatura foi ativada com sucesso. Bem-vindo ao ApexPro!</p>
+            <p class="text-sm text-zinc-400 mb-6">Sua assinatura foi ativada com sucesso. Bem-vindo ao ApexPro!</p>
+            @if(config('services.assistant.whatsapp_number'))
+            <div class="mb-6 text-left" style="border:1px solid rgba(37,211,102,.25);background:rgba(37,211,102,.06);border-radius:12px;padding:16px;">
+                <p class="text-sm font-semibold text-white">Seu assessor já está esperando</p>
+                <p class="mt-1 text-xs text-zinc-400">Cadastre alunos, faça avaliações e monte treinos e dietas conversando pelo WhatsApp. Ele reconhece você pelo celular informado no cadastro.</p>
+                <div style="margin-top:16px;"><x-apex-whatsapp-button size="lg" /></div>
+            </div>
+            @endif
             <a href="{{ route('personal.dashboard') }}" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-sm font-bold transition-colors">
                 Acessar Dashboard
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>

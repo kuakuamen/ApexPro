@@ -14,6 +14,9 @@ class DietFood extends Model
         'name',
         'quantity',
         'calories',
+        'protein',
+        'carbs',
+        'fat',
         'observation',
     ];
 

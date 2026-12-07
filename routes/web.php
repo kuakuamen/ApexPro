@@ -12,6 +12,7 @@ use App\Http\Controllers\PersonalController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\AiAssessmentController; // Importar o novo controller
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\FinancialController;
 use App\Http\Controllers\WebhookController;
@@ -27,6 +28,9 @@ Route::post('/webhooks/asaas', [AsaasWebhookController::class, 'handle'])->name(
 
 // Rotas de Assinatura (PÃƒÂºblicas)
 Route::get('/planos', [SubscriptionController::class, 'index'])->name('plans.index');
+// Link do lembrete das mensalidades (vai no WhatsApp do personal): abre a conversa com o aluno e o texto pronto
+Route::get('/cobrar/{kind}/{id}/{sig}', [\App\Http\Controllers\BillingReminderController::class, 'message'])
+    ->whereIn('kind', ['s', 'p', 'a'])->whereNumber('id')->where('sig', '[a-f0-9]{12}')->middleware('throttle:60,1')->name('billing.message');
 Route::get('/planos/{plan}/checkout', [SubscriptionController::class, 'checkout'])->name('plans.checkout');
 Route::post('/planos/{plan}/process', [SubscriptionController::class, 'processPayment'])->name('plans.process');
 Route::post('/planos/{plan}/card-test', [SubscriptionController::class, 'processCardTest'])->name('plans.card-test');
@@ -79,12 +83,16 @@ Route::middleware(['auth', 'role:personal', 'subscription'])->prefix('personal')
     Route::get('/dashboard', [PersonalController::class, 'dashboard'])->name('dashboard');
     Route::get('/perfil',    [PersonalController::class, 'showProfile'])->name('profile');
     Route::put('/perfil',    [PersonalController::class, 'updateProfile'])->name('profile.update');
+    Route::view('/meu-assessor', 'personal.assessor')->name('assessor');
     
     // Alunos
     Route::get('/alunos', [PersonalController::class, 'studentsIndex'])->name('students.index');
     Route::get('/alunos/novo', [PersonalController::class, 'createStudent'])->name('students.create');
     Route::post('/alunos', [PersonalController::class, 'storeStudent'])->name('students.store');
 Route::get('/alunos/{student}', [PersonalController::class, 'showStudent'])->name('students.show');
+Route::put('/alunos/{student}/plano', [PersonalController::class, 'updateStudentPlan'])->name('students.plan.update');
+    Route::get('/alunos/{student}/comparativo/analise', [\App\Http\Controllers\StudentPhotoCompareController::class, 'cached'])->name('students.compare.cached');
+    Route::post('/alunos/{student}/comparativo/analisar', [\App\Http\Controllers\StudentPhotoCompareController::class, 'analyze'])->name('students.compare.analyze')->middleware(['throttle:10,1', 'ai.quota:evolucao']);
 Route::get('/alunos/{student}/editar', [PersonalController::class, 'editStudent'])->name('students.edit'); // Nova rota de ediÃƒÂ§ÃƒÂ£o
 Route::put('/alunos/{student}', [PersonalController::class, 'updateStudent'])->name('students.update'); // Nova rota de atualizaÃƒÂ§ÃƒÂ£o
 Route::patch('/alunos/{student}/foto', [PersonalController::class, 'updateStudentPhoto'])->name('students.photo');
@@ -97,15 +105,24 @@ Route::patch('/alunos/{student}/reset-password', [PersonalController::class, 're
     Route::get('/medidas/{measurement}/editar', [PersonalController::class, 'editMeasurement'])->name('measurements.edit');
     Route::put('/medidas/{measurement}', [PersonalController::class, 'updateMeasurement'])->name('measurements.update');
     Route::delete('/medidas/{measurement}', [PersonalController::class, 'destroyMeasurement'])->name('measurements.destroy');
+    Route::get('/medidas/{measurement}/resultado-pdf', [PersonalController::class, 'measurementResultPdf'])->name('measurements.result-pdf');
 
     // NOVA ROTA: AvaliaÃƒÂ§ÃƒÂ£o com IA
+    // Biblioteca de treinos e dietas prontos
+    Route::redirect('/biblioteca', '/personal/biblioteca/treinos')->name('library');
+    Route::get('/biblioteca/{section}', [\App\Http\Controllers\LibraryController::class, 'index'])->whereIn('section', ['treinos', 'dietas'])->name('library.index');
+    Route::get('/biblioteca/{section}/{key}', [\App\Http\Controllers\LibraryController::class, 'show'])->whereIn('section', ['treinos', 'dietas'])->name('library.show');
+    Route::post('/biblioteca/{section}/{key}/usar', [\App\Http\Controllers\LibraryController::class, 'apply'])->whereIn('section', ['treinos', 'dietas'])->name('library.apply');
+    Route::delete('/biblioteca/{section}/{key}', [\App\Http\Controllers\LibraryController::class, 'destroy'])->whereIn('section', ['treinos', 'dietas'])->name('library.destroy');
+    Route::post('/biblioteca/salvar-treino/{workout}', [\App\Http\Controllers\LibraryController::class, 'saveWorkout'])->name('library.save-workout');
+    Route::post('/biblioteca/salvar-dieta/{diet}', [\App\Http\Controllers\LibraryController::class, 'saveDiet'])->name('library.save-diet');
     Route::get('/avaliacao-ia', [AiAssessmentController::class, 'index'])->name('ai-assessment.index');
     Route::get('/avaliacao-ia/ultimas-imagens/{student}', [AiAssessmentController::class, 'getLastImages'])->name('ai-assessment.last-images');
-    Route::match(['get', 'post'], '/avaliacao-ia/analisar', [AiAssessmentController::class, 'analyze'])->name('ai-assessment.analyze');
-    Route::match(['get', 'post'], '/avaliacao-ia/analisar-sem-imagens', [AiAssessmentController::class, 'analyzeNoImages'])->name('ai-assessment.analyze-no-images');
+    Route::match(['get', 'post'], '/avaliacao-ia/analisar', [AiAssessmentController::class, 'analyze'])->name('ai-assessment.analyze')->middleware('ai.quota:postural');
+    Route::match(['get', 'post'], '/avaliacao-ia/analisar-sem-imagens', [AiAssessmentController::class, 'analyzeNoImages'])->name('ai-assessment.analyze-no-images')->middleware('ai.quota:treino');
     Route::post('/avaliacao-ia/salvar', [AiAssessmentController::class, 'store'])->name('ai-assessment.store');
     Route::post('/avaliacao-ia/pdf', [AiAssessmentController::class, 'generatePdf'])->name('ai-assessment.pdf');
-    Route::match(['get', 'post'], '/avaliacao-ia/refinar', [AiAssessmentController::class, 'refine'])->name('ai-assessment.refine');
+    Route::match(['get', 'post'], '/avaliacao-ia/refinar', [AiAssessmentController::class, 'refine'])->name('ai-assessment.refine')->middleware('ai.quota:ajuste');
     Route::get('/avaliacao-ia/historico/{assessment}/pdf', [AiAssessmentController::class, 'exportSavedPdf'])->name('ai-assessment.saved-pdf');
     
     // EvoluÃƒÂ§ÃƒÂ£o de Alunos
@@ -116,16 +133,32 @@ Route::patch('/alunos/{student}/reset-password', [PersonalController::class, 're
     // NOVA ROTA: AvaliaÃƒÂ§ÃƒÂµes Pendentes (Atrasadas / Sem AvaliaÃƒÂ§ÃƒÂ£o)
     Route::get('/avaliacoes/pendentes', [PersonalController::class, 'pendingAssessments'])->name('assessments.pending');
 
+    // Agenda do personal (também alimentada pelo assessor no WhatsApp)
+    Route::get('/agenda', [AgendaController::class, 'index'])->name('agenda.index');
+    Route::post('/agenda', [AgendaController::class, 'store'])->name('agenda.store');
+    Route::patch('/agenda/{event}/concluir', [AgendaController::class, 'toggleDone'])->whereNumber('event')->name('agenda.toggle');
+    Route::delete('/agenda/{event}', [AgendaController::class, 'destroy'])->whereNumber('event')->name('agenda.destroy');
+    Route::post('/agenda/horarios', [AgendaController::class, 'storeSlot'])->name('agenda.slots.store');
+    Route::put('/agenda/horarios/{slot}', [AgendaController::class, 'updateSlot'])->whereNumber('slot')->name('agenda.slots.update');
+    Route::delete('/agenda/horarios/{slot}', [AgendaController::class, 'destroySlot'])->whereNumber('slot')->name('agenda.slots.destroy');
+
     // MÃƒÂ³dulo Financeiro
     Route::prefix('financeiro')->name('financial.')->group(function () {
         Route::get('/',                              [FinancialController::class, 'dashboard'])             ->name('dashboard');
+        Route::post('/lembrete', [\App\Http\Controllers\BillingReminderController::class, 'settings'])->name('billing-settings');
+    });
+    Route::get('/ranking', [\App\Http\Controllers\RankingController::class, 'personal'])->name('ranking');
+    Route::post('/resumo-treinos', [\App\Http\Controllers\BillingReminderController::class, 'workoutSummary'])->name('workout-summary');
+    Route::post('/aviso-sem-treinar', [\App\Http\Controllers\BillingReminderController::class, 'inactivityAlert'])->name('inactivity-alert');
+    Route::prefix('financeiro')->name('financial.')->group(function () {
         Route::get('/planos',                        [FinancialController::class, 'plans'])                 ->name('plans');
         Route::get('/planos/novo',                   [FinancialController::class, 'createPlan'])            ->name('plans.create');
         Route::post('/planos',                       [FinancialController::class, 'storePlan'])             ->name('plans.store');
         Route::get('/planos/{plan}/editar',          [FinancialController::class, 'editPlan'])              ->name('plans.edit');
         Route::put('/planos/{plan}',                 [FinancialController::class, 'updatePlan'])            ->name('plans.update');
         Route::delete('/planos/{plan}',              [FinancialController::class, 'destroyPlan'])           ->name('plans.destroy');
-        Route::get('/vinculos',                      [FinancialController::class, 'studentPlans'])          ->name('student-plans');
+        Route::patch('/planos/{plan}/ativo',         [FinancialController::class, 'togglePlan'])            ->name('plans.toggle');
+        Route::get('/vinculos',                     [FinancialController::class, 'studentPlans'])          ->name('student-plans');
         Route::get('/vinculos/novo',                 [FinancialController::class, 'assignPlan'])            ->name('student-plans.create');
         Route::post('/vinculos',                     [FinancialController::class, 'storePlanAssignment'])   ->name('student-plans.store');
         Route::get('/vinculos/{sp}/editar',          [FinancialController::class, 'editAssignment'])        ->name('student-plans.edit');
@@ -214,8 +247,11 @@ Route::middleware(['auth', 'subscription'])->group(function () {
     Route::get('/dietas', [DietPlanController::class, 'index'])->name('diets.index');
     Route::get('/dietas/nova', [DietPlanController::class, 'create'])->name('diets.create');
     Route::get('/dietas/anamnese/pdf', [DietPlanController::class, 'anamnesisQuestionnairePdf'])->name('diets.anamnesis-pdf');
-    Route::post('/dietas/gerar-ia', [DietPlanController::class, 'generateWithAi'])->name('diets.generate-ai');
+    Route::post('/dietas/gerar-ia', [DietPlanController::class, 'generateWithAi'])->name('diets.generate-ai')->middleware('ai.quota:dieta');
     Route::post('/dietas', [DietPlanController::class, 'store'])->name('diets.store');
+    Route::post('/dietas/calcular-alimentos', [DietPlanController::class, 'estimateFoods'])->name('diets.estimate-foods')->middleware('throttle:20,1');
+    Route::get('/dietas/{diet}/editar', [DietPlanController::class, 'edit'])->name('diets.edit');
+    Route::put('/dietas/{diet}', [DietPlanController::class, 'update'])->name('diets.update');
     Route::get('/dietas/{diet}/pdf', [DietPlanController::class, 'exportPdf'])->name('diets.pdf');
     Route::get('/dietas/{diet}', [DietPlanController::class, 'show'])->name('diets.show');
     
@@ -243,9 +279,18 @@ Route::middleware(['auth', 'subscription'])->group(function () {
         Route::get('/aluno/dashboard', [StudentController::class, 'dashboard'])->name('student.dashboard');
         Route::get('/aluno/evolucao', [StudentController::class, 'evolution'])->name('student.evolution');
         Route::get('/aluno/progresso', [StudentController::class, 'progress'])->name('student.progress');
+        Route::get('/aluno/avaliacao/{measurement}/pdf', [StudentController::class, 'measurementPdf'])->whereNumber('measurement')->name('student.measurements.pdf');
         Route::get('/aluno/perfil', [StudentController::class, 'profile'])->name('student.profile');
         Route::post('/aluno/perfil/foto', [StudentController::class, 'updatePhoto'])->name('student.profile.photo');
         Route::get('/aluno/treino/{workout}/dia/{day}', [StudentController::class, 'activeWorkout'])->name('student.workout.active');
+        // Ranking do mês (pontos por treino finalizado e dieta do dia)
+        Route::post('/aluno/treino/{workout}/dia/{day}/finalizar', [\App\Http\Controllers\RankingController::class, 'finishWorkout'])->name('student.workout.finish');
+        Route::post('/aluno/dieta/hoje', [\App\Http\Controllers\RankingController::class, 'dietCheckin'])->name('student.diet.checkin');
+        Route::post('/aluno/treino/checkin/{checkin}', [\App\Http\Controllers\RankingController::class, 'rateWorkout'])->whereNumber('checkin')->name('student.workout.rate');
+        Route::get('/aluno/ranking', [\App\Http\Controllers\RankingController::class, 'student'])->name('student.ranking');
+        // Meu boneco: personagem que fica mais forte com os treinos reais
+        Route::get('/aluno/boneco', [\App\Http\Controllers\BonecoController::class, 'show'])->name('student.boneco');
+        Route::post('/aluno/boneco/visual', [\App\Http\Controllers\BonecoController::class, 'saveLook'])->middleware('throttle:30,1')->name('student.boneco.look');
     });
 });
 

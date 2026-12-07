@@ -219,7 +219,14 @@
             <tr>
                 <td class="hero-left">
                     <p class="eyebrow">Plano alimentar</p>
-                    <p class="brand">ApexPro</p>
+                    @php $dietLogo = \App\Support\BrandLogo::forPdf($diet->nutritionist); @endphp
+                    @if($dietLogo)
+                        <div style="display:inline-block; background:#ffffff; border-radius:8px; padding:6px 10px; margin:0 0 10px;">
+                            <img src="{{ $dietLogo['src'] }}" alt="{{ $professionalName }}" width="{{ $dietLogo['w'] }}" height="{{ $dietLogo['h'] }}" style="display:block; width:{{ $dietLogo['w'] }}px; height:{{ $dietLogo['h'] }}px;">
+                        </div>
+                    @else
+                        <p class="brand">ApexPro</p>
+                    @endif
                     <h1 class="title">{{ $diet->name }}</h1>
                     <p class="subtitle">Objetivo: {{ $diet->goal ?: 'Nao definido' }}</p>
 
@@ -229,6 +236,10 @@
                     <span class="chip">{{ $totalMeals }} {{ $totalMeals === 1 ? 'refeicao' : 'refeicoes' }}</span>
                     @if($dailyKcal > 0)
                         <span class="chip">{{ (int) round($dailyKcal) }} kcal/dia</span>
+                    @endif
+                    @php $pdfMacros = \App\Support\Nutrition::sumMeals($diet->meals); @endphp
+                    @if($pdfMacros['has_macros'])
+                        <span class="chip">P {{ \App\Support\Nutrition::g($pdfMacros['protein']) }} · C {{ \App\Support\Nutrition::g($pdfMacros['carbs']) }} · G {{ \App\Support\Nutrition::g($pdfMacros['fat']) }}</span>
                     @endif
                 </td>
                 <td class="hero-right">
@@ -259,10 +270,13 @@
             <table class="food-table">
                 <thead>
                     <tr>
-                        <th style="width: 25%;">Alimento</th>
-                        <th style="width: 18%;">Quantidade</th>
-                        <th class="text-right" style="width: 12%;">Kcal</th>
-                        <th style="width: 45%;">Observacao</th>
+                        <th style="width: 24%;">Alimento</th>
+                        <th style="width: 15%;">Quantidade</th>
+                        <th class="text-right" style="width: 8%;">Kcal</th>
+                        <th class="text-right" style="width: 7%;">Prot</th>
+                        <th class="text-right" style="width: 7%;">Carb</th>
+                        <th class="text-right" style="width: 7%;">Gord</th>
+                        <th style="width: 32%;">Observacao</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -271,11 +285,14 @@
                             <td>{{ $food->name }}</td>
                             <td>{{ $food->quantity ?: '-' }}</td>
                             <td class="text-right">{{ $food->calories ?: '-' }}</td>
+                            <td class="text-right">{{ $food->protein !== null ? \App\Support\Nutrition::g($food->protein) : '-' }}</td>
+                            <td class="text-right">{{ $food->carbs !== null ? \App\Support\Nutrition::g($food->carbs) : '-' }}</td>
+                            <td class="text-right">{{ $food->fat !== null ? \App\Support\Nutrition::g($food->fat) : '-' }}</td>
                             <td>{{ $food->observation ?: '-' }}</td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="empty">Sem alimentos cadastrados nesta refeicao.</td>
+                            <td colspan="7" class="empty">Sem alimentos cadastrados nesta refeicao.</td>
                         </tr>
                     @endforelse
                 </tbody>

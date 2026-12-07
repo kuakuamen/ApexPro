@@ -40,8 +40,97 @@ class AiAssessmentController extends Controller
         
         // Busca apenas alunos do personal logado
         $students = $user->students()->orderBy('name')->get();
-        
-        return view('personal.ai-assessment.index', compact('students'));
+        $studentCards = $this->studentCards($students);
+
+        $history = \App\Models\Assessment::with('student:id,name')
+            ->where('personal_id', $user->id)
+            ->latest()
+            ->take(5)
+            ->get();
+
+        $quotaService = app(\App\Services\AiQuotaService::class);
+        $quota = $quotaService->applies($user) ? $quotaService->status($user) : null;
+
+        return view('personal.ai-assessment.index', compact('students', 'studentCards', 'history', 'quota'));
+    }
+
+    /**
+     * Resumo de cada aluno para o cartão da tela (idade, peso, altura, lesões/dores, treino atual, última avaliação IA).
+     * Poucas consultas no total, mesmo com muitos alunos.
+     */
+    private function studentCards($students): array
+    {
+        $ids = $students->pluck('id')->all();
+        if (empty($ids)) {
+            return [];
+        }
+
+        $measures = \App\Models\BodyMeasurement::whereIn('student_id', $ids)
+            ->orderByDesc('date')->orderByDesc('id')
+            ->get(['student_id', 'date', 'weight', 'height', 'injuries', 'pain_points', 'surgeries'])
+            ->groupBy('student_id');
+        $plans = \App\Models\WorkoutPlan::whereIn('student_id', $ids)->where('is_active', true)
+            ->latest()->get(['student_id', 'name'])->groupBy('student_id');
+        $lastAi = \App\Models\Assessment::whereIn('student_id', $ids)
+            ->latest()->get(['student_id', 'created_at', 'goal'])->groupBy('student_id');
+
+        $filled = fn ($v) => is_string($v) && trim($v) !== '' && ! preg_match('/^(n[aã]o|nenhum|nenhuma|-)\.?$/iu', trim($v));
+        $cards = [];
+        foreach ($students as $s) {
+            $list = $measures->get($s->id, collect());
+            $withWeight = $list->first(fn ($m) => (float) $m->weight > 0);
+            $withHeight = $list->first(fn ($m) => (float) $m->height > 0);
+            $anamnese = $list->first(fn ($m) => $filled($m->injuries) || $filled($m->pain_points) || $filled($m->surgeries));
+            $ai = $lastAi->get($s->id)?->first();
+
+            $alerts = [];
+            if ($anamnese) {
+                foreach (['injuries' => 'Lesão', 'pain_points' => 'Dor', 'surgeries' => 'Cirurgia'] as $field => $label) {
+                    if ($filled($anamnese->{$field})) {
+                        $alerts[] = $label . ': ' . \Illuminate\Support\Str::limit(trim($anamnese->{$field}), 60);
+                    }
+                }
+            }
+
+            $height = $withHeight ? (float) $withHeight->height : null;
+            if ($height && $height > 3) {
+                $height = $height / 100; // veio em cm
+            }
+
+            $cards[$s->id] = [
+                'name' => $s->name,
+                'initial' => mb_strtoupper(mb_substr($s->name, 0, 1)),
+                'photo' => $s->profile_photo_url,
+                'age' => $s->birth_date ? $s->birth_date->age : null,
+                'weight' => $withWeight ? rtrim(rtrim(number_format((float) $withWeight->weight, 1, ',', ''), '0'), ',') : null,
+                'height' => $height ? number_format($height, 2, ',', '') : null,
+                'alerts' => $alerts,
+                'plan' => $plans->get($s->id)?->first()?->name,
+                'last_ai' => $ai ? $ai->created_at->format('d/m/Y') : null,
+                'last_ai_goal' => $ai?->goal,
+            ];
+        }
+
+        return $cards;
+    }
+
+    /** Regras dos campos novos de rotina (dias, tempo, local), iguais nos dois modos. */
+    private function routineRules(): array
+    {
+        return [
+            'days_per_week' => 'nullable|integer|min:1|max:7',
+            'session_minutes' => 'nullable|integer|min:15|max:180',
+            'training_location' => 'nullable|in:academia,casa,ar_livre',
+        ];
+    }
+
+    private function routineData(Request $request): array
+    {
+        return [
+            'days_per_week' => $request->filled('days_per_week') ? (int) $request->input('days_per_week') : null,
+            'session_minutes' => $request->filled('session_minutes') ? (int) $request->input('session_minutes') : null,
+            'training_location' => $request->input('training_location'),
+        ];
     }
 
     /**
@@ -227,6 +316,7 @@ class AiAssessmentController extends Controller
             'photo_back'       => ($isReusing && $request->input('reuse_back'))       ? 'nullable|image|max:5120' : 'required|image|max:5120',
             'photo_extra'      => 'nullable|array',
             'photo_extra.*'    => 'nullable|image|max:5120',
+        ] + $this->routineRules() + [
             'reuse_extra_indices' => 'nullable|array',
             'reuse_extra_indices.*' => 'nullable|integer|min:0',
         ]);
@@ -316,7 +406,7 @@ class AiAssessmentController extends Controller
             'notes' => "Objetivo: {$request->goal}. Nível: {$request->experience_level}. " . 
                        // "Profissão: " . ($student->profession ?? 'Não inf.') . ". " . // Removido
                        "Observações do Personal: {$request->additional_notes}"
-        ];
+        ] + $this->routineData($request);
 
         // Chamar o serviço de IA
         try {
@@ -550,16 +640,19 @@ class AiAssessmentController extends Controller
 
             // 2. Criar os Dias e Exercícios
             if ($request->has('days')) {
-                foreach ($request->days as $dayData) {
+                foreach (array_values((array) $request->days) as $dayIndex => $dayData) {
                     if (empty($dayData['name'])) continue;
 
                     $workoutDay = $plan->days()->create([
                         'name' => $dayData['name'],
                         'day_of_week' => null,
+                        'order' => $dayIndex,
                     ]);
 
                     if (isset($dayData['exercises'])) {
-                        foreach ($dayData['exercises'] as $exIndex => $exData) {
+                        // Conjugado (bi-set) só vale com 2+ exercícios na mesma chave
+                        $groupSizes = collect($dayData['exercises'])->pluck('group_key')->filter()->countBy();
+                        foreach (array_values($dayData['exercises']) as $exIndex => $exData) {
                             if (empty($exData['name'])) continue;
                             $isCustomExercise = !empty($exData['custom_exercise']);
                             if ($isCustomExercise) {
@@ -578,13 +671,24 @@ class AiAssessmentController extends Controller
                                 );
                             }
 
+                            $rest = trim((string) ($exData['rest_time'] ?? ''));
+                            if ($rest === '') {
+                                $rest = '60s';
+                            } elseif (ctype_digit($rest)) {
+                                $rest .= 's';
+                            }
+                            $group = $exData['group_key'] ?? null;
+
                             $workoutDay->exercises()->create([
                                 'name' => $resolvedExercise['name'],
-                                'sets' => $exData['sets'] ?? 3,
-                                'reps' => $exData['reps'] ?? '10-12',
-                                'observation' => $exData['notes'] ?? null,
+                                'sets' => ($exData['sets'] ?? '') !== '' ? $exData['sets'] : 3,
+                                'reps' => ($exData['reps'] ?? '') !== '' ? $exData['reps'] : '10-12',
+                                'exercise_type' => ($exData['exercise_type'] ?? 'reps') === 'seconds' ? 'seconds' : 'reps',
+                                'load' => ($exData['load'] ?? null) ?: null,
+                                'group_key' => $group && ($groupSizes[$group] ?? 0) > 1 ? $group : null,
+                                'observation' => ($exData['observation'] ?? null) ?: ($exData['notes'] ?? null),
                                 'video_url' => $resolvedExercise['media_url'],
-                                'rest_time' => 60,
+                                'rest_time' => $rest,
                                 'order' => $exIndex
                             ]);
                         }
@@ -633,7 +737,7 @@ class AiAssessmentController extends Controller
             'experience_level' => 'required|string',
             'description' => 'nullable|string',
             'additional_notes' => 'nullable|string',
-        ]);
+        ] + $this->routineRules());
 
         // Validar que student_id pertence ao personal autenticado
         $personalId = $user->id;
@@ -674,7 +778,7 @@ class AiAssessmentController extends Controller
             ],
             'notes' => "Objetivo: {$request->goal}. Nível: {$request->experience_level}. " . 
                        "Observações: {$request->additional_notes}"
-        ];
+        ] + $this->routineData($request);
 
         // Chamar o serviço de IA (sem imagens)
         try {

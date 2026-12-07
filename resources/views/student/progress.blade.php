@@ -1,121 +1,144 @@
 @extends('layouts.app')
 
 @section('content')
-<style>
-    .prog-bg { background: #0d0f1a; min-height: 100vh; padding-bottom: 8px; }
-    .stat-card {
-        background: rgba(255,255,255,0.04);
-        border: 1px solid rgba(255,255,255,0.08);
-        border-radius: 18px; padding: 18px;
-        display: flex; flex-direction: column; align-items: center; justify-content: center;
+@php
+    use App\Support\StIcon;
+
+    $num = fn ($v, $d = 1) => $v === null || $v === '' ? '—' : rtrim(rtrim(number_format((float) $v, $d, ',', '.'), '0'), ',');
+    $first = $measurements->last();
+    $totalDelta = ($latestMeasurement && $first && $first->id !== $latestMeasurement->id && $latestMeasurement->weight && $first->weight)
+        ? round((float) $latestMeasurement->weight - (float) $first->weight, 1) : null;
+
+    // Gráfico de peso (SVG simples)
+    $W = 320; $H = 130; $pad = 14;
+    $vals = $weightPoints->pluck('value');
+    $chart = null;
+    if ($vals->count() >= 2) {
+        $min = $vals->min(); $max = $vals->max();
+        $span = max(1, $max - $min);
+        $n = $vals->count();
+        $pts = $weightPoints->values()->map(function ($p, $i) use ($n, $W, $H, $pad, $min, $span) {
+            return [
+                'x' => round($pad + $i * ($W - 2 * $pad) / ($n - 1), 1),
+                'y' => round($pad + ($H - 2 * $pad) * (1 - ($p['value'] - $min) / $span), 1),
+                'v' => $p['value'], 'd' => $p['date'],
+            ];
+        });
+        $line = $pts->map(fn ($p) => $p['x'] . ',' . $p['y'])->implode(' ');
+        $area = $pad . ',' . ($H - 4) . ' ' . $line . ' ' . ($W - $pad) . ',' . ($H - 4);
+        $chart = compact('pts', 'line', 'area');
     }
-    .stat-val { font-size: 32px; font-weight: 900; color: #fff; line-height: 1; }
-    .stat-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: #64748b; margin-top: 5px; font-weight: 700; }
+    $maxWeek = max(1, collect($weeklyStats)->max('count'));
+@endphp
 
-    /* Bar chart */
-    .bar-wrap { display: flex; align-items: flex-end; gap: 6px; height: 80px; }
-    .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
-    .bar { width: 100%; border-radius: 6px 6px 0 0; min-height: 4px; transition: height 0.5s ease; }
-    .bar-lbl { font-size: 9px; color: #475569; font-weight: 700; }
-
-    /* Section header */
-    .sec-title { font-size: 16px; font-weight: 800; color: #fff; margin-bottom: 14px; }
-
-    /* Measurement card */
-    .meas-row { display: flex; justify-content: space-between; align-items: center;
-        padding: 13px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
-    .meas-row:last-child { border-bottom: none; }
-</style>
-
-<div class="prog-bg pt-5 space-y-5">
-
-    {{-- Header --}}
-    <div class="px-1">
-        <h1 class="text-white font-extrabold text-2xl">Progresso</h1>
-        <p class="text-slate-500 text-sm mt-0.5">Seu histórico de treinos</p>
+<div class="st">
+    <div>
+        <h1 class="st-h1">Sua evolução</h1>
+        <div class="st-sub">Avaliações, fotos e treinos</div>
     </div>
 
-    {{-- Stats row --}}
-    <div class="grid grid-cols-2 gap-3">
-        <div class="stat-card" style="background:linear-gradient(135deg,rgba(99,102,241,0.15),rgba(139,92,246,0.08));border-color:rgba(99,102,241,0.3);">
-            <span class="text-3xl mb-1">🔥</span>
-            <span class="stat-val" style="color:#f97316;">{{ $streak }}</span>
-            <span class="stat-lbl">Streak atual</span>
-        </div>
-        <div class="stat-card">
-            <span class="text-3xl mb-1">🏆</span>
-            <span class="stat-val" style="color:#f59e0b;">{{ $bestStreak }}</span>
-            <span class="stat-lbl">Melhor streak</span>
-        </div>
-        <div class="stat-card">
-            <span class="text-3xl mb-1">💪</span>
-            <span class="stat-val" style="color:#818cf8;">{{ $totalWorkouts }}</span>
-            <span class="stat-lbl">Total de treinos</span>
-        </div>
-        <div class="stat-card">
-            <span class="text-3xl mb-1">📅</span>
-            <span class="stat-val" style="color:#34d399;">{{ $thisMonthCount }}</span>
-            <span class="stat-lbl">Este mês</span>
-        </div>
-    </div>
-
-    {{-- Bar chart semanal --}}
-    <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:18px;">
-        <p class="sec-title">Treinos por Semana</p>
-        @php $counts = array_column($weeklyStats, 'count'); $maxVal = max(max($counts) ?: 1, 1); @endphp
-        <div class="bar-wrap">
-            @foreach($weeklyStats as $wk)
-            @php
-                $pct = round(($wk['count'] / $maxVal) * 100);
-                $isLast = $loop->last;
-            @endphp
-            <div class="bar-col">
-                <div class="bar" style="height:{{ max($pct, 5) }}%;background:{{ $isLast ? 'linear-gradient(180deg,#818cf8,#6366f1)' : 'rgba(99,102,241,0.3)' }};"></div>
-                <span class="bar-lbl">{{ $wk['label'] }}</span>
-            </div>
-            @endforeach
-        </div>
-    </div>
-
-    {{-- Últimas medidas --}}
+    {{-- Corpo --}}
     @if($latestMeasurement)
-    <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:18px;">
-        <div class="flex items-center justify-between mb-2">
-            <p class="sec-title" style="margin-bottom:0;">Medidas Corporais</p>
-            <span class="text-xs text-slate-500">{{ \Carbon\Carbon::parse($latestMeasurement->date)->format('d/m/Y') }}</span>
+        <div class="st-stats">
+            <div class="st-stat"><b>{{ $num($latestMeasurement->weight) }}</b><span>kg hoje</span></div>
+            @if($totalDelta !== null)
+                <div class="st-stat {{ $totalDelta < 0 ? 'good' : '' }}"><b>{{ $totalDelta > 0 ? '+' : ($totalDelta < 0 ? '−' : '') }}{{ $num(abs($totalDelta)) }}</b><span>kg desde o início</span></div>
+            @else
+                <div class="st-stat"><b>{{ $latestMeasurement->date?->format('d/m') ?? '—' }}</b><span>última avaliação</span></div>
+            @endif
+            <div class="st-stat"><b>{{ $latestMeasurement->body_fat ? $num($latestMeasurement->body_fat) . '%' : '—' }}</b><span>gordura</span></div>
         </div>
-        <p class="text-xs text-slate-500 mb-4">Última avaliação</p>
-
-        @foreach([
-            ['label'=>'Peso','value'=>$latestMeasurement->weight,'unit'=>'kg','icon'=>'⚖️'],
-            ['label'=>'% Gordura','value'=>$latestMeasurement->body_fat,'unit'=>'%','icon'=>'📊'],
-            ['label'=>'Massa Muscular','value'=>$latestMeasurement->muscle_mass,'unit'=>'kg','icon'=>'💪'],
-            ['label'=>'Cintura','value'=>$latestMeasurement->waist,'unit'=>'cm','icon'=>'📏'],
-            ['label'=>'Abdômen','value'=>$latestMeasurement->abdomen,'unit'=>'cm','icon'=>'📐'],
-        ] as $item)
-        @if($item['value'])
-        <div class="meas-row">
-            <div class="flex items-center gap-3">
-                <span class="text-xl">{{ $item['icon'] }}</span>
-                <span class="text-slate-300 text-sm font-semibold">{{ $item['label'] }}</span>
-            </div>
-            <span class="text-white font-bold">{{ $item['value'] }} <span class="text-slate-500 font-normal text-xs">{{ $item['unit'] }}</span></span>
-        </div>
-        @endif
-        @endforeach
-
-        <a href="{{ route('student.evolution') }}" class="mt-4 flex items-center justify-center gap-2 py-3 rounded-2xl text-sm font-bold text-indigo-300"
-           style="background:rgba(99,102,241,0.1);border:1px solid rgba(99,102,241,0.25);">
-            Ver evolução completa →
-        </a>
-    </div>
-    @else
-    <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:32px 18px;text-align:center;">
-        <span class="text-4xl">📊</span>
-        <p class="text-slate-300 font-semibold mt-3">Sem medidas cadastradas</p>
-        <p class="text-slate-500 text-sm mt-1">Peça ao seu personal para adicionar sua avaliação.</p>
-    </div>
     @endif
 
+    @if($chart)
+        <div class="st-card">
+            <div class="st-row" style="justify-content:space-between;margin-bottom:6px;">
+                <div class="st-row-title" style="font-size:14px;">Peso</div>
+                <span class="st-pill n">{{ $weightPoints->first()['date'] }} – {{ $weightPoints->last()['date'] }}</span>
+            </div>
+            <svg viewBox="0 0 {{ $W }} {{ $H + 18 }}" style="width:100%;height:auto;display:block;" role="img" aria-label="Gráfico do peso nas avaliações">
+                <defs>
+                    <linearGradient id="stWg" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#7c3aed" stop-opacity=".22"/>
+                        <stop offset="1" stop-color="#7c3aed" stop-opacity="0"/>
+                    </linearGradient>
+                </defs>
+                <polygon points="{{ $chart['area'] }}" fill="url(#stWg)"/>
+                <polyline points="{{ $chart['line'] }}" fill="none" stroke="#7c3aed" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+                @foreach($chart['pts'] as $i => $p)
+                    @php $last = $i === $chart['pts']->count() - 1; @endphp
+                    <circle cx="{{ $p['x'] }}" cy="{{ $p['y'] }}" r="{{ $last ? 5 : 3.5 }}" fill="{{ $last ? '#7c3aed' : '#fff' }}" stroke="#7c3aed" stroke-width="2"/>
+                    @if($i === 0 || $last)
+                        <text x="{{ $p['x'] }}" y="{{ $H + 14 }}" text-anchor="{{ $i === 0 ? 'start' : 'end' }}" font-size="11" fill="#6b6b80" font-family="Outfit, sans-serif">{{ $num($p['v']) }} kg</text>
+                    @endif
+                @endforeach
+            </svg>
+        </div>
+    @endif
+
+    {{-- Avaliações --}}
+    <div class="st-section">Minhas avaliações</div>
+    @forelse($measurements as $m)
+        <a href="{{ route('student.measurements.pdf', $m) }}" class="st-card st-row">
+            <div class="st-ic {{ $loop->first ? 'v' : 'c' }}">{!! StIcon::svg('file') !!}</div>
+            <div style="flex:1;min-width:0;">
+                <div class="st-row-title">Avaliação de {{ $m->date?->format('d/m/Y') ?? '—' }}</div>
+                <div class="st-row-sub">
+                    @if($m->weight){{ $num($m->weight) }} kg @endif
+                    @if($m->body_fat)· {{ $num($m->body_fat) }}% gordura @endif
+                    @if(!$m->weight && !$m->body_fat) Resultado completo em PDF @endif
+                </div>
+            </div>
+            <span class="st-pill v">{!! StIcon::svg('download', 'st-i') !!} PDF</span>
+        </a>
+    @empty
+        <div class="st-card st-empty">
+            <div class="st-ic v">{!! StIcon::svg('ruler') !!}</div>
+            <div class="st-row-title">Nenhuma avaliação ainda</div>
+            <div class="st-row-sub">Quando {{ $professional ? \App\Support\StudentContext::firstName($professional) : 'seu personal' }} fizer sua avaliação, o resultado aparece aqui para baixar.</div>
+        </div>
+    @endforelse
+
+    {{-- Antes e depois --}}
+    @if($photoAfter)
+        <div class="st-section">Antes e depois</div>
+        <div class="st-card">
+            <div style="display:grid;grid-template-columns:{{ $photoBefore ? '1fr 1fr' : '1fr' }};gap:10px;">
+                @foreach(array_filter([$photoBefore, $photoAfter]) as $p)
+                    <div>
+                        <img src="{{ route('measurement.photo', ['measurementId' => $p->id, 'type' => 'front']) }}" alt="Foto de {{ $p->date?->format('d/m/Y') }}" loading="lazy"
+                             style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px;background:var(--st-soft);display:block;">
+                        <div style="text-align:center;font-size:13px;margin-top:6px;">
+                            <b>{{ $photoBefore && $p->id === $photoBefore->id ? 'Antes' : 'Agora' }}</b>
+                            <span class="st-mut">· {{ $p->date?->format('d/m/Y') }}</span>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
+    {{-- Treinos --}}
+    <div class="st-section">Seus treinos</div>
+    <div class="st-stats">
+        <div class="st-stat"><b>{{ $totalWorkouts }}</b><span>no total</span></div>
+        <div class="st-stat"><b>{{ $thisMonthCount }}</b><span>este mês</span></div>
+        <div class="st-stat"><b>{{ $bestStreak }}</b><span>melhor sequência</span></div>
+    </div>
+    <div class="st-card">
+        <div class="st-row" style="justify-content:space-between;margin-bottom:12px;">
+            <div class="st-row-title" style="font-size:14px;">Últimas 8 semanas</div>
+            @if($streak > 1)<span class="st-pill o">{!! StIcon::svg('flame', 'st-i') !!} {{ $streak }} dias seguidos</span>@endif
+        </div>
+        <div style="display:flex;align-items:flex-end;gap:8px;height:96px;">
+            @foreach($weeklyStats as $w)
+                <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;">
+                    <span style="font-size:11px;font-weight:700;color:{{ $w['count'] ? 'var(--st-v)' : '#c0c0cc' }};">{{ $w['count'] }}</span>
+                    <div style="width:100%;border-radius:7px;background:{{ $loop->last ? 'var(--st-v)' : 'var(--st-v2)' }};height:{{ $w['count'] ? max(8, round($w['count'] / $maxWeek * 64)) : 4 }}px;{{ $w['count'] ? '' : 'background:#ececf2;' }}"></div>
+                </div>
+            @endforeach
+        </div>
+        <div class="st-mut" style="font-size:12px;margin-top:8px;text-align:center;">dias treinados por semana</div>
+    </div>
 </div>
 @endsection

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>ApexPro - @yield('title', 'Login')</title>
+    <link rel="icon" href="{{ asset('favicon.ico') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('img/favicons/apple-touch-icon.png') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('img/favicons/favicon-32x32.png') }}">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('img/favicons/favicon-16x16.png') }}">
+    <link rel="manifest" href="{{ asset('site.webmanifest') }}">
+    <meta name="theme-color" content="#09090d">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+    {{-- Telas de acesso (login, recuperar senha, nova senha). CSS puro: não depende de recompilar o Tailwind. --}}
+    <style>
+        :root {
+            --apx-black: #09090d; --apx-ink: #0b0b12; --apx-cyan: #22d3ee; --apx-violet: #8b5cf6;
+            --apx-grad: linear-gradient(135deg, #22d3ee 0%, #6366f1 50%, #a855f7 100%);
+            --muted: #6b6b80; --line: #e4e4ec;
+        }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; height: 100%; }
+        body { font-family: 'Roboto', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; color: var(--apx-ink); background: #fff; -webkit-font-smoothing: antialiased; }
+        a { color: inherit; }
+
+        .auth { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+
+        /* ── Lado da marca (preto + neon) ── */
+        .auth-brand { position: relative; overflow: hidden; background: var(--apx-black); color: #fff; padding: 44px 56px; display: flex; flex-direction: column; }
+        .auth-brand::before, .auth-brand::after { content: ""; position: absolute; border-radius: 50%; filter: blur(90px); pointer-events: none; }
+        .auth-brand::before { width: 420px; height: 420px; top: -120px; left: -80px; background: rgba(34, 211, 238, .22); }
+        .auth-brand::after { width: 460px; height: 460px; bottom: -160px; right: -120px; background: rgba(168, 85, 247, .26); }
+        .auth-grid { position: absolute; inset: 0; pointer-events: none; opacity: .5;
+            background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+            background-size: 44px 44px; mask-image: radial-gradient(ellipse at 30% 40%, #000 20%, transparent 75%); -webkit-mask-image: radial-gradient(ellipse at 30% 40%, #000 20%, transparent 75%); }
+        .auth-brand > * { position: relative; z-index: 1; }
+
+        .auth-logo { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; }
+        .auth-logo-mark { width: 40px; height: 40px; border-radius: 11px; background: var(--apx-grad); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 900; font-size: 20px; box-shadow: 0 0 24px rgba(139, 92, 246, .55); }
+        .auth-logo-text { font-size: 24px; font-weight: 900; background: var(--apx-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+        .auth-pitch { margin: auto 0; max-width: 470px; padding: 40px 0; }
+        .auth-eyebrow { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; background: var(--apx-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .auth-pitch h1 { margin: 14px 0 14px; font-size: 40px; line-height: 1.12; font-weight: 900; letter-spacing: -.01em; }
+        .auth-pitch h1 span { background: var(--apx-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .auth-pitch p { margin: 0; font-size: 16px; line-height: 1.6; color: #a9a9bd; }
+
+        .auth-feats { list-style: none; margin: 32px 0 0; padding: 0; display: grid; gap: 12px; }
+        .auth-feats li { display: flex; align-items: center; gap: 14px; padding: 13px 16px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(139, 92, 246, .22); font-size: 14.5px; color: #e4e4f0; }
+        .auth-feats svg { width: 20px; height: 20px; flex-shrink: 0; color: var(--apx-cyan); filter: drop-shadow(0 0 6px rgba(34, 211, 238, .55)); }
+        .auth-feats strong { color: #fff; font-weight: 700; }
+
+        .auth-foot { font-size: 12.5px; color: #6f6f86; }
+
+        /* ── Lado do formulário (branco) ── */
+        .auth-main { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 48px 28px; background: #fff; }
+        .auth-card { width: 100%; max-width: 400px; }
+        .auth-mobile-logo { display: none; margin-bottom: 28px; }
+        .auth-card h2 { margin: 0; font-size: 28px; font-weight: 900; letter-spacing: -.01em; }
+        .auth-sub { margin: 8px 0 28px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+
+        .auth-alert { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; font-size: 14px; line-height: 1.45; margin-bottom: 20px; }
+        .auth-alert svg { width: 18px; height: 18px; flex-shrink: 0; margin-top: 1px; }
+        .auth-alert.is-error { background: #fff1f2; border: 1px solid #fecdd3; color: #be123c; }
+        .auth-alert.is-ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; }
+
+        .auth-field { margin-bottom: 18px; }
+        .auth-label { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7px; font-size: 14px; font-weight: 500; color: #2a2a38; }
+        .auth-input-wrap { position: relative; }
+        .auth-input-wrap > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 19px; height: 19px; color: #9a9ab0; pointer-events: none; transition: color .15s; }
+        .auth-input { width: 100%; height: 50px; padding: 0 46px 0 44px; border-radius: 12px; border: 1.5px solid var(--line); background: #f8f8fb; font: inherit; font-size: 15px; color: var(--apx-ink); outline: none; transition: border-color .15s, box-shadow .15s, background .15s; }
+        .auth-input::placeholder { color: #a6a6b8; }
+        .auth-input:hover { border-color: #d2d2de; }
+        .auth-input:focus { background: #fff; border-color: var(--apx-violet); box-shadow: 0 0 0 4px rgba(139, 92, 246, .14); }
+        .auth-input-wrap:focus-within > svg { color: var(--apx-violet); }
+        .auth-input.is-invalid { border-color: #fb7185; }
+        .auth-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border: 0; border-radius: 9px; background: transparent; color: #8a8aa0; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .auth-eye:hover { background: #efeff5; color: var(--apx-ink); }
+        .auth-eye svg { width: 19px; height: 19px; }
+
+        .auth-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 4px 0 24px; font-size: 14px; }
+        .auth-check { display: inline-flex; align-items: center; gap: 9px; color: #3a3a4a; cursor: pointer; user-select: none; }
+        .auth-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--apx-violet); cursor: pointer; }
+        .auth-link { color: #6d28d9; font-weight: 500; text-decoration: none; }
+        .auth-link:hover { color: #4c1d95; text-decoration: underline; }
+
+        .auth-btn { width: 100%; height: 52px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 0; border-radius: 12px; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; text-decoration: none; transition: transform .15s, box-shadow .15s, filter .15s; }
+        .auth-btn svg { width: 18px; height: 18px; }
+        .auth-btn-primary { background: var(--apx-grad); color: #fff; box-shadow: 0 10px 26px rgba(99, 102, 241, .35); }
+        .auth-btn-primary:hover { transform: translateY(-1px); box-shadow: 0 14px 30px rgba(99, 102, 241, .45); filter: saturate(1.1); }
+        .auth-btn-primary:disabled { opacity: .7; cursor: wait; transform: none; }
+        .auth-btn-ghost { background: #fff; color: var(--apx-ink); border: 1.5px solid var(--line); font-weight: 500; }
+        .auth-btn-ghost:hover { border-color: #c9c9d8; background: #fafafd; }
+
+        .auth-sep { display: flex; align-items: center; gap: 14px; margin: 26px 0 18px; font-size: 13px; color: #9a9ab0; }
+        .auth-sep::before, .auth-sep::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+        .auth-back { display: block; margin-top: 22px; text-align: center; font-size: 14px; }
+        .auth-copy { margin-top: 36px; text-align: center; font-size: 12.5px; color: #a0a0b4; }
+
+        @media (max-width: 960px) {
+            .auth { grid-template-columns: 1fr; }
+            .auth-brand { display: none; }
+            .auth-mobile-logo { display: inline-flex; }
+            .auth-main { justify-content: flex-start; padding-top: 56px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="auth">
+        <aside class="auth-brand" aria-hidden="true">
+            <div class="auth-grid"></div>
+            <a href="{{ url('/') }}" class="auth-logo" tabindex="-1">
+                <span class="auth-logo-mark">A</span>
+                <span class="auth-logo-text">ApexPro</span>
+            </a>
+
+            <div class="auth-pitch">
+                <span class="auth-eyebrow">Gestão para personal trainers</span>
+                <h1>Seus alunos, treinos e resultados <span>num lugar só.</span></h1>
+                <p>Monte treinos, acompanhe avaliações e a evolução de cada aluno, e organize agenda e financeiro sem planilha.</p>
+
+                <ul class="auth-feats">
+                    <li>
+                        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h2v12H4zM18 6h2v12h-2zM6 12h12M2 9v6M22 9v6"/></svg>
+                        <span><strong>Treinos</strong> com fotos dos exercícios e PDF pronto para o aluno</span>
+                    </li>
+                    <li>
+                        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg>
+                        <span><strong>Avaliações</strong> com composição corporal, postura e evolução</span>
+                    </li>
+                    <li>
+                        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z"/></svg>
+                        <span><strong>Agenda e financeiro</strong> com mensalidades sob controle</span>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="auth-foot">&copy; {{ date('Y') }} ApexPro. Gestão de Alta Performance.</div>
+        </aside>
+
+        <main class="auth-main">
+            <div class="auth-card">
+                <a href="{{ url('/') }}" class="auth-logo auth-mobile-logo">
+                    <span class="auth-logo-mark">A</span>
+                    <span class="auth-logo-text">ApexPro</span>
+                </a>
+
+                @yield('content')
+
+                <div class="auth-copy">&copy; {{ date('Y') }} ApexPro</div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // mostrar/ocultar senha
+        document.querySelectorAll('[data-toggle-password]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var input = document.getElementById(btn.getAttribute('data-toggle-password'));
+                if (!input) return;
+                var show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                btn.setAttribute('aria-label', show ? 'Ocultar senha' : 'Mostrar senha');
+                btn.querySelector('.eye-on').style.display = show ? 'none' : '';
+                btn.querySelector('.eye-off').style.display = show ? '' : 'none';
+            });
+        });
+        // evita clique duplo no botão de enviar
+        document.querySelectorAll('form[data-once]').forEach(function (form) {
+            form.addEventListener('submit', function () {
+                var b = form.querySelector('button[type="submit"]');
+                if (b) { b.disabled = true; b.dataset.label && (b.querySelector('span').textContent = b.dataset.label); }
+            });
+        });
+    </script>
+    @stack('scripts')
+</body>
+</html>

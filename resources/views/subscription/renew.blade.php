@@ -34,7 +34,7 @@
                                 <h3 class="text-lg font-semibold text-text-primary mb-2">{{ $plan['name'] }}</h3>
                                 <div class="flex items-baseline gap-1">
                                     <span class="text-3xl font-bold text-text-primary">R$ {{ number_format($plan['price'], 2, ',', '.') }}</span>
-                                    <span class="text-sm text-text-secondary">/mês</span>
+                                    <span class="text-sm text-text-secondary">{{ $plan['period_label'] ?? '/mês' }}</span>
                                 </div>
                             </div>
 
@@ -43,7 +43,7 @@
                                     <svg class="h-5 w-5 text-primary-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                                     </svg>
-                                    Até {{ $plan['max_students'] }} alunos
+                                    {{ $plan['students_label'] ?? 'Alunos ilimitados' }}
                                 </li>
                                 @foreach($plan['features'] as $feature)
                                     <li class="flex items-center gap-3 text-sm text-text-tertiary">

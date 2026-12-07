@@ -41,6 +41,20 @@ return [
         'api_key_3' => env('GEMINI_API_KEY_3'),
     ],
 
+    // Assistente do Apex no WhatsApp (agente OpenClaw -> API /api/assistant)
+    'assistant' => [
+        'token'       => env('ASSISTANT_API_TOKEN'),
+        'draft_hours' => (int) env('ASSISTANT_DRAFT_HOURS', 48),
+        // Número do assessor Apex no WhatsApp (só dígitos, com 55). Vazio = botão não aparece.
+        'whatsapp_number' => preg_replace('/\D+/', '', (string) env('APEX_WHATSAPP_NUMBER', '')),
+    ],
+
+    // Limite de IA por personal (painel + WhatsApp somados)
+    'ai_quota' => [
+        'daily'  => (int) env('AI_QUOTA_DAILY', 20),
+        'weekly' => (int) env('AI_QUOTA_WEEKLY', 80),
+    ],
+
     'youtube' => [
         'api_key' => env('YOUTUBE_API_KEY'),
     ],

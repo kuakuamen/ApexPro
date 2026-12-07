@@ -1,6 +1,15 @@
 @extends('layouts.app')
 
+@if(auth()->user()->role === 'personal')
+    @section('theme', 'light')
+@endif
+
 @section('content')
+@if(auth()->user()->role === 'personal')
+    @include('diets.partials.show-personal')
+@elseif(auth()->user()->role === 'aluno')
+    @include('diets.partials.show-student')
+@else
 @php
     $parseCalories = static function ($value): float {
         if ($value === null) {
@@ -185,6 +194,9 @@
                             @if(!empty($food->calories))
                                 <p class="food-kcal">{{ $food->calories }} kcal</p>
                             @endif
+                            @if($food->protein !== null || $food->carbs !== null || $food->fat !== null)
+                                <p class="food-qty" style="font-weight:500;">P {{ \App\Support\Nutrition::g($food->protein) }} · C {{ \App\Support\Nutrition::g($food->carbs) }} · G {{ \App\Support\Nutrition::g($food->fat) }}</p>
+                            @endif
                         </div>
                     </div>
                 @empty
@@ -207,4 +219,5 @@
         Voltar para Minhas Dietas
     </a>
 </div>
+@endif
 @endsection

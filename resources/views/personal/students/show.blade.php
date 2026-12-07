@@ -1,9 +1,60 @@
 @extends('layouts.app')
+@section('theme', 'light')
 
 @section('content')
 <script src="//unpkg.com/alpinejs" defer></script>
+<style>
+    /* Perfil do aluno no tema claro: troca as cores escuras do Tailwind só nesta página.
+       Fotos em tela cheia (.stu-dark) continuam escuras. */
+    .stu-lt { color: #14141c; }
+    .stu-lt .text-white:not(:is([class*="bg-black"],[class*="bg-indigo-5"],[class*="bg-indigo-6"],[class*="bg-indigo-7"],[class*="bg-gradient"],[class*="bg-red-5"],[class*="bg-red-6"],[class*="bg-green-5"],[class*="bg-green-6"],[class*="bg-emerald-5"],[class*="bg-emerald-6"],[class*="bg-purple-6"],[style*="gradient"]), :is([class*="bg-gradient"],[style*="gradient"],[class*="bg-indigo-6"]) *, .stu-dark *) { color: #14141c; }
+    .stu-lt :is(.text-gray-200,.text-gray-300,.text-slate-300):not(.stu-dark *) { color: #3b3b4f; }
+    .stu-lt .text-gray-400:not(.stu-dark *) { color: #6b6b80; }
+    .stu-lt :is(.text-gray-500,.text-gray-600,.text-gray-700):not(.stu-dark *) { color: #9a9ab0; }
+    .stu-lt :is(.text-indigo-400,.text-indigo-300):not(.stu-dark *) { color: #6d28d9; }
+    .stu-lt :is(.text-purple-400,.text-purple-300):not(.stu-dark *) { color: #7c3aed; }
+    .stu-lt :is(.text-teal-300,.text-teal-200):not(.stu-dark *) { color: #0f766e; }
+    .stu-lt :is(.text-green-400,.text-emerald-400,.text-emerald-300,.text-green-500\/70) { color: #059669; }
+    .stu-lt :is(.text-red-400,.text-red-500\/70,.text-rose-300) { color: #e11d48; }
+    .stu-lt :is(.text-yellow-400,.text-amber-300) { color: #b45309; }
+    .stu-lt :is(.text-orange-300,.text-orange-400) { color: #c2410c; }
 
-<div x-data="{ activeTab: 'overview', showResetPassword: false }">
+    .stu-lt :is(.bg-gray-800\/50,.bg-gray-800\/40,.bg-gray-800,.bg-zinc-900,.bg-zinc-950,.bg-gray-900\/95):not(.stu-dark *, .stu-dark) { background-color: #fff; }
+    .stu-lt :is(.bg-gray-800\/30,.bg-gray-800\/20,.bg-zinc-800\/50,.bg-zinc-800\/60,.bg-zinc-800\/40,.bg-zinc-800\/20,.bg-zinc-800,.bg-gray-700\/30,.bg-gray-700\/50):not(.stu-dark *) { background-color: #f7f7fb; }
+    .stu-lt :is(.bg-gray-900,.bg-gray-700):not(.stu-dark *) { background-color: #fff; }
+    .stu-lt :is(.bg-gray-600,.bg-zinc-700,.bg-gray-600\/20):not(.stu-dark *) { background-color: #eef0f5; }
+    .stu-lt :is(.bg-teal-950\/30,.bg-teal-900\/30) { background-color: #f0fdfa; }
+    .stu-lt .border-teal-800\/40 { border-color: #99f6e4; }
+    .stu-lt :is(.border-gray-700,.border-gray-600,.border-gray-800,.border-zinc-700,.border-zinc-700\/60,.border-zinc-700\/50,.border-zinc-600,.border-gray-700\/50,.border-gray-600\/30,.border-white\/10):not(.stu-dark *) { border-color: #ececf3; }
+    .stu-lt :is(.divide-gray-700,.divide-gray-700\/50):not(.stu-dark *) > :not([hidden]) ~ :not([hidden]) { border-color: #ececf3; }
+    .stu-lt :is(.shadow-xl,.shadow-2xl,.shadow-lg):not(.stu-dark *) { box-shadow: 0 1px 2px rgba(20,20,40,.04), 0 10px 30px -18px rgba(20,20,40,.18); }
+    .stu-lt .ring-gray-800\/50 { --tw-ring-color: #fff; }
+    .stu-lt .backdrop-blur-md:not(.stu-dark *) { backdrop-filter: none; }
+    .stu-lt :is(input,select,textarea):is(.bg-gray-900,.bg-gray-700):not(.stu-dark *) { color: #14141c; border-color: #e2e2ea; }
+
+    .stu-lt :is(.hover\:bg-gray-700,.hover\:bg-gray-700\/30,.hover\:bg-gray-700\/50,.hover\:bg-gray-700\/20,.hover\:bg-zinc-800,.hover\:bg-zinc-700,.hover\:bg-zinc-600,.hover\:bg-zinc-800\/50,.hover\:bg-zinc-700\/80):not(.stu-dark *):hover { background-color: #f3f0ff; }
+    .stu-lt .hover\:text-white:not(.stu-dark *):not([class*="bg-black"]):hover { color: #6d28d9; }
+    .stu-lt .hover\:text-gray-300:not(.stu-dark *):hover { color: #3b3b4f; }
+    .stu-lt :is(.hover\:border-gray-600,.hover\:border-gray-500):not(.stu-dark *):hover { border-color: #d4d4de; }
+    .stu-lt .hover\:bg-indigo-600:hover { background-color: #7c3aed; color: #fff; }
+
+    /* botões principais no degradê do ApexPro */
+    .stu-lt .bg-gradient-to-r.from-indigo-600 { background-image: linear-gradient(135deg, #22d3ee, #a855f7); box-shadow: 0 8px 20px -10px rgba(139,92,246,.6); }
+    .stu-lt .bg-gradient-to-br.from-indigo-500 { background-image: linear-gradient(135deg, #22d3ee, #a855f7); }
+    .stu-lt .bg-indigo-600:not(.stu-dark *) { background-color: #8b5cf6; }
+    .stu-lt .hover\:bg-indigo-700:hover { background-color: #7c3aed; }
+    .stu-lt .border-indigo-500 { border-color: #8b5cf6; }
+    .stu-lt .border-purple-500 { border-color: #a855f7; }
+    .stu-lt .bg-purple-600\/30 { background-color: #f3e8ff; }
+    .stu-lt .bg-indigo-500\/10, .stu-lt .group:hover .group-hover\:bg-indigo-500\/10 { background-color: #f5f3ff; }
+</style>
+
+@php
+    $planFields = ['plan_id', 'plan_price', 'plan_start', 'plan_paid', 'plan_method', 'plan_next_due', 'plan_reason'];
+    $initialTab = $errors->hasAny($planFields) ? 'plan' : (['evolucao' => 'evolution', 'plano' => 'plan', 'comparativo' => 'comparison', 'treinos' => 'workouts'][request('aba')] ?? 'overview');
+@endphp
+<div class="stu-lt" x-data="{ activeTab: @js($initialTab), showResetPassword: false }"
+     x-init="$watch('activeTab', v => { const u = new URL(location.href); const m = { evolution: 'evolucao', plan: 'plano', comparison: 'comparativo', workouts: 'treinos' }; if (m[v]) u.searchParams.set('aba', m[v]); else { u.searchParams.delete('aba'); u.searchParams.delete('de'); u.searchParams.delete('ate'); } history.replaceState(null, '', u); })">
     
     <!-- Cabeçalho do Perfil -->
     <div class="bg-gray-800/50 backdrop-blur-md border border-gray-700 rounded-2xl shadow-xl mb-8 relative z-50">
@@ -136,6 +187,17 @@
                         class="whitespace-nowrap py-4 border-b-2 font-medium text-sm transition-all duration-200">
                     Comparativo
                 </button>
+                <button @click="activeTab = 'evolution'"
+                        :class="activeTab === 'evolution' ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-gray-400 hover:text-gray-300 hover:border-gray-600'"
+                        class="whitespace-nowrap py-4 border-b-2 font-medium text-sm transition-all duration-200">
+                    Evolução
+                </button>
+                <button @click="activeTab = 'plan'"
+                        :class="activeTab === 'plan' ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-gray-400 hover:text-gray-300 hover:border-gray-600'"
+                        class="whitespace-nowrap py-4 border-b-2 font-medium text-sm transition-all duration-200 flex items-center gap-1.5">
+                    Plano
+                    @if($currentPlan && $currentPlan->status !== 'active')<span style="width:7px;height:7px;border-radius:50%;background:{{ $currentPlan->status === 'suspended' ? '#f43f5e' : '#f59e0b' }}"></span>@endif
+                </button>
                 @if($aiAssessments->isNotEmpty())
                 <button @click="activeTab = 'ai_assessments'"
                         :class="activeTab === 'ai_assessments' ? 'border-purple-500 text-purple-400' : 'border-transparent text-gray-400 hover:text-gray-300 hover:border-gray-600'"
@@ -154,7 +216,7 @@
          x-cloak
          x-transition.opacity
          @keydown.escape.window="showResetPassword = false"
-         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70"
+         class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(20,20,40,.45)"
          @click.self="showResetPassword = false">
         <form action="{{ route('personal.students.reset-password', $student) }}" method="POST" class="w-full max-w-md bg-gray-800 border border-gray-700 rounded-xl p-5 space-y-4 shadow-2xl">
             @csrf
@@ -178,8 +240,19 @@
         </form>
     </div>
 
+
     <!-- Conteúdo das Abas -->
     <div class="mt-6 relative z-0">
+
+        <!-- Aba: Evolução -->
+        <div x-show="activeTab === 'evolution'" x-cloak>
+            @include('personal.students._evolution_tab')
+        </div>
+
+        <!-- Aba: Plano -->
+        <div x-show="activeTab === 'plan'" x-cloak>
+            @include('personal.students._plan_tab')
+        </div>
         
         <!-- Aba: Visão Geral -->
         <div x-show="activeTab === 'overview'" x-transition:enter="transition ease-out duration-200">
@@ -347,55 +420,7 @@
 
         <!-- Aba: Treinos -->
         <div x-show="activeTab === 'workouts'" x-cloak>
-            <div class="bg-gray-800/50 backdrop-blur-md border border-gray-700 rounded-2xl shadow-xl overflow-hidden">
-                <ul class="divide-y divide-gray-700/50">
-                    @forelse($workouts as $workout)
-                        <li>
-                            <div class="px-4 py-4 flex items-center justify-between hover:bg-gray-700/30 transition-colors">
-                                <a href="{{ route('workouts.show', $workout) }}" class="flex-1 flex justify-between items-center">
-                                    <div>
-                                        <p class="text-sm font-medium text-indigo-400">{{ $workout->name }}</p>
-                                        <p class="text-xs text-gray-400">{{ $workout->goal ?? 'Sem objetivo definido' }}</p>
-                                    </div>
-                                    <div class="ml-4 flex-shrink-0">
-                                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full {{ $workout->is_active ? 'bg-green-600/20 text-green-400' : 'bg-gray-600/20 text-gray-400' }}">
-                                            {{ $workout->is_active ? 'Ativo' : 'Inativo' }}
-                                        </span>
-                                    </div>
-                                </a>
-                                <div class="ml-4 flex items-center gap-3">
-                                    <a href="{{ route('workouts.pdf', $workout) }}" target="_blank" rel="noopener noreferrer" class="text-gray-400 hover:text-cyan-400 transition-colors" title="Exportar PDF">
-                                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 11v6m0 0l-2.5-2.5M12 17l2.5-2.5"/></svg>
-                                    </a>
-                                    <a href="{{ route('workouts.edit', $workout) }}" class="text-gray-400 hover:text-indigo-400 transition-colors" title="Editar">
-                                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
-                                    </a>
-                                    <form method="POST" action="{{ route('workouts.toggle-active', $workout) }}" class="flex items-center">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button type="submit"
-                                                title="{{ $workout->is_active ? 'Inativar treino' : 'Ativar treino' }}"
-                                                class="transition-colors {{ $workout->is_active ? 'text-green-400 hover:text-red-400' : 'text-gray-500 hover:text-green-400' }}">
-                                            @if($workout->is_active)
-                                                {{-- Ativo: ícone de olho aberto (clica para inativar) --}}
-                                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                            @else
-                                                {{-- Inativo: ícone de olho fechado (clica para ativar) --}}
-                                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>
-                                            @endif
-                                        </button>
-                                    </form>
-                                </div>
-                            </div>
-                        </li>
-                    @empty
-                        <li class="px-4 py-8 text-center text-gray-400">Nenhum treino criado.</li>
-                    @endforelse
-                </ul>
-                <div class="bg-gray-800/30 px-4 py-3 text-right sm:px-6">
-                    <a href="{{ route('workouts.create') }}?student_id={{ $student->id }}" class="text-sm font-medium text-indigo-400 hover:text-indigo-300 transition-colors">Criar novo treino &rarr;</a>
-                </div>
-            </div>
+            @include('personal.students._workouts_tab')
         </div>
 
         <!-- Aba: Dietas -->
@@ -578,6 +603,10 @@
                                             <svg class="h-5 w-5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
                                         </button>
 
+                                        <a href="{{ route('personal.measurements.result-pdf', $measurement) }}" class="text-emerald-500 hover:text-emerald-400 mr-4 transition-colors" title="Resultado da avaliação (PDF para o aluno)">
+                                            <svg class="h-5 w-5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3M6 20h12a2 2 0 002-2V8l-6-6H6a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                                        </a>
+
                                         <a href="{{ route('personal.measurements.edit', $measurement) }}" class="text-indigo-400 hover:text-indigo-300 mr-4 transition-colors" title="Editar">
                                             <svg class="h-5 w-5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
                                         </a>
@@ -596,521 +625,9 @@
             </div>
         </div>
 
-        <!-- Aba: Comparativo de Fotos (NOVA) -->
-        <div x-show="activeTab === 'comparison'" x-cloak x-data="photoComparison()">
-            @if($measurements->isEmpty())
-                <div class="bg-gray-800/50 backdrop-blur-md border border-gray-700 rounded-2xl shadow-xl p-8 text-center">
-                    <p class="text-gray-400">Nenhuma avaliação encontrada para comparação.</p>
-                </div>
-            @else
-                <div class="bg-gray-800/50 backdrop-blur-md border border-gray-700 rounded-2xl shadow-xl p-6 sm:p-8">
-                    <h3 class="text-lg font-medium text-white mb-6">Comparar Avaliações</h3>
-                    
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                        <!-- Select Left -->
-                        <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Avaliação 1 (Esquerda)</label>
-                            <select x-model.number="leftId" class="block w-full pl-3 pr-10 py-2 text-base border border-gray-600 bg-gray-700 text-white focus:outline-none focus:ring-1 focus:ring-gray-500 focus:border-gray-500 sm:text-sm rounded-lg">
-                                <template x-for="m in measurements" :key="m.id">
-                                    <option :value="m.id" x-text="formatDate(m.date) + ' - ' + m.weight + 'kg'"></option>
-                                </template>
-                            </select>
-                        </div>
-                        <!-- Select Right -->
-                        <div>
-                            <label class="block text-sm font-medium text-gray-300 mb-2">Avaliação 2 (Direita)</label>
-                            <select x-model.number="rightId" class="block w-full pl-3 pr-10 py-2 text-base border border-gray-600 bg-gray-700 text-white focus:outline-none focus:ring-1 focus:ring-gray-500 focus:border-gray-500 sm:text-sm rounded-lg">
-                                <template x-for="m in measurements" :key="m.id">
-                                    <option :value="m.id" x-text="formatDate(m.date) + ' - ' + m.weight + 'kg'"></option>
-                                </template>
-                            </select>
-                        </div>
-                    </div>
-                    
-                    <!-- Side-by-Side Button -->
-                    <div class="flex justify-center mb-8">
-                        <button @click="openSideBySide('front')" class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-medium transition-colors shadow-lg">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
-                            Visualização Lado a Lado
-                        </button>
-                    </div>
-
-                    <!-- Comparison Display -->
-                    <div class="space-y-12">
-                        <!-- Front -->
-                        <div>
-                            <div class="flex items-center justify-center mb-4">
-                                <span class="px-3 py-1 bg-gray-700 text-gray-200 rounded-full text-sm font-bold">Vista Frontal</span>
-                            </div>
-                            <div class="grid grid-cols-2 gap-4">
-                                <div class="bg-gray-700/50 p-2 rounded-lg shadow-sm border border-gray-600">
-                                    <template x-if="leftMeasurement && leftMeasurement.photo_front">
-                                        <div class="aspect-w-3 aspect-h-4 relative overflow-hidden rounded-lg bg-gray-900" 
-                                             x-data="imageZoom()" 
-                                             @mouseleave="stopDrag" 
-                                             @mouseup="stopDrag" 
-                                             @touchend="stopDrag">
-                                            
-                                            <div class="absolute top-2 right-2 z-10 flex gap-1 transition-opacity duration-200" 
-                                                 :class="{'opacity-100': scale > 1, 'opacity-0 hover:opacity-100': scale === 1}">
-                                                <button @click.stop="reset()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Resetar">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                                                </button>
-                                                <button @click.stop="zoomOut()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Zoom Out">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path></svg>
-                                                </button>
-                                                <span class="bg-black/50 text-white px-2 py-1 rounded text-xs flex items-center" x-text="Math.round(scale * 100) + '%'"></span>
-                                                <button @click.stop="zoomIn()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Zoom In">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                                                </button>
-                                                <button @click.stop="openModal(getPhotoUrl(leftMeasurement.id, 'front'))" class="bg-black/50 text-white p-1 rounded hover:bg-black/70 ml-1" title="Expandir">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
-                                                </button>
-                                            </div>
-
-                                            <div class="w-full h-full cursor-grab active:cursor-grabbing"
-                                                 :class="{'cursor-grab': scale > 1 && !panning, 'cursor-grabbing': panning}"
-                                                 @mousedown="startDrag" 
-                                                 @touchstart="startDrag"
-                                                 @mousemove="onDrag"
-                                                 @touchmove="onDrag"
-                                                 @wheel="onWheel">
-                                                <img :src="getPhotoUrl(leftMeasurement.id, 'front')" 
-                                                     class="w-full h-full object-cover transition-transform duration-200 ease-out origin-center"
-                                                     :style="`transform: scale(${scale}) translate(${pointX / scale}px, ${pointY / scale}px)`">
-                                            </div>
-                                        </div>
-                                    </template>
-                                    <template x-if="!leftMeasurement || !leftMeasurement.photo_front">
-                                        <div class="flex items-center justify-center h-64 bg-gray-600 text-gray-400 rounded">
-                                            <span class="text-sm">Sem foto</span>
-                                        </div>
-                                    </template>
-                                    <p class="text-center text-sm font-bold mt-2 text-gray-300" x-text="leftMeasurement ? formatDate(leftMeasurement.date) : '-'"></p>
-                                </div>
-                                <div class="bg-gray-700/50 p-2 rounded-lg shadow-sm border border-gray-600">
-                                    <template x-if="rightMeasurement && rightMeasurement.photo_front">
-                                        <div class="aspect-w-3 aspect-h-4 relative overflow-hidden rounded-lg bg-gray-900" 
-                                             x-data="imageZoom()" 
-                                             @mouseleave="stopDrag" 
-                                             @mouseup="stopDrag" 
-                                             @touchend="stopDrag">
-                                            
-                                            <div class="absolute top-2 right-2 z-10 flex gap-1 transition-opacity duration-200" 
-                                                 :class="{'opacity-100': scale > 1, 'opacity-0 hover:opacity-100': scale === 1}">
-                                                <button @click.stop="reset()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Resetar">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                                                </button>
-                                                <button @click.stop="zoomOut()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Zoom Out">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path></svg>
-                                                </button>
-                                                <span class="bg-black/50 text-white px-2 py-1 rounded text-xs flex items-center" x-text="Math.round(scale * 100) + '%'"></span>
-                                                <button @click.stop="zoomIn()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Zoom In">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                                                </button>
-                                                <button @click.stop="openModal(getPhotoUrl(rightMeasurement.id, 'front'))" class="bg-black/50 text-white p-1 rounded hover:bg-black/70 ml-1" title="Expandir">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
-                                                </button>
-                                            </div>
-
-                                            <div class="w-full h-full cursor-grab active:cursor-grabbing"
-                                                 :class="{'cursor-grab': scale > 1 && !panning, 'cursor-grabbing': panning}"
-                                                 @mousedown="startDrag" 
-                                                 @touchstart="startDrag"
-                                                 @mousemove="onDrag"
-                                                 @touchmove="onDrag"
-                                                 @wheel="onWheel">
-                                                <img :src="getPhotoUrl(rightMeasurement.id, 'front')" 
-                                                     class="w-full h-full object-cover transition-transform duration-200 ease-out origin-center"
-                                                     :style="`transform: scale(${scale}) translate(${pointX / scale}px, ${pointY / scale}px)`">
-                                            </div>
-                                        </div>
-                                    </template>
-                                    <template x-if="!rightMeasurement || !rightMeasurement.photo_front">
-                                        <div class="flex items-center justify-center h-64 bg-gray-600 text-gray-400 rounded">
-                                            <span class="text-sm">Sem foto</span>
-                                        </div>
-                                    </template>
-                                    <p class="text-center text-sm font-bold mt-2 text-gray-300" x-text="rightMeasurement ? formatDate(rightMeasurement.date) : '-'"></p>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <!-- Side Right -->
-                        <div>
-                            <div class="flex items-center justify-center mb-4">
-                                <span class="px-3 py-1 bg-gray-700 text-gray-200 rounded-full text-sm font-bold">Lado D (Direito)</span>
-                            </div>
-                            <div class="grid grid-cols-2 gap-4">
-                                <div class="bg-gray-700/50 p-2 rounded-lg shadow-sm border border-gray-600">
-                                    <template x-if="leftMeasurement && leftMeasurement.photo_side_right">
-                                        <div class="aspect-w-3 aspect-h-4 relative overflow-hidden rounded-lg bg-gray-900" 
-                                             x-data="imageZoom()" 
-                                             @mouseleave="stopDrag" 
-                                             @mouseup="stopDrag" 
-                                             @touchend="stopDrag">
-                                            
-                                            <div class="absolute top-2 right-2 z-10 flex gap-1 transition-opacity duration-200" 
-                                                 :class="{'opacity-100': scale > 1, 'opacity-0 hover:opacity-100': scale === 1}">
-                                                <button @click.stop="reset()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Resetar">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                                                </button>
-                                                <button @click.stop="zoomOut()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Zoom Out">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path></svg>
-                                                </button>
-                                                <span class="bg-black/50 text-white px-2 py-1 rounded text-xs flex items-center" x-text="Math.round(scale * 100) + '%'"></span>
-                                                <button @click.stop="zoomIn()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Zoom In">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                                                </button>
-                                                <button @click.stop="openModal(getPhotoUrl(leftMeasurement.id, 'side_right'))" class="bg-black/50 text-white p-1 rounded hover:bg-black/70 ml-1" title="Expandir">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
-                                                </button>
-                                            </div>
-
-                                            <div class="w-full h-full cursor-grab active:cursor-grabbing"
-                                                 :class="{'cursor-grab': scale > 1 && !panning, 'cursor-grabbing': panning}"
-                                                 @mousedown="startDrag" 
-                                                 @touchstart="startDrag"
-                                                 @mousemove="onDrag"
-                                                 @touchmove="onDrag"
-                                                 @wheel="onWheel">
-                                                <img :src="getPhotoUrl(leftMeasurement.id, 'side_right')" 
-                                                     class="w-full h-full object-cover transition-transform duration-200 ease-out origin-center"
-                                                     :style="`transform: scale(${scale}) translate(${pointX / scale}px, ${pointY / scale}px)`">
-                                            </div>
-                                        </div>
-                                    </template>
-                                    <template x-if="!leftMeasurement || !leftMeasurement.photo_side_right">
-                                        <!-- Fallback -->
-                                        <template x-if="leftMeasurement && leftMeasurement.photo_side">
-                                            <div class="aspect-w-3 aspect-h-4 relative overflow-hidden rounded-lg bg-gray-900" 
-                                                 x-data="imageZoom()" 
-                                                 @mouseleave="stopDrag" 
-                                                 @mouseup="stopDrag" 
-                                                 @touchend="stopDrag"
-                                                 @click.outside="reset()">
-                                                
-                                                <div class="absolute top-2 right-2 z-10 flex gap-1 transition-opacity duration-200" 
-                                                     :class="{'opacity-100': scale > 1, 'opacity-0 hover:opacity-100': scale === 1}">
-                                                    <button @click.stop="zoomOut()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Zoom Out">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path></svg>
-                                                    </button>
-                                                    <span class="bg-black/50 text-white px-2 py-1 rounded text-xs flex items-center" x-text="Math.round(scale * 100) + '%'"></span>
-                                                    <button @click.stop="zoomIn()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Zoom In">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                                                    </button>
-                                                    <button @click.stop="openModal(getPhotoUrl(leftMeasurement.id, 'side'))" class="bg-black/50 text-white p-1 rounded hover:bg-black/70 ml-1" title="Expandir">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
-                                                    </button>
-                                                </div>
-
-                                                <div class="w-full h-full cursor-grab active:cursor-grabbing"
-                                                     :class="{'cursor-grab': scale > 1 && !panning, 'cursor-grabbing': panning}"
-                                                     @mousedown="startDrag" 
-                                                     @touchstart="startDrag"
-                                                     @mousemove="onDrag"
-                                                     @touchmove="onDrag"
-                                                     @wheel="onWheel">
-                                                    <img :src="getPhotoUrl(leftMeasurement.id, 'side')" 
-                                                         class="w-full h-full object-cover transition-transform duration-200 ease-out origin-center"
-                                                         :style="`transform: scale(${scale}) translate(${pointX / scale}px, ${pointY / scale}px)`">
-                                                </div>
-                                            </div>
-                                        </template>
-                                        <template x-if="!leftMeasurement || (!leftMeasurement.photo_side_right && !leftMeasurement.photo_side)">
-                                            <div class="flex items-center justify-center h-64 bg-gray-600 text-gray-400 rounded">
-                                                <span class="text-sm">Sem foto</span>
-                                            </div>
-                                        </template>
-                                    </template>
-                                    <p class="text-center text-sm font-bold mt-2 text-gray-300" x-text="leftMeasurement ? formatDate(leftMeasurement.date) : '-'"></p>
-                                </div>
-                                <div class="bg-gray-700/50 p-2 rounded-lg shadow-sm border border-gray-600">
-                                    <template x-if="rightMeasurement && rightMeasurement.photo_side_right">
-                                        <div class="aspect-w-3 aspect-h-4 relative overflow-hidden rounded-lg bg-gray-900" 
-                                             x-data="imageZoom()" 
-                                             @mouseleave="stopDrag" 
-                                             @mouseup="stopDrag" 
-                                             @touchend="stopDrag">
-                                            
-                                            <div class="absolute top-2 right-2 z-10 flex gap-1 transition-opacity duration-200" 
-                                                 :class="{'opacity-100': scale > 1, 'opacity-0 hover:opacity-100': scale === 1}">
-                                                <button @click.stop="reset()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Resetar">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                                                </button>
-                                                <button @click.stop="zoomOut()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Zoom Out">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path></svg>
-                                                </button>
-                                                <span class="bg-black/50 text-white px-2 py-1 rounded text-xs flex items-center" x-text="Math.round(scale * 100) + '%'"></span>
-                                                <button @click.stop="zoomIn()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Zoom In">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                                                </button>
-                                                <button @click.stop="openModal(getPhotoUrl(rightMeasurement.id, 'side_right'))" class="bg-black/50 text-white p-1 rounded hover:bg-black/70 ml-1" title="Expandir">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
-                                                </button>
-                                            </div>
-
-                                            <div class="w-full h-full cursor-grab active:cursor-grabbing"
-                                                 :class="{'cursor-grab': scale > 1 && !panning, 'cursor-grabbing': panning}"
-                                                 @mousedown="startDrag" 
-                                                 @touchstart="startDrag"
-                                                 @mousemove="onDrag"
-                                                 @touchmove="onDrag"
-                                                 @wheel="onWheel">
-                                                <img :src="getPhotoUrl(rightMeasurement.id, 'side_right')" 
-                                                     class="w-full h-full object-cover transition-transform duration-200 ease-out origin-center"
-                                                     :style="`transform: scale(${scale}) translate(${pointX / scale}px, ${pointY / scale}px)`">
-                                            </div>
-                                        </div>
-                                    </template>
-                                    <template x-if="!rightMeasurement || !rightMeasurement.photo_side_right">
-                                        <!-- Fallback -->
-                                        <template x-if="rightMeasurement && rightMeasurement.photo_side">
-                                            <div class="aspect-w-3 aspect-h-4 relative overflow-hidden rounded-lg bg-gray-900" 
-                                                 x-data="imageZoom()" 
-                                                 @mouseleave="stopDrag" 
-                                                 @mouseup="stopDrag" 
-                                                 @touchend="stopDrag"
-                                                 @click.outside="reset()">
-                                                
-                                                <div class="absolute top-2 right-2 z-10 flex gap-1 transition-opacity duration-200" 
-                                                     :class="{'opacity-100': scale > 1, 'opacity-0 hover:opacity-100': scale === 1}">
-                                                    <button @click.stop="zoomOut()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Zoom Out">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path></svg>
-                                                    </button>
-                                                    <span class="bg-black/50 text-white px-2 py-1 rounded text-xs flex items-center" x-text="Math.round(scale * 100) + '%'"></span>
-                                                    <button @click.stop="zoomIn()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Zoom In">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                                                    </button>
-                                                    <button @click.stop="openModal(getPhotoUrl(rightMeasurement.id, 'side'))" class="bg-black/50 text-white p-1 rounded hover:bg-black/70 ml-1" title="Expandir">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
-                                                    </button>
-                                                </div>
-
-                                                <div class="w-full h-full cursor-grab active:cursor-grabbing"
-                                                     :class="{'cursor-grab': scale > 1 && !panning, 'cursor-grabbing': panning}"
-                                                     @mousedown="startDrag" 
-                                                     @touchstart="startDrag"
-                                                     @mousemove="onDrag"
-                                                     @touchmove="onDrag"
-                                                     @wheel="onWheel">
-                                                    <img :src="getPhotoUrl(rightMeasurement.id, 'side')" 
-                                                         class="w-full h-full object-cover transition-transform duration-200 ease-out origin-center"
-                                                         :style="`transform: scale(${scale}) translate(${pointX / scale}px, ${pointY / scale}px)`">
-                                                </div>
-                                            </div>
-                                        </template>
-                                        <template x-if="!rightMeasurement || (!rightMeasurement.photo_side_right && !rightMeasurement.photo_side)">
-                                            <div class="flex items-center justify-center h-64 bg-gray-600 text-gray-400 rounded">
-                                                <span class="text-sm">Sem foto</span>
-                                            </div>
-                                        </template>
-                                    </template>
-                                    <p class="text-center text-sm font-bold mt-2 text-gray-300" x-text="rightMeasurement ? formatDate(rightMeasurement.date) : '-'"></p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Side Left -->
-                        <div>
-                            <div class="flex items-center justify-center mb-4">
-                                <span class="px-3 py-1 bg-gray-700 text-gray-200 rounded-full text-sm font-bold">Lado E (Esquerdo)</span>
-                            </div>
-                            <div class="grid grid-cols-2 gap-4">
-                                <div class="bg-gray-700/50 p-2 rounded-lg shadow-sm border border-gray-600">
-                                    <template x-if="leftMeasurement && leftMeasurement.photo_side_left">
-                                        <div class="aspect-w-3 aspect-h-4 relative overflow-hidden rounded-lg bg-gray-900" 
-                                             x-data="imageZoom()" 
-                                             @mouseleave="stopDrag" 
-                                             @mouseup="stopDrag" 
-                                             @touchend="stopDrag">
-                                            
-                                            <div class="absolute top-2 right-2 z-10 flex gap-1 transition-opacity duration-200" 
-                                                 :class="{'opacity-100': scale > 1, 'opacity-0 hover:opacity-100': scale === 1}">
-                                                <button @click.stop="reset()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Resetar">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                                                </button>
-                                                <button @click.stop="zoomOut()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Zoom Out">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path></svg>
-                                                </button>
-                                                <span class="bg-black/50 text-white px-2 py-1 rounded text-xs flex items-center" x-text="Math.round(scale * 100) + '%'"></span>
-                                                <button @click.stop="zoomIn()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Zoom In">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                                                </button>
-                                                <button @click.stop="openModal(getPhotoUrl(leftMeasurement.id, 'side_left'))" class="bg-black/50 text-white p-1 rounded hover:bg-black/70 ml-1" title="Expandir">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
-                                                </button>
-                                            </div>
-
-                                            <div class="w-full h-full cursor-grab active:cursor-grabbing"
-                                                 :class="{'cursor-grab': scale > 1 && !panning, 'cursor-grabbing': panning}"
-                                                 @mousedown="startDrag" 
-                                                 @touchstart="startDrag"
-                                                 @mousemove="onDrag"
-                                                 @touchmove="onDrag"
-                                                 @wheel="onWheel">
-                                                <img :src="getPhotoUrl(leftMeasurement.id, 'side_left')" 
-                                                     class="w-full h-full object-cover transition-transform duration-200 ease-out origin-center"
-                                                     :style="`transform: scale(${scale}) translate(${pointX / scale}px, ${pointY / scale}px)`">
-                                            </div>
-                                        </div>
-                                    </template>
-                                    <template x-if="!leftMeasurement || !leftMeasurement.photo_side_left">
-                                        <div class="flex items-center justify-center h-64 bg-gray-600 text-gray-400 rounded">
-                                            <span class="text-sm">Sem foto</span>
-                                        </div>
-                                    </template>
-                                    <p class="text-center text-sm font-bold mt-2 text-gray-300" x-text="leftMeasurement ? formatDate(leftMeasurement.date) : '-'"></p>
-                                </div>
-                                <div class="bg-gray-700/50 p-2 rounded-lg shadow-sm border border-gray-600">
-                                    <template x-if="rightMeasurement && rightMeasurement.photo_side_left">
-                                        <div class="aspect-w-3 aspect-h-4 relative overflow-hidden rounded-lg bg-gray-900" 
-                                             x-data="imageZoom()" 
-                                             @mouseleave="stopDrag" 
-                                             @mouseup="stopDrag" 
-                                             @touchend="stopDrag">
-                                            
-                                            <div class="absolute top-2 right-2 z-10 flex gap-1 transition-opacity duration-200" 
-                                                 :class="{'opacity-100': scale > 1, 'opacity-0 hover:opacity-100': scale === 1}">
-                                                <button @click.stop="reset()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Resetar">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                                                </button>
-                                                <button @click.stop="zoomOut()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Zoom Out">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path></svg>
-                                                </button>
-                                                <span class="bg-black/50 text-white px-2 py-1 rounded text-xs flex items-center" x-text="Math.round(scale * 100) + '%'"></span>
-                                                <button @click.stop="zoomIn()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Zoom In">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                                                </button>
-                                                <button @click.stop="openModal(getPhotoUrl(rightMeasurement.id, 'side_left'))" class="bg-black/50 text-white p-1 rounded hover:bg-black/70 ml-1" title="Expandir">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
-                                                </button>
-                                            </div>
-
-                                            <div class="w-full h-full cursor-grab active:cursor-grabbing"
-                                                 :class="{'cursor-grab': scale > 1 && !panning, 'cursor-grabbing': panning}"
-                                                 @mousedown="startDrag" 
-                                                 @touchstart="startDrag"
-                                                 @mousemove="onDrag"
-                                                 @touchmove="onDrag"
-                                                 @wheel="onWheel">
-                                                <img :src="getPhotoUrl(rightMeasurement.id, 'side_left')" 
-                                                     class="w-full h-full object-cover transition-transform duration-200 ease-out origin-center"
-                                                     :style="`transform: scale(${scale}) translate(${pointX / scale}px, ${pointY / scale}px)`">
-                                            </div>
-                                        </div>
-                                    </template>
-                                    <template x-if="!rightMeasurement || !rightMeasurement.photo_side_left">
-                                        <div class="flex items-center justify-center h-64 bg-gray-600 text-gray-400 rounded">
-                                            <span class="text-sm">Sem foto</span>
-                                        </div>
-                                    </template>
-                                    <p class="text-center text-sm font-bold mt-2 text-gray-300" x-text="rightMeasurement ? formatDate(rightMeasurement.date) : '-'"></p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Back -->
-                        <div>
-                            <div class="flex items-center justify-center mb-4">
-                                <span class="px-3 py-1 bg-gray-700 text-gray-200 rounded-full text-sm font-bold">Vista Costas</span>
-                            </div>
-                            <div class="grid grid-cols-2 gap-4">
-                                <div class="bg-gray-700/50 p-2 rounded-lg shadow-sm border border-gray-600">
-                                    <template x-if="leftMeasurement && leftMeasurement.photo_back">
-                                        <div class="aspect-w-3 aspect-h-4 relative overflow-hidden rounded-lg bg-gray-900" 
-                                             x-data="imageZoom()" 
-                                             @mouseleave="stopDrag" 
-                                             @mouseup="stopDrag" 
-                                             @touchend="stopDrag">
-                                            
-                                            <div class="absolute top-2 right-2 z-10 flex gap-1 transition-opacity duration-200" 
-                                                 :class="{'opacity-100': scale > 1, 'opacity-0 hover:opacity-100': scale === 1}">
-                                                <button @click.stop="reset()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Resetar">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                                                </button>
-                                                <button @click.stop="zoomOut()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Zoom Out">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path></svg>
-                                                </button>
-                                                <span class="bg-black/50 text-white px-2 py-1 rounded text-xs flex items-center" x-text="Math.round(scale * 100) + '%'"></span>
-                                                <button @click.stop="zoomIn()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Zoom In">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                                                </button>
-                                                <button @click.stop="openModal(getPhotoUrl(leftMeasurement.id, 'back'))" class="bg-black/50 text-white p-1 rounded hover:bg-black/70 ml-1" title="Expandir">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
-                                                </button>
-                                            </div>
-
-                                            <div class="w-full h-full cursor-grab active:cursor-grabbing"
-                                                 :class="{'cursor-grab': scale > 1 && !panning, 'cursor-grabbing': panning}"
-                                                 @mousedown="startDrag" 
-                                                 @touchstart="startDrag"
-                                                 @mousemove="onDrag"
-                                                 @touchmove="onDrag"
-                                                 @wheel="onWheel">
-                                                <img :src="getPhotoUrl(leftMeasurement.id, 'back')" 
-                                                     class="w-full h-full object-cover transition-transform duration-200 ease-out origin-center"
-                                                     :style="`transform: scale(${scale}) translate(${pointX / scale}px, ${pointY / scale}px)`">
-                                            </div>
-                                        </div>
-                                    </template>
-                                    <template x-if="!leftMeasurement || !leftMeasurement.photo_back">
-                                        <div class="flex items-center justify-center h-64 bg-gray-600 text-gray-400 rounded">
-                                            <span class="text-sm">Sem foto</span>
-                                        </div>
-                                    </template>
-                                    <p class="text-center text-sm font-bold mt-2 text-gray-300" x-text="leftMeasurement ? formatDate(leftMeasurement.date) : '-'"></p>
-                                </div>
-                                <div class="bg-gray-700/50 p-2 rounded-lg shadow-sm border border-gray-600">
-                                    <template x-if="rightMeasurement && rightMeasurement.photo_back">
-                                        <div class="aspect-w-3 aspect-h-4 relative overflow-hidden rounded-lg bg-gray-900" 
-                                             x-data="imageZoom()" 
-                                             @mouseleave="stopDrag" 
-                                             @mouseup="stopDrag" 
-                                             @touchend="stopDrag">
-                                            
-                                            <div class="absolute top-2 right-2 z-10 flex gap-1 transition-opacity duration-200" 
-                                                 :class="{'opacity-100': scale > 1, 'opacity-0 hover:opacity-100': scale === 1}">
-                                                <button @click.stop="reset()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Resetar">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                                                </button>
-                                                <button @click.stop="zoomOut()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Zoom Out">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path></svg>
-                                                </button>
-                                                <span class="bg-black/50 text-white px-2 py-1 rounded text-xs flex items-center" x-text="Math.round(scale * 100) + '%'"></span>
-                                                <button @click.stop="zoomIn()" class="bg-black/50 text-white p-1 rounded hover:bg-black/70" title="Zoom In">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                                                </button>
-                                                <button @click.stop="openModal(getPhotoUrl(rightMeasurement.id, 'back'))" class="bg-black/50 text-white p-1 rounded hover:bg-black/70 ml-1" title="Expandir">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
-                                                </button>
-                                            </div>
-
-                                            <div class="w-full h-full cursor-grab active:cursor-grabbing"
-                                                 :class="{'cursor-grab': scale > 1 && !panning, 'cursor-grabbing': panning}"
-                                                 @mousedown="startDrag" 
-                                                 @touchstart="startDrag"
-                                                 @mousemove="onDrag" 
-                                                 @touchmove="onDrag"
-                                                 @wheel="onWheel">
-                                                <img :src="getPhotoUrl(rightMeasurement.id, 'back')" 
-                                                     class="w-full h-full object-cover transition-transform duration-200 ease-out origin-center"
-                                                     :style="`transform: scale(${scale}) translate(${pointX / scale}px, ${pointY / scale}px)`">
-                                            </div>
-                                        </div>
-                                    </template>
-                                    <template x-if="!rightMeasurement || !rightMeasurement.photo_back">
-                                        <div class="flex items-center justify-center h-64 bg-gray-600 text-gray-400 rounded">
-                                            <span class="text-sm">Sem foto</span>
-                                        </div>
-                                    </template>
-                                    <p class="text-center text-sm font-bold mt-2 text-gray-300" x-text="rightMeasurement ? formatDate(rightMeasurement.date) : '-'"></p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            @endif
+        <!-- Aba: Comparativo de fotos -->
+        <div x-show="activeTab === 'comparison'" x-cloak>
+            @include('personal.students._comparison_tab')
         </div>
 
     </div>
@@ -1271,273 +788,13 @@
 
     <!-- Image Modal (Reutilizado do Alpine acima, mas precisa estar fora do x-data de tabs para funcionar em tudo ou duplicado) -->
     <!-- Vamos usar um modal global ou específico para a aba de comparação -->
-    <div x-show="modalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-95 p-4" x-cloak @click="modalOpen = false" x-data="{ modalOpen: false, modalImage: '' }" @open-comparison-modal.window="modalOpen = true; modalImage = $event.detail">
+    <div x-show="modalOpen" class="stu-dark fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-95 p-4" x-cloak @click="modalOpen = false" x-data="{ modalOpen: false, modalImage: '' }" @open-comparison-modal.window="modalOpen = true; modalImage = $event.detail">
         <div class="relative max-w-4xl w-full h-full flex items-center justify-center">
              <button @click="modalOpen = false" class="absolute top-0 right-0 m-4 text-white text-4xl font-light">&times;</button>
              <img :src="modalImage" class="max-w-full max-h-full rounded shadow-2xl">
         </div>
     </div>
 
-    <script>
-        function photoComparison() {
-            return {
-                measurements: @json($measurements->sortBy('date')->values()),
-                leftId: null,
-                rightId: null,
-                photoRouteTemplate: "{{ route('measurement.photo', ['measurementId' => 999999, 'type' => 'placeholder_type']) }}",
-                
-                init() {
-                    // Ordena novamente por data (ascendente) para garantir a ordem correta
-                    this.measurements.sort((a, b) => new Date(a.date) - new Date(b.date));
-
-                    // Usa $nextTick para garantir que o x-for já renderizou as opções do select antes de definir o valor
-                    this.$nextTick(() => {
-                        if (this.measurements.length > 0) {
-                            // Se tiver pelo menos 2 avaliações, seleciona a penúltima na esquerda e a última na direita
-                            if (this.measurements.length >= 2) {
-                                this.leftId = this.measurements[this.measurements.length - 2].id;
-                                this.rightId = this.measurements[this.measurements.length - 1].id;
-                            } else {
-                                // Se tiver apenas 1, seleciona ela em ambos
-                                this.leftId = this.measurements[0].id;
-                                this.rightId = this.measurements[0].id;
-                            }
-                        }
-                    });
-                    
-                    this.initSbsListener();
-                },
-
-                getPhotoUrl(id, type) {
-                    const url = this.photoRouteTemplate.replace('999999', id).replace('placeholder_type', type);
-                    return `${url}?t=${new Date().getTime()}`;
-                },
-
-                get leftMeasurement() {
-                    return this.measurements.find(m => m.id == this.leftId) || null;
-                },
-                get rightMeasurement() {
-                    return this.measurements.find(m => m.id == this.rightId) || null;
-                },
-                
-                formatDate(dateString) {
-                    if(!dateString) return '-';
-                    const date = new Date(dateString);
-                    return date.toLocaleDateString('pt-BR', { timeZone: 'UTC' }); 
-                },
-                
-                openModal(imageUrl) {
-                    window.dispatchEvent(new CustomEvent('open-comparison-modal', { detail: imageUrl }));
-                },
-
-                // Side-by-Side Logic
-                sbsOpen: false,
-                sbsView: 'front', // front, side_right, side_left, back
-                sbsLeftImage: null,
-                sbsRightImage: null,
-
-                openSideBySide(view) {
-                    this.sbsView = view;
-                    this.updateSbsImages();
-                    this.sbsOpen = true;
-                    // Dispara evento para abrir o modal
-                    this.$nextTick(() => {
-                        window.dispatchEvent(new CustomEvent('open-sbs-modal', { 
-                            detail: { 
-                                leftImage: this.sbsLeftImage, 
-                                rightImage: this.sbsRightImage,
-                                view: this.sbsView
-                            } 
-                        }));
-                    });
-                },
-
-                updateSbsImages() {
-                    if (!this.leftMeasurement || !this.rightMeasurement) return;
-                    
-                    // Mapeamento de views para propriedades da foto
-                    const viewMap = {
-                        'front': 'photo_front',
-                        'side_right': 'photo_side_right',
-                        'side_left': 'photo_side_left',
-                        'back': 'photo_back',
-                        'side': 'photo_side' // fallback
-                    };
-
-                    let prop = viewMap[this.sbsView];
-                    
-                    // Lógica para pegar a URL
-                    this.sbsLeftImage = this.getPhotoUrl(this.leftMeasurement.id, this.sbsView);
-                    this.sbsRightImage = this.getPhotoUrl(this.rightMeasurement.id, this.sbsView);
-                },
-                
-                // Listener para mudança de view dentro do modal
-                initSbsListener() {
-                    window.addEventListener('update-sbs-images', (e) => {
-                        this.sbsView = e.detail;
-                        this.updateSbsImages();
-                        // Atualiza o modal com as novas imagens
-                        window.dispatchEvent(new CustomEvent('open-sbs-modal', { 
-                            detail: { 
-                                leftImage: this.sbsLeftImage, 
-                                rightImage: this.sbsRightImage,
-                                view: this.sbsView
-                            } 
-                        }));
-                    });
-                }
-            }
-        }
-    </script>
-
-    <!-- Side-by-Side Modal Template -->
-    <div x-data="{ open: false, leftImage: null, rightImage: null, view: 'front' }"
-         @open-sbs-modal.window="open = true; leftImage = $event.detail.leftImage; rightImage = $event.detail.rightImage; view = $event.detail.view"
-         x-on:switch-sbs-view.window="view = $event.detail; $dispatch('update-sbs-images', view)"
-         x-show="open" 
-         style="display: none;"
-         class="fixed inset-0 z-[99999] overflow-hidden"
-         aria-labelledby="modal-title" 
-         role="dialog" 
-         aria-modal="true">
-        
-        <!-- Overlay Backdrop -->
-        <div x-show="open" 
-             x-transition:enter="ease-out duration-300"
-             x-transition:enter-start="opacity-0"
-             x-transition:enter-end="opacity-100"
-             x-transition:leave="ease-in duration-200"
-             x-transition:leave-start="opacity-100"
-             x-transition:leave-end="opacity-0"
-             class="fixed inset-0 bg-gray-950/90 backdrop-blur-md transition-opacity" 
-             aria-hidden="true"></div>
-
-        <!-- Fullscreen Container -->
-        <div class="fixed inset-0 z-[100000] flex items-center justify-center p-4 sm:p-6 pointer-events-none">
-            <div class="bg-gray-900 w-full max-w-5xl h-[70vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-gray-800 pointer-events-auto">
-            
-                <!-- Toolbar -->
-                <div class="bg-gray-900 px-4 py-3 flex justify-between items-center border-b border-gray-700 shadow-xl z-50 shrink-0">
-                    <h3 class="text-lg leading-6 font-bold text-white tracking-wide" id="modal-title">
-                        Comparação Lado a Lado
-                    </h3>
-                    <div class="flex items-center space-x-4">
-                        <!-- View Switcher -->
-                        <div class="flex bg-gray-800 rounded-lg p-1 border border-gray-700">
-                            <button @click="$dispatch('switch-sbs-view', 'front')" :class="{'bg-indigo-600 text-white shadow': view === 'front', 'text-gray-400 hover:text-white hover:bg-gray-700': view !== 'front'}" class="px-4 py-1.5 rounded-md text-sm font-medium transition-all">Frontal</button>
-                            <button @click="$dispatch('switch-sbs-view', 'side_right')" :class="{'bg-indigo-600 text-white shadow': view === 'side_right', 'text-gray-400 hover:text-white hover:bg-gray-700': view !== 'side_right'}" class="px-4 py-1.5 rounded-md text-sm font-medium transition-all">Lado D</button>
-                            <button @click="$dispatch('switch-sbs-view', 'side_left')" :class="{'bg-indigo-600 text-white shadow': view === 'side_left', 'text-gray-400 hover:text-white hover:bg-gray-700': view !== 'side_left'}" class="px-4 py-1.5 rounded-md text-sm font-medium transition-all">Lado E</button>
-                            <button @click="$dispatch('switch-sbs-view', 'back')" :class="{'bg-indigo-600 text-white shadow': view === 'back', 'text-gray-400 hover:text-white hover:bg-gray-700': view !== 'back'}" class="px-4 py-1.5 rounded-md text-sm font-medium transition-all">Costas</button>
-                        </div>
-                        
-                        <!-- Close Button -->
-                        <button @click="open = false" class="bg-gray-800 hover:bg-red-600 text-gray-400 hover:text-white p-2 rounded-full transition-colors border border-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500">
-                            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Images Container -->
-                <div class="flex-1 bg-black flex items-center justify-center overflow-hidden relative w-full h-full">
-                    <div class="flex w-full h-full">
-                        <!-- Left Image -->
-                        <div class="w-1/2 h-full border-r border-gray-800 relative overflow-hidden flex items-center justify-center bg-black">
-                            <template x-if="leftImage">
-                                <img :src="leftImage" class="max-w-full max-h-full object-contain" alt="Esquerda">
-                            </template>
-                            <template x-if="!leftImage">
-                                <div class="text-gray-600 flex flex-col items-center">
-                                    <svg class="w-16 h-16 mb-3 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                                    <span class="font-medium">Sem imagem disponível</span>
-                                </div>
-                            </template>
-                            <div class="absolute bottom-4 left-4 bg-black/80 backdrop-blur text-white px-3 py-1.5 rounded-md text-sm font-semibold border border-white/10 shadow-lg">Avaliação 1</div>
-                        </div>
-                        
-                        <!-- Right Image -->
-                        <div class="w-1/2 h-full relative overflow-hidden flex items-center justify-center bg-black">
-                            <template x-if="rightImage">
-                                <img :src="rightImage" class="max-w-full max-h-full object-contain" alt="Direita">
-                            </template>
-                            <template x-if="!rightImage">
-                                <div class="text-gray-600 flex flex-col items-center">
-                                    <svg class="w-16 h-16 mb-3 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                                    <span class="font-medium">Sem imagem disponível</span>
-                                </div>
-                            </template>
-                            <div class="absolute bottom-4 right-4 bg-black/80 backdrop-blur text-white px-3 py-1.5 rounded-md text-sm font-semibold border border-white/10 shadow-lg">Avaliação 2</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    
-    <script>
-        function imageZoom() {
-            return {
-                scale: 1,
-                panning: false,
-                pointX: 0,
-                pointY: 0,
-                startX: 0,
-                startY: 0,
-
-                zoomIn() {
-                    if (this.scale < 3) this.scale = Math.min(this.scale + 0.5, 3);
-                },
-                
-                zoomOut() {
-                    if (this.scale > 1) this.scale = Math.max(this.scale - 0.5, 1);
-                    if (this.scale === 1) this.reset();
-                },
-                
-                reset() {
-                    this.scale = 1;
-                    this.pointX = 0;
-                    this.pointY = 0;
-                    this.panning = false;
-                },
-
-                startDrag(e) {
-                    if (this.scale <= 1) return;
-                    e.preventDefault();
-                    this.panning = true;
-                    this.startX = e.clientX || e.touches[0].clientX;
-                    this.startY = e.clientY || e.touches[0].clientY;
-                },
-
-                onDrag(e) {
-                    if (!this.panning || this.scale <= 1) return;
-                    e.preventDefault();
-                    
-                    const clientX = e.clientX || e.touches[0].clientX;
-                    const clientY = e.clientY || e.touches[0].clientY;
-                    
-                    const deltaX = clientX - this.startX;
-                    const deltaY = clientY - this.startY;
-                    
-                    this.pointX += deltaX;
-                    this.pointY += deltaY;
-                    
-                    this.startX = clientX;
-                    this.startY = clientY;
-                },
-
-                stopDrag() {
-                    this.panning = false;
-                },
-                
-                onWheel(e) {
-                    e.preventDefault();
-                    if (e.deltaY < 0) this.zoomIn();
-                    else this.zoomOut();
-                }
-            }
-        }
-    </script>
 
     <!-- Modal de Detalhes da Avaliação -->
     <div x-data="{ 
@@ -1551,7 +808,7 @@
         }" 
          @open-measurement-modal.window="open = true; data = $event.detail"
          x-show="open" 
-         class="fixed inset-0 overflow-y-auto" 
+         class="stu-dark fixed inset-0 overflow-y-auto" 
          style="z-index: 5000; display: none;"
          aria-labelledby="modal-title" role="dialog" aria-modal="true">
         <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
@@ -1767,7 +1024,7 @@
                 @keydown.escape.window="if (zoomOpen) { zoomOpen = false } else { open = false }"
          x-show="open"
          x-cloak
-         class="fixed inset-0"
+         class="stu-dark fixed inset-0"
          style="z-index: 5100;"
          aria-labelledby="photos-modal-title" role="dialog" aria-modal="true">
         <div class="absolute inset-0 bg-black/80" style="z-index: 1;" @click="open = false"></div>

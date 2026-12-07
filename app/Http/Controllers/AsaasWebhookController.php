@@ -216,7 +216,7 @@ class AsaasWebhookController extends Controller
             }
         }
 
-        $expiresAt = $nextBillingAt ?: $confirmedAt->copy()->addDays(30);
+        $expiresAt = $nextBillingAt ?: $confirmedAt->copy()->addDays(\App\Support\ApexPlans::periodDays($subscription->plan_id));
 
         $transaction->update([
             'asaas_payment_id' => $payment['id'] ?? $transaction->asaas_payment_id,

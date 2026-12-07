@@ -106,9 +106,10 @@
                             </div>
 
                             <div>
-                                <label class="block text-sm font-medium text-zinc-300 mb-1.5">Telefone *</label>
+                                <label class="block text-sm font-medium text-zinc-300 mb-1.5">Celular com WhatsApp *</label>
                                 <input type="text" name="phone" id="phone_input" value="{{ old('phone') }}" required maxlength="15" placeholder="(00) 00000-0000"
                                     class="w-full rounded-lg bg-zinc-800/80 border border-white/10 px-4 py-2.5 text-white placeholder-zinc-500 focus:border-teal-500 focus:ring-1 focus:ring-teal-500 outline-none transition @error('phone') border-red-500 @enderror">
+                                <p class="mt-1 text-xs text-zinc-500">Use o número do seu WhatsApp. É por ele que o assessor Apex te reconhece.</p>
                                 @error('phone')<p class="mt-1 text-xs text-red-400">{{ $message }}</p>@enderror
                             </div>
 
@@ -276,7 +277,7 @@
                                     <p class="font-semibold text-emerald-300">{{ $trialDays }} dias gratis para novos usuarios</p>
                                     <p class="mt-1 text-emerald-200/80">
                                         Cadastre seu cartao agora e tenha <strong>{{ $trialDays }} dias de acesso gratuito</strong>.<br>
-                                        Apos esse periodo, a cobranca de <strong>R$ {{ number_format($plan['price'], 2, ',', '.') }}/mes</strong> inicia automaticamente. Cancele quando quiser.
+                                        Apos esse periodo, a cobranca de <strong>R$ {{ number_format($plan['price'], 2, ',', '.') }}{{ $plan['period_label'] ?? '/mês' }}</strong> inicia automaticamente. Cancele quando quiser.
                                     </p>
                                 </div>
                             </div>
@@ -336,7 +337,7 @@
                         </div>
                         <div>
                             <p class="font-semibold text-white">{{ $plan['name'] }}</p>
-                            <p class="text-sm text-zinc-400">Ate {{ number_format($plan['max_students']) }} alunos</p>
+                            <p class="text-sm text-zinc-400">{{ $plan['students_label'] ?? 'Alunos ilimitados' }}</p>
                         </div>
                     </div>
 
@@ -368,7 +369,7 @@
                         </div>
                         <div class="flex justify-between items-center mb-4">
                             <span class="text-zinc-400 text-sm">A partir do fim do trial</span>
-                            <span class="text-lg font-bold text-white">R$ {{ number_format($plan['price'], 2, ',', '.') }}/mes</span>
+                            <span class="text-lg font-bold text-white">R$ {{ number_format($plan['price'], 2, ',', '.') }}{{ $plan['period_label'] ?? '/mês' }}</span>
                         </div>
                         <div class="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-3 text-center">
                             <span class="text-sm font-semibold text-emerald-300">{{ $trialDays }} dias gratis incluidos</span>

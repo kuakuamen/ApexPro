@@ -188,10 +188,10 @@
                                 @if(isset($day['exercises']))
                                     @foreach($day['exercises'] as $exercise)
                                         <tr class="hover:bg-gray-700/20 transition-colors">
-                                            <td class="px-5 py-3 font-medium text-gray-200">{{ $exercise['name'] }}</td>
-                                            <td class="px-5 py-3 text-center text-indigo-300 font-bold">{{ $exercise['sets'] }}</td>
-                                            <td class="px-5 py-3 text-center text-gray-300">{{ $exercise['reps'] }}</td>
-                                            <td class="px-5 py-3 text-gray-500 italic">{{ $exercise['notes'] ?? '-' }}</td>
+                                            <td class="px-5 py-3 font-medium text-gray-200">{{ $exercise['name'] ?? '' }}</td>
+                                            <td class="px-5 py-3 text-center text-indigo-300 font-bold">{{ $exercise['sets'] ?? '' }}</td>
+                                            <td class="px-5 py-3 text-center text-gray-300">{{ $exercise['reps'] ?? '' }}{{ ($exercise['exercise_type'] ?? '') === 'seconds' ? ' seg' : '' }}{{ !empty($exercise['load']) ? ' · ' . $exercise['load'] . ' kg' : '' }}</td>
+                                            <td class="px-5 py-3 text-gray-500 italic">{{ ($exercise['observation'] ?? null) ?: ($exercise['notes'] ?? null) ?: '-' }}</td>
                                         </tr>
                                     @endforeach
                                 @endif

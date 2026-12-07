@@ -1,429 +1,373 @@
-{{-- tailwind-safelist: bg-indigo-500/15 border-indigo-500/30 text-indigo-300 bg-indigo-500/30 text-indigo-200 hover:bg-indigo-500/20 hover:border-indigo-500/50 --}}
 @extends('layouts.app')
+@section('title', 'Pagamentos')
+@section('theme', 'light')
 
 @section('content')
-<div class="py-6 space-y-5" x-data="{
-    showForm: false,
-    confirmReverse: null,
-    confirmPay: null,
-    payMethod: '',
-    discountType: 'value',
-    discountInput: '',
-    originalAmount: 0,
-    get discountAmount() {
-        const d = parseFloat(this.discountInput) || 0;
-        if (this.discountType === 'percent') return Math.min(d, 100) / 100 * this.originalAmount;
-        return Math.min(d, this.originalAmount);
-    },
-    get finalAmount() {
-        return Math.max(0, this.originalAmount - this.discountAmount);
-    },
-    openPayModal(id, amount) {
-        this.confirmPay = id;
-        this.payMethod = '';
-        this.discountInput = '';
-        this.discountType = 'value';
-        this.originalAmount = parseFloat(amount);
-    }
-}">
-    @include('personal.financial._nav', ['activeTab' => 'payments'])
+@php
+    $brl = fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
+    $methods = ['pix' => 'Pix', 'cartao' => 'Cartão', 'dinheiro' => 'Dinheiro', 'outro' => 'Outro'];
+    $today = now()->startOfDay();
+    $first = fn ($name) => \Illuminate\Support\Str::of((string) $name)->explode(' ')->first();
+    $monthName = fn (string $ym) => \Illuminate\Support\Str::ucfirst(\Illuminate\Support\Carbon::createFromFormat('Y-m-d', $ym . '-01')->translatedFormat('F/Y'));
+    $wa = function ($p) use ($brl, $first, $today, $personalName) {
+        $digits = preg_replace('/\D/', '', (string) $p->student?->phone);
+        if (strlen($digits) < 10) return null;
+        if (strlen($digits) <= 11) $digits = '55' . $digits;
+        $what = $p->studentPlan?->financialPlan ? 'a mensalidade (' . $p->studentPlan->financialPlan->name . ')' : ($p->notes ? '"' . $p->notes . '"' : 'o pagamento');
+        $when = $p->due_date->lt($today) ? 'venceu em ' . $p->due_date->format('d/m') : ($p->due_date->isSameDay($today) ? 'vence hoje' : 'vence em ' . $p->due_date->format('d/m'));
+        $msg = "Oi, {$first($p->student?->name)}! Tudo bem? Passando para lembrar que {$what} de {$brl($p->amount)} {$when}. Quando acertar, me avisa por aqui. Obrigado! — {$first($personalName)}";
 
-    {{-- Header --}}
-    <div class="flex items-center justify-between">
-        <h1 class="text-xl font-bold text-slate-100">Pagamentos</h1>
-        <button @click="showForm = !showForm"
-                class="flex items-center gap-2 px-4 py-2 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 rounded-xl text-emerald-300 text-sm font-medium transition-all">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-            Registrar Pagamento
+        return 'https://wa.me/' . $digits . '?text=' . rawurlencode($msg);
+    };
+    $dueTxt = function ($d) use ($today) {
+        $n = (int) $today->diffInDays($d->copy()->startOfDay(), false);
+        return match (true) { $n < -1 => 'há ' . abs($n) . ' dias', $n === -1 => 'ontem', $n === 0 => 'hoje', $n === 1 => 'amanhã', default => 'em ' . $n . ' dias' };
+    };
+    $markUrl = route('personal.financial.payments.mark-paid', '__ID__');
+    $revUrl = route('personal.financial.payments.reverse', '__ID__');
+    $showForm = $errors->any() && old('student_id') !== null;
+@endphp
+<style>
+    .pg { color: #14141c; display: flex; flex-direction: column; gap: 18px; padding-bottom: 30px; }
+    .pg-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+    .pg-top h1 { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+    .pg-top p { font-size: 14px; color: #6b6b80; margin-top: 2px; }
+    .pg-btn { display: inline-flex; align-items: center; gap: 7px; padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 700; border: 1px solid #ececf3; color: #3b3b4f; background: #fff; transition: .12s; white-space: nowrap; }
+    .pg-btn:hover { border-color: #c4b5fd; background: #faf8ff; }
+    .pg-btn.pri { border: 0; color: #fff; background: linear-gradient(135deg, #22d3ee, #a855f7); box-shadow: 0 8px 20px -10px rgba(139,92,246,.6); }
+    .pg-btn.pri:hover { filter: brightness(1.05); }
+    .pg-btn svg { width: 16px; height: 16px; }
+    .pg-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .pg-kpi { display: block; background: #fff; border: 1px solid #ececf3; border-radius: 20px; padding: 18px 20px; box-shadow: 0 1px 2px rgba(20,20,40,.04), 0 10px 30px -18px rgba(20,20,40,.18); transition: .12s; }
+    .pg-kpi:hover { border-color: #ddd6fe; }
+    .pg-kpi small { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #6b6b80; }
+    .pg-kpi small i { width: 8px; height: 8px; border-radius: 50%; }
+    .pg-kpi b { display: block; font-size: 28px; font-weight: 800; letter-spacing: -.02em; margin-top: 6px; }
+    .pg-kpi span { font-size: 13px; color: #6b6b80; }
+    .pg-kpi.alert { border-color: #fecdd3; background: linear-gradient(180deg, #fff, #fff5f6); }
+    .pg-kpi.alert b { color: #e11d48; }
+    .pg-card { background: #fff; border: 1px solid #ececf3; border-radius: 20px; box-shadow: 0 1px 2px rgba(20,20,40,.04), 0 10px 30px -18px rgba(20,20,40,.18); }
+    .pg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid #f1f1f6; }
+    .pg-tabs { display: inline-flex; padding: 4px; border-radius: 13px; background: #f3f3f8; gap: 2px; }
+    .pg-tabs a { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 10px; font-size: 13.5px; font-weight: 700; color: #6b6b80; }
+    .pg-tabs a.on { background: #fff; color: #14141c; box-shadow: 0 1px 3px rgba(20,20,40,.1); }
+    .pg-tabs a em { font-style: normal; font-size: 11.5px; padding: 1px 7px; border-radius: 99px; background: #e9e9f1; color: #4b4b63; }
+    .pg-tabs a.on.red em { background: #ffe4e6; color: #be123c; }
+    .pg-search { flex: 1; min-width: 200px; position: relative; }
+    .pg-search input { width: 100%; border: 1px solid #ececf3; background: #f7f7fb; border-radius: 12px; padding: 9px 12px 9px 36px; font-size: 14px; }
+    .pg-search input:focus { outline: none; border-color: #c4b5fd; background: #fff; box-shadow: 0 0 0 3px rgba(139, 92, 246, .12); }
+    .pg-search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: #9a9ab0; }
+    .pg-month { border: 1px solid #ececf3; background: #f7f7fb; border-radius: 12px; padding: 9px 32px 9px 12px; font-size: 13.5px; font-weight: 700; color: #14141c; }
+    .pg-sum { padding: 10px 18px; font-size: 13px; color: #6b6b80; border-bottom: 1px solid #f1f1f6; }
+    .pg-sum b { color: #14141c; }
+    .pg-row { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 13px 18px; border-bottom: 1px solid #f1f1f6; }
+    .pg-row:last-child { border-bottom: 0; }
+    .pg-row:hover { background: #fbfbfe; }
+    .pg-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .pg-av { width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0; object-fit: cover; display: grid; place-items: center; font-weight: 800; color: #fff; background: linear-gradient(135deg, #22d3ee, #a855f7); }
+    .pg-who a { font-weight: 700; font-size: 14.5px; color: #14141c; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pg-who a:hover { color: #6d28d9; }
+    .pg-who small { display: block; font-size: 12.5px; color: #6b6b80; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pg-amt { font-weight: 800; font-size: 15px; }
+    .pg-amt small { display: block; margin-top: 3px; }
+    .pg-amt s { color: #9a9ab0; font-weight: 600; font-size: 12px; margin-left: 4px; }
+    .pg-due { font-size: 13.5px; font-weight: 600; }
+    .pg-due small { display: block; font-size: 12px; font-weight: 700; color: #6b6b80; }
+    .pg-due.late small { color: #e11d48; }
+    .pg-due.soon small { color: #b45309; }
+    .pg-act { display: flex; gap: 6px; justify-content: flex-end; }
+    .pg-act button, .pg-act a { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; border: 1px solid #ececf3; color: #3b3b4f; background: #fff; white-space: nowrap; }
+    .pg-act .ok { border: 0; color: #fff; background: #10b981; }
+    .pg-act .ok:hover { background: #059669; }
+    .pg-act .wa { color: #047857; border-color: #bbf7d0; }
+    .pg-act .wa:hover { background: #f0fdf4; }
+    .pg-act .rev { color: #9a3412; border-color: #fed7aa; }
+    .pg-act .rev:hover { background: #fff7ed; }
+    .pg-act svg { width: 15px; height: 15px; }
+    .pg-pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 700; background: #f1f1f6; color: #4b4b63; }
+    .pg-pill.pix { background: #ecfeff; color: #0e7490; }
+    .pg-pill.cartao { background: #f5f3ff; color: #6d28d9; }
+    .pg-pill.dinheiro { background: #f0fdf4; color: #047857; }
+    .pg-empty { text-align: center; padding: 46px 20px; color: #6b6b80; font-size: 14px; }
+    .pg-empty b { display: block; color: #14141c; font-size: 16px; margin-bottom: 4px; }
+    .pg-pages { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; font-size: 13px; color: #6b6b80; border-top: 1px solid #f1f1f6; }
+    .pg-pages a { font-weight: 700; color: #6d28d9; }
+    .pg-pages span.off { color: #c4c4d4; font-weight: 700; }
+    .pg-modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(20,20,40,.45); }
+    .pg-box { width: 100%; max-width: 440px; background: #fff; border-radius: 22px; padding: 22px; box-shadow: 0 30px 80px -20px rgba(20,20,40,.45); max-height: 92vh; overflow-y: auto; color: #14141c; }
+    .pg-box.wide { max-width: 520px; }
+    .pg-box h3 { font-size: 18px; font-weight: 800; }
+    .pg-box .sub { font-size: 13.5px; color: #6b6b80; margin: 3px 0 16px; }
+    .pg-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .pg-opts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pg-opts button { padding: 10px 6px; border: 1px solid #ececf3; border-radius: 12px; font-size: 13.5px; font-weight: 700; color: #4b4b63; background: #fff; }
+    .pg-opts button.on { border-color: #8b5cf6; background: #f5f3ff; color: #5b21b6; box-shadow: 0 0 0 2px rgba(139,92,246,.12); }
+    .pg-lbl { display: block; font-size: 12.5px; font-weight: 700; color: #4b4b63; margin: 14px 0 6px; }
+    .pg-in { width: 100%; border: 1px solid #e2e2ea; border-radius: 12px; padding: 10px 12px; font-size: 14px; background: #fff; color: #14141c; }
+    .pg-in:focus { outline: none; border-color: #c4b5fd; box-shadow: 0 0 0 3px rgba(139, 92, 246, .12); }
+    .pg-disc { display: flex; gap: 8px; }
+    .pg-disc .pg-opts { flex-shrink: 0; grid-template-columns: repeat(2, 48px); }
+    .pg-total { margin-top: 16px; padding: 12px 14px; border-radius: 14px; background: linear-gradient(135deg, #ecfeff, #f5f3ff); border: 1px solid #e4dcfd; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
+    .pg-total b { font-size: 18px; font-weight: 800; }
+    .pg-hint { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: #fffbeb; border: 1px solid #fde68a; font-size: 13px; color: #92400e; }
+    .pg-hint button { font-weight: 800; color: #6d28d9; text-decoration: underline; }
+    .pg-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+    .pg-err { margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; background: #fff1f2; border: 1px solid #fecdd3; color: #9f1239; font-size: 13px; }
+    @media (max-width: 900px) {
+        .pg-kpis { grid-template-columns: 1fr; }
+        .pg-row { grid-template-columns: minmax(0, 1fr) auto; }
+        .pg-row .pg-act { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }
+    }
+</style>
+
+<div class="pg" x-data="{
+        pay: null, method: 'pix', dType: 'value', dVal: '',
+        rev: null,
+        form: @js($showForm),
+        students: @js($studentsJs),
+        st: @js(old('student_id') ? (int) old('student_id') : null),
+        amount: @js(old('amount', '')),
+        paid: @js(old('paid', '1')),
+        fMethod: @js(old('payment_method') ?: 'pix'),
+        notes: @js(old('notes', '')),
+        brl(v) { return 'R$ ' + (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
+        get disc() { const d = parseFloat(String(this.dVal).replace(',', '.')) || 0; if (!this.pay) return 0; return this.dType === 'percent' ? Math.min(d, 100) / 100 * this.pay.amount : Math.min(d, this.pay.amount); },
+        get student() { return this.students.find(s => s.id === this.st) || null; },
+        openPay(p) { this.pay = p; this.method = 'pix'; this.dType = 'value'; this.dVal = ''; },
+        payOpen() { const o = this.student.open; this.form = false; this.openPay({ id: o.id, amount: o.amount, name: this.student.name, what: 'Mensalidade · vence ' + o.due }); },
+    }" @keydown.escape.window="pay = null; rev = null; form = false">
+    @include('personal.financial._nav', ['activeTab' => 'payments', 'light' => true])
+
+    <div class="pg-top">
+        <div>
+            <h1>Pagamentos</h1>
+            <p>Dê baixa, cobre pelo WhatsApp e lance cobranças avulsas.</p>
+        </div>
+        <button type="button" class="pg-btn pri" style="margin-left:auto" @click="form = true">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M12 5v14m-7-7h14"/></svg>
+            Registrar pagamento
         </button>
     </div>
 
-    {{-- Formulário novo pagamento --}}
-    <div x-show="showForm" x-cloak class="bg-[#0f1a2e]/80 border border-slate-700/50 rounded-2xl p-5">
-        <h3 class="text-sm font-semibold text-slate-300 mb-4">Registrar Novo Pagamento</h3>
-        @if($errors->any())
-            <div class="bg-red-500/10 border border-red-500/30 text-red-300 px-4 py-3 rounded-xl text-sm mb-4 space-y-1">
-                @foreach($errors->all() as $e)<p>• {{ $e }}</p>@endforeach
-            </div>
-        @endif
-        <form method="POST" action="{{ route('personal.financial.payments.store') }}"
-              class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
-              x-data="{ status: '{{ old('status','pending') }}' }">
-            @csrf
-            <script>window._fmActivePlans = {!! json_encode($studentPlansActive->map(fn($sp) => ['id' => $sp->id, 'label' => $sp->student->name . ' — ' . $sp->financialPlan->name])->values()) !!};</script>
-            <div x-data="{
-                    open: false,
-                    search: '',
-                    selectedId: '{{ old('student_plan_id') }}',
-                    selectedLabel: '',
-                    plans: window._fmActivePlans,
-                    get filtered() {
-                        if (!this.search) return this.plans;
-                        const q = this.search.toLowerCase();
-                        return this.plans.filter(p => p.label.toLowerCase().includes(q));
-                    },
-                    select(p) { this.selectedId = p.id; this.selectedLabel = p.label; this.search = ''; this.open = false; },
-                    init() { const found = this.plans.find(p => p.id == this.selectedId); if (found) this.selectedLabel = found.label; }
-                }" @click.outside="open = false">
-                <label class="block text-xs text-slate-400 mb-1.5">Vínculo Aluno/Plano *</label>
-                <input type="hidden" name="student_plan_id" :value="selectedId" required>
-                <div class="relative">
-                    <button type="button" @click="open = !open"
-                        :class="!selectedId ? 'text-slate-500' : 'text-slate-100'"
-                        class="w-full bg-slate-800/60 border border-slate-700/50 rounded-xl px-3 py-2.5 text-sm text-left flex items-center justify-between focus:outline-none focus:ring-2 focus:ring-emerald-500/50 transition-colors">
-                        <span class="truncate" x-text="selectedLabel || 'Selecione'"></span>
-                        <svg class="w-4 h-4 text-slate-400 shrink-0 ml-1 transition-transform" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                    </button>
-                    <div x-show="open" x-cloak class="absolute z-20 mt-1 w-full bg-[#0f1a2e] border border-slate-700/60 rounded-xl shadow-2xl overflow-hidden">
-                        <div class="p-2 border-b border-slate-700/40">
-                            <input type="text" x-model="search" @click.stop x-ref="planInput"
-                                x-init="$watch('open', v => v && $nextTick(() => $refs.planInput.focus()))"
-                                placeholder="Buscar..."
-                                class="w-full bg-slate-800/80 border border-slate-700/50 rounded-lg px-3 py-1.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
-                        </div>
-                        <ul class="max-h-40 overflow-y-auto">
-                            <template x-if="filtered.length === 0"><li class="px-4 py-3 text-sm text-slate-500 text-center">Nenhum resultado</li></template>
-                            <template x-for="p in filtered" :key="p.id">
-                                <li @click="select(p)" :class="selectedId == p.id ? 'bg-emerald-600/20 text-emerald-300' : 'text-slate-200 hover:bg-slate-700/50'"
-                                    class="px-4 py-2.5 text-sm cursor-pointer transition-colors" x-text="p.label"></li>
-                            </template>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-            <div>
-                <label class="block text-xs text-slate-400 mb-1.5">Valor (R$) *</label>
-                <input type="number" name="amount" value="{{ old('amount') }}" min="0" step="0.01" required
-                    class="w-full bg-slate-800/60 border border-slate-700/50 rounded-xl px-3 py-2.5 text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
-            </div>
-            <div>
-                <label class="block text-xs text-slate-400 mb-1.5">Data Vencimento *</label>
-                <input type="date" name="due_date" value="{{ old('due_date', now()->format('Y-m-d')) }}" required
-                    class="w-full bg-slate-800/60 border border-slate-700/50 rounded-xl px-3 py-2.5 text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
-            </div>
-            <div x-data="{
-                    open: false,
-                    options: [
-                        {value:'pending', label:'Pendente'},
-                        {value:'paid',    label:'Pago'},
-                        {value:'overdue', label:'Atrasado'}
-                    ]
-                }" @click.outside="open = false">
-                <label class="block text-xs text-slate-400 mb-1.5">Status *</label>
-                <input type="hidden" name="status" :value="$parent.status">
-                <div class="relative">
-                    <button type="button" @click="open = !open"
-                        class="w-full bg-slate-800/60 border border-slate-700/50 rounded-xl px-3 py-2.5 text-sm text-slate-100 text-left flex items-center justify-between focus:outline-none focus:ring-2 focus:ring-emerald-500/50 transition-colors">
-                        <span x-text="options.find(o => o.value === $parent.status)?.label ?? 'Pendente'"></span>
-                        <svg class="w-4 h-4 text-slate-400 shrink-0 transition-transform" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                    </button>
-                    <div x-show="open" x-cloak class="absolute z-20 mt-1 w-full bg-[#0f1a2e] border border-slate-700/60 rounded-xl shadow-2xl overflow-hidden">
-                        <ul>
-                            <template x-for="o in options" :key="o.value">
-                                <li @click="$parent.status = o.value; open = false"
-                                    :class="$parent.status === o.value ? 'bg-emerald-600/20 text-emerald-300' : 'text-slate-200 hover:bg-slate-700/50'"
-                                    class="px-4 py-2.5 text-sm cursor-pointer transition-colors" x-text="o.label"></li>
-                            </template>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-            <div x-show="status === 'paid'" x-cloak>
-                <label class="block text-xs text-slate-400 mb-1.5">Data do Pagamento</label>
-                <input type="date" name="paid_at" value="{{ old('paid_at', now()->format('Y-m-d')) }}"
-                    class="w-full bg-slate-800/60 border border-slate-700/50 rounded-xl px-3 py-2.5 text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
-            </div>
-            <div class="sm:col-span-2 lg:col-span-3">
-                <label class="block text-xs text-slate-400 mb-1.5">Observações</label>
-                <input type="text" name="notes" value="{{ old('notes') }}" placeholder="Opcional"
-                    class="w-full bg-slate-800/60 border border-slate-700/50 rounded-xl px-3 py-2.5 text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
-            </div>
-            <div class="sm:col-span-2 lg:col-span-3 flex justify-end gap-3">
-                <button type="button" @click="showForm = false" class="px-4 py-2 rounded-xl text-sm text-slate-400 hover:text-slate-200">Cancelar</button>
-                <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-medium">Registrar</button>
-            </div>
-        </form>
+    <div class="pg-kpis">
+        <a href="{{ route('personal.financial.payments', ['tab' => 'overdue']) }}" class="pg-kpi {{ $overdueSum > 0 ? 'alert' : '' }}">
+            <small><i style="background:#f43f5e"></i>Vencido</small>
+            <b>{{ $brl($overdueSum) }}</b>
+            <span>{{ $overdueStudents ? $overdueStudents . ' ' . ($overdueStudents === 1 ? 'aluno devendo' : 'alunos devendo') : 'Ninguém devendo' }}</span>
+        </a>
+        <a href="{{ route('personal.financial.payments', ['tab' => 'upcoming']) }}" class="pg-kpi">
+            <small><i style="background:#f59e0b"></i>Vence em 7 dias</small>
+            <b>{{ $brl($weekSum) }}</b>
+            <span>{{ $weekCount }} {{ $weekCount === 1 ? 'cobrança' : 'cobranças' }}</span>
+        </a>
+        <a href="{{ route('personal.financial.payments', ['tab' => 'paid']) }}" class="pg-kpi">
+            <small><i style="background:#10b981"></i>Recebido em {{ \Illuminate\Support\Str::lower(now()->translatedFormat('F')) }}</small>
+            <b style="color:#047857">{{ $brl($receivedMonth) }}</b>
+            <span>{{ $receivedMonthCount }} {{ $receivedMonthCount === 1 ? 'pagamento' : 'pagamentos' }}</span>
+        </a>
     </div>
 
-    {{-- Busca + Abas --}}
-    <div class="space-y-3">
-        {{-- Campo de busca por aluno --}}
-        <form method="GET" action="{{ route('personal.financial.payments') }}"
-              id="searchForm" x-data="{ q: '{{ request('search') }}' }">
-            <input type="hidden" name="tab" value="{{ $tab }}">
-            <div class="relative">
-                <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none"
-                     fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                          d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                </svg>
-                <input type="text" name="search" x-model="q"
-                       x-on:input.debounce.500ms="$el.closest('form').submit()"
-                       placeholder="Buscar aluno por nome..."
-                       value="{{ request('search') }}"
-                       autocomplete="off"
-                       class="w-full bg-slate-800/60 border border-slate-700/50 rounded-xl pl-9 pr-10 py-2.5 text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/30">
-                @if(request('search'))
-                <a href="{{ route('personal.financial.payments', ['tab' => $tab]) }}"
-                   class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                    </svg>
-                </a>
-                @endif
-            </div>
-        </form>
+    <div class="pg-card">
+        <div class="pg-bar">
+            <nav class="pg-tabs">
+                <a href="{{ route('personal.financial.payments', array_merge(request()->only('search'), ['tab' => 'overdue'])) }}" class="{{ $tab === 'overdue' ? 'on red' : '' }}">Vencidos <em>{{ $countOverdue }}</em></a>
+                <a href="{{ route('personal.financial.payments', array_merge(request()->only('search'), ['tab' => 'upcoming'])) }}" class="{{ $tab === 'upcoming' ? 'on' : '' }}">A vencer <em>{{ $countUpcoming }}</em></a>
+                <a href="{{ route('personal.financial.payments', array_merge(request()->only('search'), ['tab' => 'paid'])) }}" class="{{ $tab === 'paid' ? 'on' : '' }}">Pagos</a>
+            </nav>
+            <form method="GET" action="{{ route('personal.financial.payments') }}" class="pg-search">
+                <input type="hidden" name="tab" value="{{ $tab }}">
+                @if($tab === 'paid')<input type="hidden" name="mes" value="{{ $mes }}">@endif
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                <input type="search" name="search" value="{{ request('search') }}" placeholder="Buscar aluno pelo nome…" aria-label="Buscar aluno">
+            </form>
+            @if($tab === 'paid')
+                <select class="pg-month" aria-label="Mês" onchange="location = @js(route('personal.financial.payments', array_merge(request()->only('search'), ['tab' => 'paid']))) + '&mes=' + this.value">
+                    @foreach($paidMonths as $m)
+                        <option value="{{ $m }}" @selected($mes === $m)>{{ $monthName($m) }}</option>
+                    @endforeach
+                    <option value="todos" @selected($mes === 'todos')>Todos os meses</option>
+                </select>
+            @endif
+        </div>
 
-        {{-- Abas --}}
-        <div class="flex gap-1 bg-[#0a1120]/60 border border-slate-700/50 rounded-2xl p-1 overflow-x-auto" style="scrollbar-width:none;-ms-overflow-style:none;">
+        @if($payments->total() > 0)
+            <div class="pg-sum">
+                @if($tab === 'overdue') <b>{{ $payments->total() }}</b> {{ $payments->total() === 1 ? 'cobrança vencida' : 'cobranças vencidas' }} · total <b>{{ $brl($listTotal) }}</b>
+                @elseif($tab === 'upcoming') <b>{{ $payments->total() }}</b> {{ $payments->total() === 1 ? 'cobrança' : 'cobranças' }} a vencer · total <b>{{ $brl($listTotal) }}</b>
+                @else <b>{{ $payments->total() }}</b> {{ $payments->total() === 1 ? 'pagamento' : 'pagamentos' }} {{ $mes === 'todos' ? 'no total' : 'em ' . \Illuminate\Support\Str::lower($monthName($mes)) }} · <b>{{ $brl($listTotal) }}</b>
+                @endif
+                @if(request('search')) · busca: “{{ request('search') }}” <a href="{{ route('personal.financial.payments', ['tab' => $tab]) }}" style="color:#6d28d9;font-weight:700">limpar</a>@endif
+            </div>
+        @endif
+
+        @forelse($payments as $p)
             @php
-                $tabs = [
-                    ['key' => 'pending',     'label' => 'Pendentes',      'count' => $countPending,    'color' => 'yellow',  'title' => 'Vencem em até 7 dias'],
-                    ['key' => 'all_pending', 'label' => 'Pendências Futuras','count' => $countAllPending, 'color' => 'indigo',  'title' => 'Todos os pagamentos em aberto'],
-                    ['key' => 'overdue',     'label' => 'Vencidos',       'count' => $countOverdue,    'color' => 'red',     'title' => 'Prazo expirado'],
-                    ['key' => 'paid',        'label' => 'Pagos',          'count' => $countPaid,       'color' => 'emerald', 'title' => 'Pagamentos confirmados'],
-                ];
+                $late = $p->status === 'overdue' || ($p->status === 'pending' && $p->due_date->lt($today));
+                $what = $p->studentPlan?->financialPlan?->name ?? ($p->student_plan_id === null ? 'Avulso' . ($p->notes ? ' · ' . $p->notes : '') : '—');
+                $link = $wa($p);
+                $photo = $p->student?->profile_photo_url;
             @endphp
-            @foreach($tabs as $t)
-            @php $isActive = $tab === $t['key']; @endphp
-            <a href="{{ route('personal.financial.payments', array_merge(request()->only('search'), ['tab' => $t['key']])) }}"
-               title="{{ $t['title'] }}"
-               class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all duration-150 flex-shrink-0
-                      {{ $isActive
-                           ? 'bg-' . $t['color'] . '-500/15 border border-' . $t['color'] . '-500/30 text-' . $t['color'] . '-300'
-                           : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700/50' }}">
-                {{ $t['label'] }}
-                @if($t['count'] > 0)
-                <span class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-xs font-bold
-                             {{ $isActive ? 'bg-' . $t['color'] . '-500/30 text-' . $t['color'] . '-200' : 'bg-slate-700 text-slate-300' }}">
-                    {{ $t['count'] }}
-                </span>
+            <div class="pg-row">
+                <div class="pg-who">
+                    @if($photo)<img class="pg-av" src="{{ $photo }}" alt="">@else<span class="pg-av">{{ mb_substr($p->student?->name ?? '?', 0, 1) }}</span>@endif
+                    <div style="min-width:0">
+                        <a href="{{ $p->student ? route('personal.students.show', ['student' => $p->student, 'aba' => 'plano']) : '#' }}">{{ $p->student?->name ?? 'Aluno removido' }}</a>
+                        <small>{{ $what }}</small>
+                    </div>
+                </div>
+                <div class="pg-amt">
+                    {{ $brl($p->amount) }}
+                    @if($p->status === 'paid' && $p->original_amount && (float) $p->original_amount > (float) $p->amount)<s>{{ $brl($p->original_amount) }}</s>@endif
+                    @if($p->status === 'paid' && $p->payment_method)<small><span class="pg-pill {{ $p->payment_method }}">{{ $methods[$p->payment_method] ?? $p->payment_method }}</span></small>@endif
+                </div>
+                @if($p->status === 'paid')
+                    <div class="pg-due">{{ $p->paid_at?->format('d/m/Y') }}<small>pago · vencia {{ $p->due_date->format('d/m') }}</small></div>
+                @else
+                    @php $soon = ! $late && $p->due_date->lte($today->copy()->addDays(3)); @endphp
+                    <div class="pg-due {{ $late ? 'late' : ($soon ? 'soon' : '') }}">{{ $p->due_date->format('d/m/Y') }}<small>{{ $late ? 'venceu ' : 'vence ' }}{{ $dueTxt($p->due_date) }}</small></div>
                 @endif
-            </a>
-            @endforeach
-        </div>
-    </div>
-
-    {{-- Tabela --}}
-    <div class="bg-[#0f1a2e]/80 border border-slate-700/50 rounded-2xl overflow-hidden">
-        @if($payments->isEmpty())
-            <div class="p-12 text-center">
-                <p class="text-slate-400 text-sm">
-                    @if($tab === 'pending') Nenhum pagamento com vencimento nos próximos 7 dias.
-                    @elseif($tab === 'all_pending') Nenhum pagamento pendente em aberto.
-                    @elseif($tab === 'overdue') Nenhum pagamento vencido.
-                    @else Nenhum pagamento registrado ainda.
+                <div class="pg-act">
+                    @if($p->status === 'paid')
+                        <button type="button" class="rev" @click="rev = @js(['id' => $p->id, 'name' => $p->student?->name, 'amount' => $brl($p->amount)])">Estornar</button>
+                    @else
+                        @if($link)
+                            <a class="wa" href="{{ $link }}" target="_blank" rel="noopener" title="Abre o WhatsApp com a mensagem pronta">
+                                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5 2.5 1 3 .8 3.6.7.6-.1 1.7-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1112 20.2z"/></svg>
+                                Cobrar
+                            </a>
+                        @endif
+                        <button type="button" class="ok" @click="openPay(@js(['id' => $p->id, 'amount' => (float) $p->amount, 'name' => $p->student?->name, 'what' => $what . ' · ' . ($late ? 'venceu ' : 'vence ') . $p->due_date->format('d/m')]))">Dar baixa</button>
                     @endif
-                    @if(request('search')) <br><span class="text-slate-500">Busca: "{{ request('search') }}"</span>@endif
-                </p>
+                </div>
             </div>
-        @else
-        <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-            <thead class="bg-slate-800/60 text-xs text-slate-400 uppercase tracking-wider">
-                <tr>
-                    <th class="px-5 py-3 text-left">Aluno</th>
-                    <th class="px-5 py-3 text-left">Plano</th>
-                    <th class="px-5 py-3 text-right">Valor</th>
-                    <th class="px-5 py-3 text-center">Vencimento</th>
-                    @if($tab === 'paid')
-                    <th class="px-5 py-3 text-center">Pago em</th>
-                    <th class="px-5 py-3 text-center">Forma</th>
-                    @endif
-                    <th class="px-5 py-3 text-center">Ação</th>                </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-700/40">
-                @foreach($payments as $payment)
-                @php
-                    $isLate = $tab === 'overdue';
-                @endphp
-                <tr class="{{ $isLate ? 'bg-red-500/5' : '' }} hover:bg-slate-800/30 transition-colors">
-                    <td class="px-5 py-3 font-medium {{ $isLate ? 'text-red-200' : 'text-slate-100' }}">
-                        {{ $payment->student->name }}
-                    </td>
-                    <td class="px-5 py-3 text-slate-300">{{ $payment->studentPlan?->financialPlan?->name ?? '—' }}</td>
-                    <td class="px-5 py-3 text-right font-semibold {{ $isLate ? 'text-red-400' : 'text-emerald-400' }}">
-                        R$ {{ number_format($payment->amount, 2, ',', '.') }}
-                    </td>
-                    <td class="px-5 py-3 text-center {{ $isLate ? 'text-red-300' : 'text-slate-300' }}">
-                        {{ $payment->due_date->format('d/m/Y') }}
-                        @if($isLate)
-                            <span class="block text-xs text-red-500 mt-0.5">{{ $payment->due_date->diffForHumans() }}</span>
-                        @endif
-                    </td>
-                    @if($tab === 'paid')
-                    <td class="px-5 py-3 text-center text-slate-400">
-                        {{ $payment->paid_at ? $payment->paid_at->format('d/m/Y') : '—' }}
-                    </td>
-                    <td class="px-5 py-3 text-center">
-                        @php
-                            $methodLabels = ['pix' => 'Pix', 'cartao' => 'Cartão', 'dinheiro' => 'Dinheiro', 'outro' => 'Outro'];
-                            $methodColors = ['pix' => 'cyan', 'cartao' => 'purple', 'dinheiro' => 'green', 'outro' => 'slate'];
-                            $m = $payment->payment_method;
-                        @endphp
-                        @if($m)
-                        <span class="px-2 py-0.5 rounded-full text-xs bg-{{ $methodColors[$m] ?? 'slate' }}-500/15 text-{{ $methodColors[$m] ?? 'slate' }}-300 border border-{{ $methodColors[$m] ?? 'slate' }}-500/25">
-                            {{ $methodLabels[$m] ?? $m }}
-                        </span>
-                        @else
-                        <span class="text-slate-500 text-xs">—</span>
-                        @endif
-                    </td>
-                    @endif
-                    <td class="px-5 py-3 text-center">
-                        @if($tab !== 'paid')
-                            <button type="button"
-                                    @click="openPayModal({{ $payment->id }}, {{ $payment->amount }})"
-                                    class="px-3 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/40 rounded-lg text-emerald-300 text-xs font-medium transition-all">
-                                Marcar Pago
-                            </button>                        @else
-                            {{-- Estornar --}}
-                            <button type="button"
-                                    @click="confirmReverse = {{ $payment->id }}"
-                                    class="px-3 py-1.5 bg-orange-600/20 hover:bg-orange-600/40 border border-orange-500/40 rounded-lg text-orange-300 text-xs font-medium transition-all">
-                                Estornar
-                            </button>
-                        @endif
-                    </td>
-                </tr>
-                @endforeach
-            </tbody>
-        </table>
-        </div>
-        <div class="px-5 py-4 border-t border-slate-700/40">{{ $payments->links() }}</div>
+        @empty
+            <div class="pg-empty">
+                @if(request('search'))
+                    <b>Nada encontrado para “{{ request('search') }}”</b>
+                    <a href="{{ route('personal.financial.payments', ['tab' => $tab]) }}" style="color:#6d28d9;font-weight:700">Limpar busca</a>
+                @elseif($tab === 'overdue')
+                    <b>Nenhum pagamento vencido</b>Todos os alunos estão em dia.
+                @elseif($tab === 'upcoming')
+                    <b>Nada a vencer</b>As próximas mensalidades aparecem aqui conforme os planos dos alunos.
+                @else
+                    <b>Nenhum pagamento {{ $mes === 'todos' ? 'registrado' : 'em ' . \Illuminate\Support\Str::lower($monthName($mes)) }}</b>
+                @endif
+            </div>
+        @endforelse
+
+        @if($payments->hasPages())
+            <div class="pg-pages">
+                @if($payments->onFirstPage())<span class="off">← Anteriores</span>@else<a href="{{ $payments->previousPageUrl() }}">← Anteriores</a>@endif
+                <span>Página {{ $payments->currentPage() }} de {{ $payments->lastPage() }}</span>
+                @if($payments->hasMorePages())<a href="{{ $payments->nextPageUrl() }}">Próximos →</a>@else<span class="off">Próximos →</span>@endif
+            </div>
         @endif
     </div>
 
-    {{-- Modal: Confirmar Pagamento --}}
-    <div x-show="confirmPay !== null" x-cloak
-         class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
-         @click.self="confirmPay = null">
-        <div class="bg-[#0f1a2e] border border-emerald-500/30 rounded-2xl p-6 w-full max-w-md mx-4 shadow-2xl">
-            {{-- Header --}}
-            <div class="flex items-center gap-3 mb-5">
-                <div class="w-10 h-10 rounded-full bg-emerald-500/15 flex items-center justify-center shrink-0">
-                    <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-                    </svg>
-                </div>
-                <div>
-                    <h3 class="text-slate-100 font-semibold">Confirmar Pagamento</h3>
-                    <p class="text-slate-400 text-xs mt-0.5">Selecione a forma e aplique desconto se necessário.</p>
-                </div>
-            </div>
+    {{-- Modal: dar baixa --}}
+    <div class="pg-modal" x-show="pay" x-cloak x-transition.opacity @click.self="pay = null">
+        <form class="pg-box" method="POST" :action="pay ? @js($markUrl).replace('__ID__', pay.id) : '#'">
+            @csrf @method('PATCH')
+            <input type="hidden" name="payment_method" :value="method">
+            <input type="hidden" name="discount_type" :value="dType">
+            <h3>Dar baixa</h3>
+            <p class="sub"><b x-text="pay && pay.name"></b> · <span x-text="pay && pay.what"></span></p>
 
-            {{-- Forma de Pagamento --}}
-            <p class="text-xs text-slate-400 mb-2 font-medium uppercase tracking-wide">Forma de pagamento *</p>
-            <div class="grid grid-cols-2 gap-2 mb-5">
-                @foreach([['pix','Pix','cyan','M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z'], ['cartao','Cartão','purple','M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z'], ['dinheiro','Dinheiro','green','M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z'], ['outro','Outro','slate','M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z']] as [$val,$label,$color,$icon])
-                <button type="button" @click="payMethod = '{{ $val }}'"
-                        :class="payMethod === '{{ $val }}' ? 'border-{{ $color }}-400 bg-{{ $color }}-500/20 text-{{ $color }}-200' : 'border-slate-700/60 text-slate-400 hover:border-slate-600 hover:text-slate-200'"
-                        class="flex items-center gap-2 px-3 py-2.5 border rounded-xl text-sm transition-all">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $icon }}"/></svg>
-                    {{ $label }}
-                </button>
+            <span class="pg-lbl" style="margin-top:0">Como pagou?</span>
+            <div class="pg-opts">
+                @foreach($methods as $k => $label)
+                    <button type="button" :class="method === '{{ $k }}' && 'on'" @click="method = '{{ $k }}'">{{ $label }}</button>
                 @endforeach
             </div>
 
-            {{-- Desconto (opcional) --}}
-            <div class="border border-slate-700/50 rounded-xl p-4 mb-5 space-y-3">
-                <div class="flex items-center justify-between">
-                    <p class="text-xs text-slate-400 font-medium uppercase tracking-wide">Desconto <span class="text-slate-600 normal-case">(opcional)</span></p>
-                    {{-- Toggle R$ / % --}}
-                    <div class="flex rounded-lg overflow-hidden border border-slate-700/50 text-xs">
-                        <button type="button" @click="discountType = 'value'"
-                                :class="discountType === 'value' ? 'bg-slate-600 text-white' : 'bg-slate-800/60 text-slate-400 hover:text-slate-200'"
-                                class="px-3 py-1 transition-all">R$</button>
-                        <button type="button" @click="discountType = 'percent'"
-                                :class="discountType === 'percent' ? 'bg-slate-600 text-white' : 'bg-slate-800/60 text-slate-400 hover:text-slate-200'"
-                                class="px-3 py-1 transition-all">%</button>
-                    </div>
+            <span class="pg-lbl">Desconto <span style="font-weight:500;color:#9a9ab0">(opcional)</span></span>
+            <div class="pg-disc">
+                <div class="pg-opts">
+                    <button type="button" :class="dType === 'value' && 'on'" @click="dType = 'value'">R$</button>
+                    <button type="button" :class="dType === 'percent' && 'on'" @click="dType = 'percent'">%</button>
                 </div>
-                <div class="relative">
-                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm pointer-events-none"
-                          x-text="discountType === 'value' ? 'R$' : '%'"></span>
-                    <input type="number" x-model="discountInput" min="0"
-                           :max="discountType === 'percent' ? 100 : originalAmount"
-                           step="0.01" placeholder="0,00"
-                           class="w-full bg-slate-800/60 border border-slate-700/50 rounded-xl pl-9 pr-3 py-2.5 text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
-                </div>
-                {{-- Resumo de valores --}}
-                <div class="grid grid-cols-3 gap-2 pt-1 text-center text-xs" x-show="originalAmount > 0">
-                    <div>
-                        <p class="text-slate-500 mb-0.5">Original</p>
-                        <p class="text-slate-300 font-medium" x-text="'R$ ' + originalAmount.toFixed(2).replace('.',',')"></p>
-                    </div>
-                    <div>
-                        <p class="text-slate-500 mb-0.5">Desconto</p>
-                        <p class="text-orange-300 font-medium" x-text="'- R$ ' + discountAmount.toFixed(2).replace('.',',')"></p>
-                    </div>
-                    <div>
-                        <p class="text-slate-500 mb-0.5">Total Pago</p>
-                        <p class="text-emerald-300 font-bold" x-text="'R$ ' + finalAmount.toFixed(2).replace('.',',')"></p>
-                    </div>
-                </div>
+                <input type="text" inputmode="decimal" name="discount_value" x-model="dVal" class="pg-in" placeholder="0">
             </div>
 
-            {{-- Ações --}}
-            <div class="flex gap-3 justify-end">
-                <button @click="confirmPay = null"
-                        class="px-4 py-2 rounded-xl text-sm text-slate-400 hover:text-slate-200 transition-colors">
-                    Cancelar
-                </button>
-                @foreach($payments as $payment)
-                <form method="POST" action="{{ route('personal.financial.payments.mark-paid', $payment) }}"
-                      x-show="confirmPay === {{ $payment->id }}" x-cloak>
-                    @csrf @method('PATCH')
-                    <input type="hidden" name="payment_method"  :value="payMethod">
-                    <input type="hidden" name="discount_type"   :value="discountInput > 0 ? discountType : ''">
-                    <input type="hidden" name="discount_value"  :value="discountInput > 0 ? discountInput : ''">
-                    <button type="submit"
-                            :disabled="!payMethod"
-                            :class="payMethod ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-slate-700 text-slate-500 cursor-not-allowed'"
-                            class="px-4 py-2 rounded-xl text-sm font-medium transition-all">
-                        Confirmar Pagamento
-                    </button>
-                </form>
-                @endforeach
+            <div class="pg-total">
+                <span>Valor recebido <s x-show="disc > 0" style="color:#9a9ab0;margin-left:4px" x-text="brl(pay && pay.amount)"></s></span>
+                <b x-text="brl(pay ? Math.max(0, pay.amount - disc) : 0)"></b>
             </div>
-        </div>
+            <p style="font-size:12.5px;color:#6b6b80;margin-top:10px">Se for mensalidade, o aluno é liberado e o próximo vencimento é lançado sozinho.</p>
+
+            <div class="pg-foot">
+                <button type="button" class="pg-btn" @click="pay = null">Cancelar</button>
+                <button type="submit" class="pg-btn pri">Confirmar pagamento</button>
+            </div>
+        </form>
     </div>
 
-    {{-- Modal: Confirmar Estorno --}}
-    <div x-show="confirmReverse !== null" x-cloak
-         class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
-         @click.self="confirmReverse = null">
-        <div class="bg-[#0f1a2e] border border-orange-500/30 rounded-2xl p-6 w-full max-w-sm mx-4 shadow-2xl">
-            <div class="flex items-center gap-3 mb-4">
-                <div class="w-10 h-10 rounded-full bg-orange-500/15 flex items-center justify-center">
-                    <svg class="w-5 h-5 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-                    </svg>
+    {{-- Modal: estornar --}}
+    <div class="pg-modal" x-show="rev" x-cloak x-transition.opacity @click.self="rev = null">
+        <form class="pg-box" method="POST" :action="rev ? @js($revUrl).replace('__ID__', rev.id) : '#'">
+            @csrf @method('PATCH')
+            <h3>Estornar pagamento?</h3>
+            <p class="sub"><b x-text="rev && rev.name"></b> · <span x-text="rev && rev.amount"></span></p>
+            <p style="font-size:13.5px;color:#3b3b4f">O pagamento volta a ficar em aberto (ou vencido, se a data já passou). Se era mensalidade, a próxima cobrança lançada na baixa é apagada.</p>
+            <div class="pg-foot">
+                <button type="button" class="pg-btn" @click="rev = null">Cancelar</button>
+                <button type="submit" class="pg-btn" style="color:#9a3412;border-color:#fed7aa">Estornar</button>
+            </div>
+        </form>
+    </div>
+
+    {{-- Modal: registrar pagamento / cobrança avulsa --}}
+    <div class="pg-modal" x-show="form" x-cloak x-transition.opacity @click.self="form = false">
+        <form class="pg-box wide" method="POST" action="{{ route('personal.financial.payments.store') }}">
+            @csrf
+            <input type="hidden" name="paid" :value="paid">
+            <input type="hidden" name="payment_method" :value="paid === '1' ? fMethod : ''">
+            <h3>Registrar pagamento</h3>
+            <p class="sub">Para aula avulsa, avaliação extra, material… As mensalidades dos planos já entram sozinhas.</p>
+            @if($showForm)
+                <div class="pg-err">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>
+            @endif
+
+            <label class="pg-lbl" style="margin-top:0">Aluno</label>
+            <select name="student_id" class="pg-in" x-model.number="st">
+                <option value="">Escolha o aluno…</option>
+                <template x-for="s in students" :key="s.id"><option :value="s.id" x-text="s.name" :selected="s.id === st"></option></template>
+            </select>
+            <div class="pg-hint" x-show="student && student.open" x-cloak>
+                <span x-text="student && student.open ? 'Este aluno tem mensalidade em aberto: ' + brl(student.open.amount) + ' (vence ' + student.open.due + ').' : ''"></span>
+                Se ele pagou a mensalidade, <button type="button" @click="payOpen()">dê baixa nela</button> em vez de lançar aqui.
+            </div>
+
+            <label class="pg-lbl">O que é?</label>
+            <input type="text" name="notes" x-model="notes" maxlength="120" class="pg-in" placeholder="Ex.: aula avulsa, avaliação física, elástico">
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                <div>
+                    <label class="pg-lbl">Valor</label>
+                    <input type="text" name="amount" x-model="amount" inputmode="decimal" class="pg-in" placeholder="0,00">
                 </div>
                 <div>
-                    <h3 class="text-slate-100 font-semibold">Estornar pagamento?</h3>
-                    <p class="text-slate-400 text-xs mt-0.5">Esta ação reverte o status para Pendente ou Vencido.</p>
+                    <label class="pg-lbl">Data</label>
+                    <input type="date" name="due_date" value="{{ old('due_date', now()->toDateString()) }}" class="pg-in">
                 </div>
             </div>
-            <div class="flex gap-3 justify-end mt-6">
-                <button @click="confirmReverse = null"
-                        class="px-4 py-2 rounded-xl text-sm text-slate-400 hover:text-slate-200 transition-colors">
-                    Cancelar
-                </button>
-                @foreach($payments as $payment)
-                @if($payment->status === 'paid')
-                <form method="POST" action="{{ route('personal.financial.payments.reverse', $payment) }}"
-                      x-show="confirmReverse === {{ $payment->id }}" x-cloak>
-                    @csrf @method('PATCH')
-                    <button type="submit"
-                            class="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-sm font-medium transition-all">
-                        Confirmar Estorno
-                    </button>
-                </form>
-                @endif
+
+            <span class="pg-lbl">Já pagou?</span>
+            <div class="pg-opts two">
+                <button type="button" :class="paid === '1' && 'on'" @click="paid = '1'">Sim, já pagou</button>
+                <button type="button" :class="paid === '0' && 'on'" @click="paid = '0'">Não, vai pagar</button>
+            </div>
+            <div class="pg-opts" style="margin-top:8px" x-show="paid === '1'">
+                @foreach($methods as $k => $label)
+                    <button type="button" :class="fMethod === '{{ $k }}' && 'on'" @click="fMethod = '{{ $k }}'">{{ $label }}</button>
                 @endforeach
             </div>
-        </div>
+
+            <div class="pg-foot">
+                <button type="button" class="pg-btn" @click="form = false">Cancelar</button>
+                <button type="submit" class="pg-btn pri" x-text="paid === '1' ? 'Registrar pagamento' : 'Lançar cobrança'">Registrar</button>
+            </div>
+        </form>
     </div>
 </div>
 @endsection

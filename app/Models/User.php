@@ -47,6 +47,13 @@ class User extends Authenticatable
         'mp_customer_id',
         'assessment_frequency',
         'profile_photo_path',
+        'brand_logo_path',
+        'pix_key',
+        'billing_digest',
+        'billing_digest_sent_on',
+        'inactivity_alert',
+        'workout_summary',
+        'workout_summary_sent_on',
         // 'injuries', 'medications', 'surgeries', 'availability_time', 'frequency' // Removidos conforme solicitado
     ];
 // ... (resto do arquivo igual)
@@ -76,6 +83,12 @@ class User extends Authenticatable
             'license_expires_at' => 'date',
             'subscription_expires_at' => 'datetime',
             'trial_ends_at'           => 'datetime',
+            'billing_digest'          => 'boolean',
+            'billing_digest_sent_on'  => 'date',
+            'inactivity_alert'        => 'boolean',
+            'workout_summary'         => 'boolean',
+            'workout_summary_sent_on' => 'date',
+            'boneco_look'             => 'array',
         ];
     }
     
@@ -151,6 +164,11 @@ class User extends Authenticatable
         }
 
         return asset('storage/' . $this->profile_photo_path);
+    }
+
+    public function getBrandLogoUrlAttribute(): ?string
+    {
+        return empty($this->brand_logo_path) ? null : asset('storage/' . $this->brand_logo_path);
     }
 
     public function sendPasswordResetNotification($token): void
