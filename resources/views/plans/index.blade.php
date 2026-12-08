@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ApexPro — Escale sua consultoria online</title>
-<link rel="icon" href="{{ asset('favicon.ico') }}">
+<link rel="icon" href="{{ asset('favicon.ico') }}?v=2">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -804,7 +804,7 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
 <!-- NAVBAR -->
 <nav>
   <div class="logo">
-    <img src="{{ asset('img/favicons/apple-touch-icon.png') }}" alt="ApexPro">
+    <img src="{{ asset('img/favicons/apple-touch-icon.png') }}?v=2" alt="ApexPro">
   </div>
   <a href="{{ route('login.entry') }}" class="nav-cta">LOGIN</a>
 </nav>
@@ -1152,7 +1152,7 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
 <!-- FOOTER -->
 <footer>
   <div class="footer-logo">
-    <img src="{{ asset('img/favicons/apple-touch-icon.png') }}" alt="ApexPro">
+    <img src="{{ asset('img/favicons/apple-touch-icon.png') }}?v=2" alt="ApexPro">
     ApexPro
   </div>
   <div class="footer-text">&copy; {{ date('Y') }} ApexPro. Todos os direitos reservados.</div>

@@ -9,7 +9,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Renovar assinatura · ApexPro</title>
-    <link rel="icon" href="{{ asset('favicon.ico') }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}?v=2">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=swap" rel="stylesheet">
     <style>
         :root { --ink: #0b0b12; --muted: #6b6b80; --line: #ececf3; --grad: linear-gradient(135deg, #22d3ee 0%, #6366f1 50%, #a855f7 100%); }
