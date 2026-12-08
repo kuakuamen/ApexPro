@@ -53,7 +53,7 @@
     $planFields = ['plan_id', 'plan_price', 'plan_start', 'plan_paid', 'plan_method', 'plan_next_due', 'plan_reason'];
     $initialTab = $errors->hasAny($planFields) ? 'plan' : (['evolucao' => 'evolution', 'plano' => 'plan', 'comparativo' => 'comparison', 'treinos' => 'workouts'][request('aba')] ?? 'overview');
 @endphp
-<div class="stu-lt" x-data="{ activeTab: @js($initialTab), showResetPassword: false }"
+<div class="stu-lt" x-data="{ activeTab: @js($initialTab), showResetPassword: false, showDelete: @js($errors->has('confirm')), deleteText: '' }"
      x-init="$watch('activeTab', v => { const u = new URL(location.href); const m = { evolution: 'evolucao', plan: 'plano', comparison: 'comparativo', workouts: 'treinos' }; if (m[v]) u.searchParams.set('aba', m[v]); else { u.searchParams.delete('aba'); u.searchParams.delete('de'); u.searchParams.delete('ate'); } history.replaceState(null, '', u); })">
     
     <!-- Cabeçalho do Perfil -->
@@ -154,6 +154,10 @@
                                     @endif
                                 </button>
                             </form>
+                            <button type="button" @click="showDelete = true; openActions = false" class="group flex w-full items-center px-4 py-2 text-sm text-red-400 hover:bg-red-500/10">
+                                <svg class="mr-3 h-5 w-5 text-red-500/70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                Apagar aluno
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -240,6 +244,34 @@
         </form>
     </div>
 
+
+    <div x-show="showDelete" x-cloak x-transition.opacity @keydown.escape.window="showDelete = false"
+         class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(20,20,40,.45)" @click.self="showDelete = false">
+        <form action="{{ route('personal.students.destroy', $student) }}" method="POST" style="width:100%;max-width:440px;background:#fff;border-radius:18px;padding:22px;box-shadow:0 30px 60px rgba(0,0,0,.3);color:#0b0b12;">
+            @csrf
+            @method('DELETE')
+            <div style="display:flex;align-items:center;gap:12px;">
+                <div style="width:40px;height:40px;border-radius:12px;background:#fef2f2;color:#dc2626;display:grid;place-items:center;flex-shrink:0;">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </div>
+                <h3 style="font-size:17px;font-weight:800;">Apagar {{ $student->name }}?</h3>
+            </div>
+            <p style="margin-top:12px;font-size:14px;line-height:1.55;color:#4b4b60;">
+                Saem junto: treinos, dietas, avaliações, fotos, histórico de treinos e os pagamentos dele no financeiro.
+                <strong style="color:#b91c1c;">Não dá para desfazer.</strong>
+            </p>
+            <p style="margin-top:8px;font-size:13px;color:#6b6b80;">Se for um aluno que só parou de treinar, use "Bloquear acesso": guarda o histórico.</p>
+            <label style="display:block;margin-top:14px;font-size:13px;font-weight:700;">Para confirmar, digite <span style="color:#b91c1c;">APAGAR</span></label>
+            <input name="confirm" x-model="deleteText" autocomplete="off" placeholder="APAGAR"
+                   style="margin-top:6px;width:100%;border:1.5px solid #e4e4ee;border-radius:10px;padding:10px 12px;font-size:14px;color:#0b0b12;background:#fff;">
+            @error('confirm')<p style="margin-top:6px;font-size:12.5px;color:#b91c1c;">{{ $message }}</p>@enderror
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+                <button type="button" @click="showDelete = false" style="padding:10px 14px;border-radius:10px;border:1px solid #e4e4ee;background:#fff;font-size:13px;font-weight:700;color:#33334a;">Cancelar</button>
+                <button type="submit" :disabled="deleteText.trim().toUpperCase() !== 'APAGAR'" :style="deleteText.trim().toUpperCase() !== 'APAGAR' ? 'opacity:.45;cursor:not-allowed' : ''"
+                        style="padding:10px 14px;border-radius:10px;border:0;background:#dc2626;color:#fff;font-size:13px;font-weight:800;">Apagar aluno</button>
+            </div>
+        </form>
+    </div>
 
     <!-- Conteúdo das Abas -->
     <div class="mt-6 relative z-0">

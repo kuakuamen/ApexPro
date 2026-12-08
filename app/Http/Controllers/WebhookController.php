@@ -350,9 +350,10 @@ class WebhookController extends Controller
         $subscription = $transaction->subscription;
         if ($subscription) {
             $now = Carbon::now();
+            $periodDays = \App\Support\ApexPlans::periodDays($subscription->plan_id);
             $nextBillingAt = $subscription->next_billing_at && $subscription->next_billing_at->isFuture()
                 ? $subscription->next_billing_at->copy()
-                : $now->copy()->addDays(30);
+                : $now->copy()->addDays($periodDays);
 
             if (!empty($transaction->mp_preapproval_id)) {
                 try {
@@ -367,6 +368,13 @@ class WebhookController extends Controller
                         'error' => $e->getMessage(),
                     ]);
                 }
+            }
+
+            // Renovação que chega perto do vencimento (ex.: cobrança 2 minutos antes) paga o PRÓXIMO ciclo.
+            // Reaproveitar a data antiga deixava o acesso vencer logo depois do pagamento.
+            $minimumAccess = $now->copy()->addDays(min(7, $periodDays));
+            while ($nextBillingAt->lt($minimumAccess)) {
+                $nextBillingAt->addDays($periodDays);
             }
 
             $subscription->update([

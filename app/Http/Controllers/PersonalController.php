@@ -1058,6 +1058,36 @@ class PersonalController extends Controller
     /**
      * Ativa ou desativa um aluno.
      */
+    /**
+     * Apaga o aluno (ex.: cadastros de teste). Exige digitar APAGAR.
+     * Se o aluno também estiver com outro profissional, só desfaz o vínculo com este personal.
+     */
+    public function destroyStudent(Request $request, User $student)
+    {
+        $this->validateStudentBelongsToPersonal($student);
+        abort_unless($student->role === 'aluno', 403);
+        $request->merge(['confirm' => mb_strtoupper(trim((string) $request->input('confirm')))]);
+        $request->validate(['confirm' => 'required|in:APAGAR'], ['confirm.in' => 'Digite APAGAR para confirmar.', 'confirm.required' => 'Digite APAGAR para confirmar.']);
+
+        $name = $student->name;
+        $otherLinks = ProfessionalStudent::where('student_id', $student->id)->where('professional_id', '!=', Auth::id())->exists();
+
+        if ($otherLinks) {
+            ProfessionalStudent::where('student_id', $student->id)->where('professional_id', Auth::id())->delete();
+            Log::info('Aluno desvinculado (tem outro profissional)', ['personal_id' => Auth::id(), 'student_id' => $student->id]);
+
+            return redirect()->route('personal.students.index')->with('success', "{$name} saiu da sua lista. O cadastro continua com o outro profissional dele.");
+        }
+
+        if ($student->profile_photo_path) {
+            Storage::disk('public')->delete($student->profile_photo_path);
+        }
+        Log::info('Aluno apagado pelo personal', ['personal_id' => Auth::id(), 'student_id' => $student->id]);
+        $student->delete(); // treinos, dietas, avaliações, pagamentos e registros saem junto (cascata no banco)
+
+        return redirect()->route('personal.students.index')->with('success', "Aluno {$name} apagado.");
+    }
+
     public function toggleStatus(User $student)
     {
         $this->validateStudentBelongsToPersonal($student);

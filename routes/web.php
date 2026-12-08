@@ -96,6 +96,7 @@ Route::put('/alunos/{student}/plano', [PersonalController::class, 'updateStudent
 Route::get('/alunos/{student}/editar', [PersonalController::class, 'editStudent'])->name('students.edit'); // Nova rota de ediÃƒÂ§ÃƒÂ£o
 Route::put('/alunos/{student}', [PersonalController::class, 'updateStudent'])->name('students.update'); // Nova rota de atualizaÃƒÂ§ÃƒÂ£o
 Route::patch('/alunos/{student}/foto', [PersonalController::class, 'updateStudentPhoto'])->name('students.photo');
+Route::delete('/alunos/{student}', [PersonalController::class, 'destroyStudent'])->name('students.destroy');
 Route::patch('/alunos/{student}/toggle-status', [PersonalController::class, 'toggleStatus'])->name('students.toggle-status');
 Route::patch('/alunos/{student}/reset-password', [PersonalController::class, 'resetStudentPassword'])->name('students.reset-password');
     

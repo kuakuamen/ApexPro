@@ -1,93 +1,107 @@
-@extends('layouts.guest_plans')
+{{-- Assinatura vencida: escolha do plano para renovar. Tema claro do Apex (fundo branco, preto e neon). CSS próprio: não depende do Vite. --}}
+@php
+    $me = auth()->user();
+    $firstName = $me ? explode(' ', trim($me->name))[0] : null;
+@endphp
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Renovar assinatura · ApexPro</title>
+    <link rel="icon" href="{{ asset('favicon.ico') }}">
+    <style>
+        :root { --ink: #0b0b12; --muted: #6b6b80; --line: #ececf3; --grad: linear-gradient(135deg, #22d3ee 0%, #6366f1 50%, #a855f7 100%); }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: Inter, "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; background: #fff; color: var(--ink); -webkit-font-smoothing: antialiased; }
+        a { color: inherit; text-decoration: none; }
 
-@section('content')
-<div class="py-12 sm:py-20 bg-background-main min-h-screen">
-    <div class="mx-auto max-w-7xl px-6 lg:px-8">
-        <div class="mx-auto max-w-4xl">
-            <!-- Header Section -->
-            <div class="mb-12 text-center animate-fade-in">
-                <div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-status-error/10 text-status-error mb-6 ring-1 ring-status-error/20 shadow-lg shadow-status-error/10">
-                    <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
-                </div>
-                <h1 class="text-4xl font-extrabold tracking-tight text-text-primary sm:text-5xl">Assinatura Expirada</h1>
-                <p class="mt-4 text-xl text-text-tertiary max-w-2xl mx-auto">
-                    Para continuar acessando sua conta e gerenciando seus alunos, é necessário renovar seu plano de acesso.
-                </p>
-                <div class="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-status-error/5 border border-status-error/10 text-sm text-status-error">
-                    <span class="relative flex h-2 w-2">
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-status-error opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-2 w-2 bg-status-error"></span>
-                    </span>
-                    Seus alunos também perderam o acesso temporariamente.
-                </div>
-            </div>
-            
-            <!-- Plans Grid -->
-            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
-                @foreach($plans as $plan)
-                    <div class="relative group">
-                        <div class="absolute -inset-0.5 bg-gradient-to-r from-primary-500 to-secondary-500 rounded-2xl blur opacity-0 group-hover:opacity-10 transition duration-500"></div>
-                        <div class="relative flex flex-col h-full bg-background-card border border-white/5 rounded-2xl p-8 transition-all duration-300 hover:border-primary-500/50">
-                            <div class="mb-6">
-                                <h3 class="text-lg font-semibold text-text-primary mb-2">{{ $plan['name'] }}</h3>
-                                <div class="flex items-baseline gap-1">
-                                    <span class="text-3xl font-bold text-text-primary">R$ {{ number_format($plan['price'], 2, ',', '.') }}</span>
-                                    <span class="text-sm text-text-secondary">{{ $plan['period_label'] ?? '/mês' }}</span>
-                                </div>
-                            </div>
+        .rn-top { background: #000; border-bottom: 1px solid rgba(139, 92, 246, .25); }
+        .rn-top-in { max-width: 1080px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; }
+        .rn-logo { display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 800; font-size: 18px; }
+        .rn-logo-mark { width: 34px; height: 34px; border-radius: 10px; background: var(--grad); display: grid; place-items: center; font-weight: 900; box-shadow: 0 0 18px rgba(139, 92, 246, .45); }
+        .rn-logo-text { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .rn-out { background: none; border: 1px solid rgba(255, 255, 255, .18); color: #d4d4e0; font: inherit; font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 10px; cursor: pointer; }
+        .rn-out:hover { border-color: rgba(255, 255, 255, .4); color: #fff; }
 
-                            <ul class="mb-8 space-y-4 flex-grow">
-                                <li class="flex items-center gap-3 text-sm text-text-tertiary">
-                                    <svg class="h-5 w-5 text-primary-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                                    </svg>
-                                    {{ $plan['students_label'] ?? 'Alunos ilimitados' }}
-                                </li>
-                                @foreach($plan['features'] as $feature)
-                                    <li class="flex items-center gap-3 text-sm text-text-tertiary">
-                                        <svg class="h-5 w-5 text-primary-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                                        </svg>
-                                        {{ $feature }}
-                                    </li>
-                                @endforeach
-                            </ul>
+        .rn-main { max-width: 1080px; margin: 0 auto; padding: 56px 24px 64px; }
+        .rn-head { text-align: center; max-width: 640px; margin: 0 auto 40px; }
+        .rn-icon { width: 64px; height: 64px; margin: 0 auto 20px; border-radius: 18px; display: grid; place-items: center; background: #fff7ed; color: #ea580c; border: 1px solid #fed7aa; }
+        .rn-eyebrow { display: inline-block; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: 10px; }
+        .rn-title { font-size: clamp(28px, 4vw, 40px); font-weight: 900; letter-spacing: -.02em; line-height: 1.1; }
+        .rn-sub { margin-top: 14px; font-size: 16px; line-height: 1.6; color: var(--muted); }
+        .rn-alert { margin-top: 18px; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; font-size: 13px; font-weight: 600; }
+        .rn-dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 4px rgba(239, 68, 68, .15); }
 
-                            <div class="mt-8">
-                                <a href="{{ route('subscription.renew.checkout', $plan['id']) }}" class="block w-full rounded-xl bg-primary-500 px-4 py-3 text-center text-sm font-bold text-white shadow-lg shadow-primary-500/20 hover:bg-primary-600 hover:shadow-primary-500/40 transition-all duration-200 transform hover:-translate-y-0.5">
-                                    Escolher este Plano
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                @endforeach
-            </div>
+        .rn-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; max-width: 860px; margin: 0 auto; }
+        .rn-card { position: relative; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 28px; box-shadow: 0 10px 30px rgba(17, 17, 34, .06); transition: transform .2s, box-shadow .2s; }
+        .rn-card:hover { transform: translateY(-2px); box-shadow: 0 18px 40px rgba(17, 17, 34, .10); }
+        .rn-card.is-best { border: 2px solid transparent; background: linear-gradient(#fff, #fff) padding-box, var(--grad) border-box; }
+        .rn-badge { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); white-space: nowrap; background: var(--grad); color: #fff; font-size: 11.5px; font-weight: 800; letter-spacing: .04em; padding: 5px 12px; border-radius: 999px; box-shadow: 0 6px 16px rgba(99, 102, 241, .35); }
+        .rn-name { font-size: 15px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+        .rn-price { margin-top: 10px; display: flex; align-items: baseline; gap: 6px; }
+        .rn-price strong { font-size: 40px; font-weight: 900; letter-spacing: -.02em; }
+        .rn-price span { font-size: 15px; color: var(--muted); font-weight: 600; }
+        .rn-note { margin-top: 4px; font-size: 13px; color: #15803d; font-weight: 700; min-height: 18px; }
+        .rn-list { list-style: none; margin: 22px 0 26px; display: grid; gap: 11px; flex: 1; }
+        .rn-list li { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; color: #33334a; line-height: 1.4; }
+        .rn-check { flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: #eef2ff; color: #6366f1; }
+        .rn-btn { display: block; text-align: center; padding: 14px; border-radius: 12px; font-weight: 800; font-size: 15px; color: #fff; background: var(--ink); transition: opacity .2s, transform .2s; }
+        .rn-card.is-best .rn-btn { background: var(--grad); box-shadow: 0 10px 24px rgba(99, 102, 241, .30); }
+        .rn-btn:hover { opacity: .92; transform: translateY(-1px); }
 
-            <!-- Footer Actions -->
-            <div class="mt-12 text-center animate-fade-in" style="animation-delay: 0.2s">
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" class="inline-flex items-center gap-2 text-sm font-medium text-text-tertiary hover:text-text-primary transition-colors group">
-                        <svg class="w-4 h-4 transition-transform group-hover:-translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
-                        </svg>
-                        Sair da conta e voltar depois
-                    </button>
-                </form>
-            </div>
-        </div>
+        .rn-foot { margin-top: 36px; text-align: center; font-size: 13px; color: var(--muted); line-height: 1.7; }
+        .rn-foot button { background: none; border: 0; font: inherit; color: var(--muted); text-decoration: underline; cursor: pointer; }
+        @media (max-width: 520px) { .rn-main { padding-top: 36px; } .rn-card { padding: 24px 20px; } }
+    </style>
+</head>
+<body>
+<header class="rn-top">
+    <div class="rn-top-in">
+        <span class="rn-logo"><span class="rn-logo-mark">A</span><span class="rn-logo-text">ApexPro</span></span>
+        <form method="POST" action="{{ route('logout') }}">
+            @csrf
+            <button type="submit" class="rn-out">Sair</button>
+        </form>
     </div>
-</div>
+</header>
 
-<style>
-    @keyframes fadeIn {
-        from { opacity: 0; transform: translateY(20px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
-    .animate-fade-in {
-        animation: fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-</style>
-@endsection
+<main class="rn-main">
+    <div class="rn-head">
+        <div class="rn-icon">
+            <svg width="30" height="30" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+        <span class="rn-eyebrow">Assinatura</span>
+        <h1 class="rn-title">{{ $firstName ? "{$firstName}, sua assinatura venceu" : 'Sua assinatura venceu' }}</h1>
+        <p class="rn-sub">Renove para voltar a usar o painel, o assessor no WhatsApp e tudo o que você já cadastrou. Nada foi apagado: seus alunos, treinos e avaliações estão guardados.</p>
+        <div class="rn-alert"><span class="rn-dot"></span>Seus alunos também estão sem acesso até a renovação.</div>
+    </div>
+
+    <div class="rn-grid">
+        @foreach($plans as $plan)
+            @php
+                $best = \App\Support\ApexPlans::isYearly($plan['id']);
+                $features = array_values(array_unique(array_filter($plan['features'] ?? [], fn ($f) => ! str_starts_with($f, '2 meses grátis'))));
+            @endphp
+            <div class="rn-card {{ $best ? 'is-best' : '' }}">
+                @if($best)<span class="rn-badge">MAIS VANTAJOSO · 2 MESES GRÁTIS</span>@endif
+                <div class="rn-name">{{ $plan['name'] }}</div>
+                <div class="rn-price"><strong>R$ {{ number_format($plan['price'], 2, ',', '.') }}</strong><span>{{ $plan['period_label'] ?? '/mês' }}</span></div>
+                <div class="rn-note">{{ $best ? 'Equivale a R$ ' . number_format($plan['price'] / 12, 2, ',', '.') . ' por mês' : '' }}</div>
+                <ul class="rn-list">
+                    @foreach($features as $feature)
+                        <li><span class="rn-check"><svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg></span>{{ $feature }}</li>
+                    @endforeach
+                </ul>
+                <a href="{{ route('subscription.renew.checkout', $plan['id']) }}" class="rn-btn">Renovar no plano {{ mb_strtolower($plan['name']) }}</a>
+            </div>
+        @endforeach
+    </div>
+
+    <div class="rn-foot">
+        Pagamento seguro por Pix ou cartão. O acesso volta na hora, assim que o pagamento é confirmado.<br>
+        <form method="POST" action="{{ route('logout') }}" style="display:inline">@csrf<button type="submit">Sair da conta e voltar depois</button></form>
+    </div>
+</main>
+</body>
+</html>
