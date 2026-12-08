@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 108 104" role="img" aria-label="ApexPro">
+  <!-- "A" do ApexPro em branco (para usar em cima do quadrado degradê). -->
+  <path d="M52,0 L0,100 L14,100 Z" fill="#ffffff"/>
+  <path d="M52,0 L14,100 L27,100 L52,42 Z" fill="#e0e7ff"/>
+  <path d="M52,0 L70,36 L57,48 L52,42 Z" fill="#eef2ff"/>
+  <path d="M76,46 L104,100 L89,100 Z" fill="#e0e7ff"/>
+  <path d="M76,46 L89,100 L78,100 L63,60 Z" fill="#c7d2fe"/>
+  <path d="M18,95 L80,55 L30,80 Z" fill="#ffffff"/>
+</svg>

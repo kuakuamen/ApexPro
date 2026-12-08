@@ -13,7 +13,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Montserrat:wght@800&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Inter', sans-serif; }
         .glass-nav {
@@ -39,10 +39,10 @@
             <div class="flex justify-between items-center h-20">
                 <div class="flex items-center gap-3">
                     <!-- Logo Placeholder -->
-                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-purple-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
-                        <span class="font-bold text-white text-xl">A</span>
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:linear-gradient(135deg,#22d3ee,#6366f1 50%,#a855f7);box-shadow:0 0 18px rgba(139,92,246,.40)">
+                        <img src="{{ asset('img/apex-a-branco.svg') }}" alt="" style="width:64%;height:64%">
                     </div>
-                    <span class="font-bold text-xl tracking-tight text-white">Apex<span class="text-cyan-400">Pro</span></span>
+                    <span class="text-white" style="font-family:'Montserrat',sans-serif;font-weight:800;font-size:22px;letter-spacing:-.02em">Apex<span style="background:linear-gradient(135deg,#22d3ee,#6366f1 50%,#a855f7);-webkit-background-clip:text;background-clip:text;color:transparent">Pro</span></span>
                 </div>
                 
                 <div class="hidden md:flex items-center space-x-8">

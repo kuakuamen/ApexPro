@@ -13,7 +13,7 @@
     <meta name="theme-color" content="#09090d">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Montserrat:wght@800&display=swap" rel="stylesheet">
     {{-- Telas de acesso (login, recuperar senha, nova senha). CSS puro: não depende de recompilar o Tailwind. --}}
     <style>
         :root {
@@ -39,8 +39,10 @@
         .auth-brand > * { position: relative; z-index: 1; }
 
         .auth-logo { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; }
-        .auth-logo-mark { width: 40px; height: 40px; border-radius: 11px; background: var(--apx-grad); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 900; font-size: 20px; box-shadow: 0 0 24px rgba(139, 92, 246, .55); }
-        .auth-logo-text { font-size: 24px; font-weight: 900; background: var(--apx-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .auth-logo-mark { width: 42px; height: 42px; border-radius: 12px; background: var(--apx-grad); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 24px rgba(139, 92, 246, .45); }
+        .auth-logo-mark img { width: 64%; height: 64%; display: block; }
+        .auth-logo-text { font-family: "Montserrat", sans-serif; font-size: 25px; font-weight: 800; letter-spacing: -.02em; color: #fff; }
+        .auth-logo-text .apx-pro { background: var(--apx-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
         .auth-pitch { margin: auto 0; max-width: 470px; padding: 40px 0; }
         .auth-eyebrow { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; background: var(--apx-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -59,6 +61,7 @@
         .auth-main { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 48px 28px; background: #fff; }
         .auth-card { width: 100%; max-width: 400px; }
         .auth-mobile-logo { display: none; margin-bottom: 28px; }
+        .auth-mobile-logo .auth-logo-text { color: var(--apx-ink); } /* no celular a logo fica no fundo branco */
         .auth-card h2 { margin: 0; font-size: 28px; font-weight: 900; letter-spacing: -.01em; }
         .auth-sub { margin: 8px 0 28px; font-size: 15px; line-height: 1.5; color: var(--muted); }
 
@@ -113,8 +116,8 @@
         <aside class="auth-brand" aria-hidden="true">
             <div class="auth-grid"></div>
             <a href="{{ url('/') }}" class="auth-logo" tabindex="-1">
-                <span class="auth-logo-mark">A</span>
-                <span class="auth-logo-text">ApexPro</span>
+                <span class="auth-logo-mark"><img src="{{ asset('img/apex-a-branco.svg') }}" alt=""></span>
+                <span class="auth-logo-text">Apex<span class="apx-pro">Pro</span></span>
             </a>
 
             <div class="auth-pitch">
@@ -144,8 +147,8 @@
         <main class="auth-main">
             <div class="auth-card">
                 <a href="{{ url('/') }}" class="auth-logo auth-mobile-logo">
-                    <span class="auth-logo-mark">A</span>
-                    <span class="auth-logo-text">ApexPro</span>
+                    <span class="auth-logo-mark"><img src="{{ asset('img/apex-a-branco.svg') }}" alt=""></span>
+                    <span class="auth-logo-text">Apex<span class="apx-pro">Pro</span></span>
                 </a>
 
                 @yield('content')

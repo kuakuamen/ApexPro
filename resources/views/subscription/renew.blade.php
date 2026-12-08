@@ -10,6 +10,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Renovar assinatura · ApexPro</title>
     <link rel="icon" href="{{ asset('favicon.ico') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=swap" rel="stylesheet">
     <style>
         :root { --ink: #0b0b12; --muted: #6b6b80; --line: #ececf3; --grad: linear-gradient(135deg, #22d3ee 0%, #6366f1 50%, #a855f7 100%); }
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -19,8 +20,10 @@
         .rn-top { background: #000; border-bottom: 1px solid rgba(139, 92, 246, .25); }
         .rn-top-in { max-width: 1080px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; }
         .rn-logo { display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 800; font-size: 18px; }
-        .rn-logo-mark { width: 34px; height: 34px; border-radius: 10px; background: var(--grad); display: grid; place-items: center; font-weight: 900; box-shadow: 0 0 18px rgba(139, 92, 246, .45); }
-        .rn-logo-text { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .rn-logo-mark { width: 36px; height: 36px; border-radius: 10px; background: var(--grad); display: grid; place-items: center; box-shadow: 0 0 18px rgba(139, 92, 246, .40); }
+        .rn-logo-mark img { width: 64%; height: 64%; display: block; }
+        .rn-logo-text { font-family: "Montserrat", sans-serif; font-size: 20px; font-weight: 800; letter-spacing: -.02em; color: #fff; }
+        .rn-logo-text .apx-pro { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
         .rn-out { background: none; border: 1px solid rgba(255, 255, 255, .18); color: #d4d4e0; font: inherit; font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 10px; cursor: pointer; }
         .rn-out:hover { border-color: rgba(255, 255, 255, .4); color: #fff; }
 
@@ -58,7 +61,7 @@
 <body>
 <header class="rn-top">
     <div class="rn-top-in">
-        <span class="rn-logo"><span class="rn-logo-mark">A</span><span class="rn-logo-text">ApexPro</span></span>
+        <span class="rn-logo"><span class="rn-logo-mark"><img src="{{ asset('img/apex-a-branco.svg') }}" alt=""></span><span class="rn-logo-text">Apex<span class="apx-pro">Pro</span></span></span>
         <form method="POST" action="{{ route('logout') }}">
             @csrf
             <button type="submit" class="rn-out">Sair</button>

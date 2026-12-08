@@ -1,4 +1,4 @@
-const CACHE_NAME = 'apexpro-pwa-v1';
+const CACHE_NAME = 'apexpro-pwa-v3';
 const OFFLINE_URL = '/offline.html';
 const STATIC_PREFIXES = ['/build/', '/img/favicons/'];
 const STATIC_FILES = ['/favicon.ico', OFFLINE_URL];

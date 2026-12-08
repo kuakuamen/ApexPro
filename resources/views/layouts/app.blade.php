@@ -60,7 +60,7 @@
     </style>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Montserrat:wght@800&display=swap" rel="stylesheet">
     @include('layouts.partials.apx-theme')
     @if(auth()->check() && auth()->user()->role === 'aluno')
         @include('layouts.partials.student-theme')
@@ -127,8 +127,8 @@
             <!-- Logo Area -->
             <div class="apx-logo">
                 <a href="{{ $logoRoute }}" class="flex items-center gap-3">
-                    <span class="apx-logo-mark">A</span>
-                    <span class="apx-logo-text">ApexPro</span>
+                    <span class="apx-logo-mark"><img src="{{ asset('img/apex-a-branco.svg') }}" alt=""></span>
+                    <span class="apx-logo-text">Apex<span class="apx-pro">Pro</span></span>
                 </a>
             </div>
 

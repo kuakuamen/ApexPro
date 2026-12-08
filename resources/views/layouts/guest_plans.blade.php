@@ -44,8 +44,8 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between items-center h-16">
                 <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 to-purple-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
-                        <span class="font-bold text-white text-lg">A</span>
+                    <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:linear-gradient(135deg,#22d3ee,#6366f1 50%,#a855f7);box-shadow:0 0 18px rgba(139,92,246,.40)">
+                        <img src="{{ asset('img/apex-a-branco.svg') }}" alt="" style="width:64%;height:64%">
                     </div>
                 </div>
                 <div>

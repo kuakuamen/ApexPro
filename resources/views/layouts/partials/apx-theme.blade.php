@@ -13,8 +13,11 @@
     /* ── Menu lateral ─────────────────────────────────────────── */
     .apx-sidebar { background: var(--apx-black) !important; border-right: 1px solid rgba(139, 92, 246, .18) !important; }
     .apx-logo { height: 54px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid rgba(255, 255, 255, .06); }
-    .apx-logo-mark { width: 32px; height: 32px; border-radius: 9px; background: var(--apx-grad); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; box-shadow: 0 0 18px rgba(139, 92, 246, .45); }
-    .apx-logo-text { font-size: 20px; font-weight: 800; background: var(--apx-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    /* Logo: "A" em facetas (public/img/apex-a-branco.svg) + nome em Montserrat ("Apex" branco, "Pro" degradê) */
+    .apx-logo-mark { width: 36px; height: 36px; border-radius: 10px; background: var(--apx-grad); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 18px rgba(139, 92, 246, .40); }
+    .apx-logo-mark img { width: 64%; height: 64%; display: block; }
+    .apx-logo-text { font-family: 'Montserrat', sans-serif; font-size: 21px; font-weight: 800; letter-spacing: -.02em; color: #fff; }
+    .apx-logo-text .apx-pro { background: var(--apx-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
     .apx-nav { flex: 1; overflow-y: auto; padding: 6px 10px 8px; }
     .apx-nav::-webkit-scrollbar { width: 4px; }
     .apx-nav::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, .35); border-radius: 4px; }
