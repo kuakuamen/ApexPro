@@ -50,7 +50,7 @@ class StudentPhotoCompareTest extends TestCase
             ->assertSee('cmpTab()', false)
             ->assertSee('Analisar fotos')
             ->assertSee('Postar')
-            ->assertSee('Zoom junto')
+            ->assertSee('Mexer nas duas juntas')
             ->assertSee('1080×1920')
             ->assertDontSee('function imageZoom', false);
     }

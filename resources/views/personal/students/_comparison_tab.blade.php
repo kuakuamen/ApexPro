@@ -49,6 +49,8 @@
     .cmp-zoom { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #6b6b80; }
     .cmp-zoom input[type=range] { width: 140px; accent-color: #8b5cf6; }
     .cmp-zoom b { min-width: 44px; text-align: right; color: #14141c; }
+    .cmp-zoom-side { display: flex; justify-content: center; margin-top: 10px; }
+    .cmp-zoom-side input[type=range] { flex: 1; max-width: 220px; }
     .cmp-ib { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; border: 1px solid #ececf3; background: #fff; color: #3b3b4f; font-weight: 800; }
     .cmp-ib:hover { border-color: #c4b5fd; }
     .cmp-sync { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #3b3b4f; cursor: pointer; user-select: none; }
@@ -142,12 +144,7 @@
                 @endforeach
             </div>
             <div class="cmp-zoom">
-                <label class="cmp-sync"><input type="checkbox" x-model="sync" @change="if (sync) z.R = { ...z.L }"> Zoom junto</label>
-                <button type="button" class="cmp-ib" @click="step(-1)" title="Diminuir">−</button>
-                <input type="range" min="1" max="8" step="0.01" :value="z.L.s" @input="zoomTo(+$event.target.value)" aria-label="Zoom">
-                <button type="button" class="cmp-ib" @click="step(1)" title="Aumentar">+</button>
-                <b x-text="Math.round(z.L.s * 100) + '%'"></b>
-                <button type="button" class="cmp-ib" @click="reset()" title="Voltar ao normal">⟲</button>
+                <label class="cmp-sync" title="Quando marcado, o zoom e o arrasto de uma foto também mexem na outra"><input type="checkbox" x-model="sync" @change="if (sync) z.R = clamp('R', { ...z.L })"> Mexer nas duas juntas</label>
             </div>
         </div>
 
@@ -156,7 +153,7 @@
                 <div>
                     <div class="cmp-pane" :class="{ drag: dragging === side }"
                          @wheel.prevent="wheel($event, side)" @pointerdown="down($event, side)" @pointermove="move($event, side)"
-                         @pointerup="up($event, side)" @pointercancel="up($event, side)" @dblclick="reset()">
+                         @pointerup="up($event, side)" @pointercancel="up($event, side)" @dblclick="resetSide(side)">
                         <template x-if="M(side).photos[view]">
                             <img :src="M(side).photos[view]" :style="tf(side)" alt="" draggable="false">
                         </template>
@@ -164,6 +161,13 @@
                             <div class="cmp-empty"><div>Sem foto deste ângulo<br><small x-text="M(side).date"></small></div></div>
                         </template>
                         <span class="cmp-tag" :class="{ after: side === 'R' }" x-text="(side === 'L' ? 'Antes · ' : 'Depois · ') + M(side).date"></span>
+                    </div>
+                    <div class="cmp-zoom cmp-zoom-side">
+                        <button type="button" class="cmp-ib" @click="stepSide(side, -1)" title="Diminuir">−</button>
+                        <input type="range" min="1" max="8" step="0.01" :value="z[side].s" @input="zoomSide(side, +$event.target.value)" :aria-label="'Zoom da foto ' + (side === 'L' ? 'antes' : 'depois')">
+                        <button type="button" class="cmp-ib" @click="stepSide(side, 1)" title="Aumentar">+</button>
+                        <b x-text="Math.round(z[side].s * 100) + '%'"></b>
+                        <button type="button" class="cmp-ib" @click="resetSide(side)" title="Voltar ao normal">⟲</button>
                     </div>
                 </div>
             </template>
@@ -259,7 +263,7 @@
         return {
             list: LIST,
             leftId: null, rightId: null, view: 'front',
-            sync: true,
+            sync: false,
             z: { L: { s: 1, x: 0, y: 0 }, R: { s: 1, x: 0, y: 0 } },
             dragging: null, pts: {}, pinch: null,
             ai: null, aiBusy: false, aiErr: '',
@@ -305,8 +309,10 @@
                 const k = ns / t.s;
                 this.apply(side, { s: ns, x: px - (px - t.x) * k, y: py - (py - t.y) * k });
             },
-            zoomTo(ns) { const b = this.box('L'); this.zoomAt('L', ns, b.width / 2, b.height / 2); if (!this.sync) { const c = this.box('R'); this.zoomAt('R', ns, c.width / 2, c.height / 2); } },
-            step(d) { this.zoomTo(this.z.L.s * (d > 0 ? 1.25 : 0.8)); },
+            // Cada foto tem o próprio zoom; com "Mexer nas duas juntas" marcado, apply() espelha na outra.
+            zoomSide(side, ns) { const b = this.box(side); this.zoomAt(side, ns, b.width / 2, b.height / 2); },
+            stepSide(side, d) { this.zoomSide(side, this.z[side].s * (d > 0 ? 1.25 : 0.8)); },
+            resetSide(side) { if (this.sync) { this.reset(); return; } this.z[side] = { s: 1, x: 0, y: 0 }; },
             reset() { this.z = { L: { s: 1, x: 0, y: 0 }, R: { s: 1, x: 0, y: 0 } }; },
             wheel(e, side) {
                 const b = this.box(side);
