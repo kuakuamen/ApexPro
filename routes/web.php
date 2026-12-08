@@ -15,6 +15,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\FinancialController;
+use App\Http\Controllers\ImportController;
 use App\Http\Controllers\WebhookController;
 use App\Http\Controllers\AsaasWebhookController;
 use Illuminate\Support\Facades\Auth;
@@ -88,6 +89,19 @@ Route::middleware(['auth', 'role:personal', 'subscription'])->prefix('personal')
     // Alunos
     Route::get('/alunos', [PersonalController::class, 'studentsIndex'])->name('students.index');
     Route::get('/alunos/novo', [PersonalController::class, 'createStudent'])->name('students.create');
+
+    // Importações (alunos, treinos e avaliações de outros apps, PDF, fotos ou planilha)
+    Route::get('/importacoes', [ImportController::class, 'index'])->name('imports.index');
+    Route::get('/importacoes/alunos', [ImportController::class, 'studentsForm'])->name('imports.students');
+    Route::get('/importacoes/alunos/modelo', [ImportController::class, 'studentsTemplate'])->name('imports.students.template');
+    Route::post('/importacoes/alunos/ler', [ImportController::class, 'studentsRead'])->middleware('throttle:10,1')->name('imports.students.read');
+    Route::get('/importacoes/alunos/revisar', [ImportController::class, 'studentsReview'])->name('imports.students.review');
+    Route::post('/importacoes/alunos/salvar', [ImportController::class, 'studentsSave'])->name('imports.students.save');
+    Route::get('/importacoes/alunos/concluido', [ImportController::class, 'studentsDone'])->name('imports.students.done');
+    Route::get('/importacoes/treinos', [ImportController::class, 'workoutForm'])->name('imports.workout');
+    Route::post('/importacoes/treinos', [ImportController::class, 'workoutRead'])->middleware('throttle:10,1')->name('imports.workout.read');
+    Route::get('/importacoes/avaliacoes', [ImportController::class, 'assessmentForm'])->name('imports.assessment');
+    Route::post('/importacoes/avaliacoes', [ImportController::class, 'assessmentRead'])->middleware('throttle:10,1')->name('imports.assessment.read');
     Route::post('/alunos', [PersonalController::class, 'storeStudent'])->name('students.store');
 Route::get('/alunos/{student}', [PersonalController::class, 'showStudent'])->name('students.show');
 Route::put('/alunos/{student}/plano', [PersonalController::class, 'updateStudentPlan'])->name('students.plan.update');

@@ -4,6 +4,7 @@
 @section('content')
 @include('personal.measurements._light')
 <div class="med-lt">
+@include('personal.imports._review-notice')
 <div class="bg-gray-800/50 backdrop-blur-sm border border-gray-700 shadow-lg sm:rounded-xl max-w-6xl mx-auto">
     <div class="px-4 py-5 border-b border-gray-700 sm:px-6 flex justify-between items-center">
         <div>

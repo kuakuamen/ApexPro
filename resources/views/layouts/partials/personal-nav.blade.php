@@ -15,6 +15,7 @@
         'chat'     => 'M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z',
         'book'     => 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253',
         'trophy'   => 'M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0V4zM7 6H4v1a3 3 0 003 3M17 6h3v1a3 3 0 01-3 3',
+        'upload'   => 'M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12',
         'money'    => 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
     ];
     // Uma cor por função, como nos sistemas de academia: fica fácil achar cada item de olho.
@@ -23,6 +24,7 @@
         'calendar' => '#a855f7', // agenda
         'users'    => '#3b82f6', // alunos
         'useradd'  => '#60a5fa', // novo aluno
+        'upload'   => '#14b8a6', // importações
         'chart'    => '#10b981', // evolução
         'clock'    => '#f59e0b', // avaliações atrasadas
         'alert'    => '#f43f5e', // sem avaliação
@@ -45,6 +47,7 @@
         ['title' => 'Alunos', 'items' => [
             ['Meus alunos', route('personal.students.index'), 'users', request()->routeIs('personal.students.index', 'personal.students.show', 'personal.students.edit', 'personal.measurements.*')],
             ['Novo aluno', route('personal.students.create'), 'useradd', request()->routeIs('personal.students.create')],
+            ['Importações', route('personal.imports.index'), 'upload', request()->routeIs('personal.imports.*')],
             ['Evolução', route('personal.evolution.index'), 'chart', request()->routeIs('personal.evolution.*')],
             ['Avaliações', route('personal.assessments.pending'), 'clock', request()->routeIs('personal.assessments.pending')],
             ['Ranking', route('personal.ranking'), 'trophy', request()->routeIs('personal.ranking')],
