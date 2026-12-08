@@ -1,6 +1,22 @@
 {{-- Início do aluno: atalho para "Meu boneco" (boneco 3D pequeno girando, nível e XP). --}}
 @php
     $bnMe = auth()->user();
+    $bnOn = \App\Support\Boneco::enabled($bnMe);
+@endphp
+@if(! $bnOn)
+    {{-- Boneco é opcional: desligado, só um convite discreto para ativar. --}}
+    <form method="POST" action="{{ route('student.boneco.toggle') }}" class="st-card" style="display:flex;align-items:center;gap:12px;">
+        @csrf
+        <input type="hidden" name="on" value="1">
+        <div style="font-size:28px;line-height:1;">🧍</div>
+        <div style="flex:1;min-width:0;">
+            <div class="st-row-title">Meu boneco <span class="st-sub" style="font-weight:600;font-size:12px;">· opcional</span></div>
+            <div class="st-sub" style="font-size:13px;">Um personagem que fica mais forte a cada treino.</div>
+        </div>
+        <button type="submit" class="st-btn st-btn-v" style="width:auto;padding:9px 14px;font-size:13px;white-space:nowrap;">Ativar</button>
+    </form>
+@else
+@php
     $bn = \App\Support\Boneco::stats($bnMe);
     $bnGender = \App\Support\Boneco::bonecoGender($bnMe);
 @endphp
@@ -39,4 +55,5 @@
             fat: @json(\App\Support\Boneco::body($bnMe, $bnGender)['now']['fat'] ?? null) ?? undefined,
         }).catch(() => { document.getElementById("bn-mini").textContent = "🧍"; });
     </script>
+@endif
 @endif

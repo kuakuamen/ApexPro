@@ -221,10 +221,21 @@ class Boneco
         return in_array($g, ["f", "m"], true) ? $g : null;
     }
 
-    /** Aparência salva pelo aluno (sem o sexo). Vazio = visual padrão do boneco. */
+    /** Aparência salva pelo aluno (sem o sexo e sem o liga/desliga). Vazio = visual padrão do boneco. */
     public static function look(User $u): array
     {
-        return array_diff_key($u->boneco_look ?? [], ["gender" => 1]);
+        return array_diff_key($u->boneco_look ?? [], ["gender" => 1, "on" => 1]);
+    }
+
+    /**
+     * O boneco é opcional: o aluno liga ou desliga. Quem nunca escolheu começa desligado,
+     * exceto quem já tinha mexido no boneco antes desta opção existir (continua ligado).
+     */
+    public static function enabled(User $u): bool
+    {
+        $saved = $u->boneco_look ?? [];
+
+        return array_key_exists("on", $saved) ? (bool) $saved["on"] : $saved !== [];
     }
 
     /**

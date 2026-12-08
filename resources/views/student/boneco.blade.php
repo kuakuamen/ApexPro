@@ -277,6 +277,14 @@
             </div>
         @endif
     @endif
+
+    {{-- O boneco é opcional: o aluno pode tirar da tela inicial (o visual e o progresso ficam guardados). --}}
+    <form method="POST" action="{{ route('student.boneco.toggle') }}" style="text-align:center;margin-top:4px;"
+          onsubmit="return confirm('Desativar o boneco? Ele sai da sua tela inicial, mas o visual e o progresso ficam guardados.');">
+        @csrf
+        <input type="hidden" name="on" value="0">
+        <button type="submit" class="st-sub" style="background:none;border:0;font:inherit;font-size:13px;text-decoration:underline;cursor:pointer;">Desativar boneco</button>
+    </form>
 </div>
 
 @if($gender)

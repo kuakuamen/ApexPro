@@ -292,6 +292,7 @@ Route::middleware(['auth', 'subscription'])->group(function () {
         // Meu boneco: personagem que fica mais forte com os treinos reais
         Route::get('/aluno/boneco', [\App\Http\Controllers\BonecoController::class, 'show'])->name('student.boneco');
         Route::post('/aluno/boneco/visual', [\App\Http\Controllers\BonecoController::class, 'saveLook'])->middleware('throttle:30,1')->name('student.boneco.look');
+        Route::post('/aluno/boneco/ativar', [\App\Http\Controllers\BonecoController::class, 'toggle'])->middleware('throttle:30,1')->name('student.boneco.toggle');
     });
 });
 

@@ -36,7 +36,7 @@ class BonecoTest extends TestCase
 
     private function student(?string $gender, string $name = 'Ana Paula'): User
     {
-        $s = User::factory()->create(['role' => 'aluno', 'name' => $name, 'gender' => $gender, 'is_active' => true]);
+        $s = User::factory()->create(['role' => 'aluno', 'name' => $name, 'gender' => $gender, 'is_active' => true, 'boneco_look' => ['on' => true]]);
         ProfessionalStudent::create(['professional_id' => $this->p->id, 'student_id' => $s->id, 'type' => 'personal']);
 
         return $s;
@@ -273,5 +273,36 @@ class BonecoTest extends TestCase
             $this->assertFileExists(public_path("boneco3d/$m.glb"));
         }
         $this->assertFileExists(public_path("boneco3d/LICENSE-Quaternius-CC0.txt"));
+    }
+
+    public function test_boneco_e_opcional_comeca_desligado_e_o_aluno_liga_e_desliga(): void
+    {
+        $s = User::factory()->create(['role' => 'aluno', 'gender' => 'f', 'is_active' => true]);
+        ProfessionalStudent::create(['professional_id' => $this->p->id, 'student_id' => $s->id, 'type' => 'personal']);
+
+        // Novo aluno: boneco desligado, só o convite na tela inicial.
+        $this->assertFalse(Boneco::enabled($s));
+        $this->actingAs($s)->get(route('student.dashboard'))->assertOk()->assertSee('opcional')->assertDontSee('bn-mini');
+        $this->actingAs($s)->get(route('student.boneco'))->assertRedirect(route('student.dashboard'));
+
+        // Liga: vai para a tela do boneco.
+        $this->actingAs($s)->post(route('student.boneco.toggle'), ['on' => 1])->assertRedirect(route('student.boneco'));
+        $this->assertTrue(Boneco::enabled($s->fresh()));
+        $this->actingAs($s)->get(route('student.boneco'))->assertOk()->assertSee('Desativar boneco');
+        $this->actingAs($s)->get(route('student.dashboard'))->assertSee('bn-mini');
+
+        // Personaliza e desliga: o visual fica guardado.
+        $this->actingAs($s)->postJson(route('student.boneco.look'), ['hair' => '#111111'])->assertOk();
+        $this->actingAs($s)->post(route('student.boneco.toggle'), ['on' => 0])->assertRedirect(route('student.dashboard'));
+        $s->refresh();
+        $this->assertFalse(Boneco::enabled($s));
+        $this->assertSame('#111111', $s->boneco_look['hair']);
+        $this->assertArrayNotHasKey('on', Boneco::look($s));
+    }
+
+    public function test_quem_ja_tinha_personalizado_continua_com_o_boneco_ligado(): void
+    {
+        $s = User::factory()->create(['role' => 'aluno', 'gender' => 'm', 'is_active' => true, 'boneco_look' => ['hair' => '#111111']]);
+        $this->assertTrue(Boneco::enabled($s));
     }
 }

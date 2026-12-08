@@ -13,11 +13,14 @@ class BonecoController extends Controller
     public function show(Request $request)
     {
         $me = Auth::user();
+        if (! Boneco::enabled($me)) {
+            return redirect()->route('student.dashboard');
+        }
 
         // Sem sexo no cadastro (ou "Outro"): o aluno escolhe o boneco uma vez.
         $pick = $request->query('boneco');
         if (Boneco::genderOf($me) === null && in_array($pick, ['f', 'm'], true)) {
-            $me->forceFill(['boneco_look' => ['gender' => $pick]])->save(); // trocou de boneco: começa do visual padrão
+            $me->forceFill(['boneco_look' => ['gender' => $pick, 'on' => true]])->save(); // trocou de boneco: começa do visual padrão
 
             return redirect()->route('student.boneco');
         }
@@ -32,6 +35,18 @@ class BonecoController extends Controller
             'look' => Boneco::look($me) + ($gender ? ['character' => Boneco::character($me, $gender)] : []),
             'canSwitch' => Boneco::genderOf($me) === null,
         ]);
+    }
+
+    /** POST /aluno/boneco/ativar — o aluno liga (on=1) ou desliga (on=0) o boneco. Nada do visual se perde. */
+    public function toggle(Request $request)
+    {
+        $me = Auth::user();
+        $on = $request->boolean('on');
+        $me->forceFill(['boneco_look' => array_merge($me->boneco_look ?? [], ['on' => $on])])->save();
+
+        return $on
+            ? redirect()->route('student.boneco')
+            : redirect()->route('student.dashboard')->with('success', 'Boneco desativado. Você pode ativar de novo quando quiser.');
     }
 
     /** POST /aluno/boneco/visual — salva pele, olhos, cabelo e roupa. */
