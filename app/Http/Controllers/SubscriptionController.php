@@ -935,6 +935,8 @@ class SubscriptionController extends Controller
         $user = Auth::user();
 
         $transactions = SubscriptionTransaction::where('user_id', $user->id)->latest()->get();
-        return view('personal.subscription.history', compact('transactions'));
+        $subscription = $user->professionalSubscription;
+
+        return view('personal.subscription.history', compact('transactions', 'subscription', 'user'));
     }
 }
