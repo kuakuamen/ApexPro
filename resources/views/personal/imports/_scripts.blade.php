@@ -10,6 +10,7 @@
         const list = drop.parentElement.querySelector('[data-list]');
         const max = parseInt(drop.dataset.max || '0', 10);
         const maxBytes = parseInt(drop.dataset.maxBytes || '0', 10);
+        const fileBytes = parseInt(drop.dataset.fileBytes || '0', 10);
         const bad = (text) => {
             const s = document.createElement('span');
             s.className = 'imp-file';
@@ -20,6 +21,8 @@
         drop.problem = () => {
             const total = [...input.files].reduce((t, f) => t + f.size, 0);
             if (max && input.files.length > max) return 'Máximo de ' + max + ' arquivos por vez.';
+            const big = [...input.files].find(f => fileBytes && f.size > fileBytes);
+            if (big) return 'O arquivo "' + big.name + '" passa de ' + drop.dataset.fileMb + ' MB. Use um arquivo menor ou um print da tela.';
             if (maxBytes && total > maxBytes) return 'Os arquivos passam de ' + drop.dataset.maxMb + ' MB juntos. Envie menos fotos por vez ou fotos menores (um print da tela costuma ser bem leve).';
             return null;
         };
