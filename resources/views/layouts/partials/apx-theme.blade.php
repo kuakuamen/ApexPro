@@ -49,10 +49,10 @@
     .apx-menu-item.is-danger svg { color: #fb7185; }
     .apx-user-btn { position: relative; flex-shrink: 0; border-radius: 50%; padding: 0; }
     .apx-notif-dot { position: absolute; top: -2px; right: -2px; width: 11px; height: 11px; border-radius: 50%; background: #ef4444; border: 2px solid #0b0b10; box-shadow: 0 0 8px rgba(239, 68, 68, .8); }
-    .apx-menu-sub { display: flex; flex-direction: column; gap: 3px; padding: 9px 10px 10px; margin-bottom: 4px; border-radius: 9px; background: linear-gradient(135deg, rgba(34, 211, 238, .08), rgba(168, 85, 247, .12)); border: 1px solid rgba(139, 92, 246, .25); }
-    .apx-menu-sub-title { font-size: 12.5px; font-weight: 700; color: #fff; }
-    .apx-menu-sub-status { font-size: 11px; color: #9a9ab0; }
-    .apx-menu-sub-alert { font-size: 11px; font-weight: 600; color: #f87171; }
+    .apx-menu-sub { display: flex; flex-direction: column; gap: 3px; padding: 9px 10px 10px; margin-bottom: 4px; border-radius: 9px; background: #fff; border: 1px solid #fff; }
+    .apx-menu-sub-title { font-size: 12.5px; font-weight: 700; color: #0b0b12; }
+    .apx-menu-sub-status { font-size: 11px; color: #5b5a6e; }
+    .apx-menu-sub-alert { font-size: 11px; font-weight: 600; color: #dc2626; }
     .apx-user { display: flex; align-items: center; gap: 10px; padding: 0 4px; }
     .apx-user-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex-shrink: 0; border: 1px solid rgba(139, 92, 246, .45); }
     .apx-user-initial { width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--apx-grad); color: #fff; font-weight: 700; }
