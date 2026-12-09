@@ -541,11 +541,11 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
         ['id' => 'avaliacao', 'tab' => 'Avaliação e evolução', 'img' => 'aluno-evolucao.webp', 'alt' => 'Tela de evolução do aluno',
          'h' => 'Mostre a evolução do aluno com números e gráficos',
          'p' => 'Lance as medidas e o ApexPro calcula o percentual de gordura, compara as avaliações e monta o relatório para o aluno.',
-         'li' => ['% de gordura por Guedes, Pollock 3 e 7 dobras', 'Avaliação postural por foto com IA', 'Comparativo de fotos lado a lado', 'PDF do resultado para entregar ao aluno']],
+         'li' => ['% de gordura por Guedes, Pollock 3 e 7 dobras', 'Avaliação postural manual e por IA', 'Comparativo de fotos lado a lado', 'PDF do resultado para entregar ao aluno']],
         ['id' => 'treinos', 'tab' => 'Treino e dieta', 'img' => 'treino-editor.webp', 'alt' => 'Editor de treino',
-         'h' => 'Treino e dieta prontos pela IA, do seu jeito',
-         'p' => 'Com a avaliação e as fotos, a IA monta treino, dieta e corretivos posturais. Você revisa, ajusta o que quiser e aprova.',
-         'li' => ['Sessões A, B, C com séries, cargas e descanso', 'Monte também do zero, sem IA', 'Duplique e reaproveite sessões', 'PDF de treino e dieta incluso']],
+         'h' => 'Treino e dieta do seu jeito: manual ou com a IA',
+         'p' => 'Monte do zero com a sua experiência ou peça para a IA montar treino, dieta e corretivos a partir da avaliação. Você revisa, ajusta e aprova.',
+         'li' => ['Sessões A, B, C com séries, cargas e descanso', 'Duplique e reaproveite sessões', 'Biblioteca com seus modelos de treino', 'PDF de treino e dieta incluso']],
         ['id' => 'financeiro', 'tab' => 'Financeiro', 'img' => 'financeiro.webp', 'alt' => 'Tela do financeiro',
          'h' => 'Saiba quem pagou e quem está devendo',
          'p' => 'Veja quanto entrou no mês, quem está atrasado e quanto ainda vai entrar. Sem planilha.',
@@ -716,9 +716,9 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
         <tbody>
           @php
             $rows = [
-              ['Treino e dieta montados pela IA', 'no', 'mid', 'yes'],
+              ['Treino e dieta manual e por IA', 'no', 'mid', 'yes'],
               ['Assessor que trabalha pelo WhatsApp', 'no', 'no', 'yes'],
-              ['Avaliação postural por foto com IA', 'no', 'mid', 'yes'],
+              ['Avaliação postural por foto, manual e por IA', 'no', 'mid', 'yes'],
               ['% de gordura e evolução automáticas', 'no', 'yes', 'yes'],
               ['Financeiro e lembrete de cobrança', 'no', 'mid', 'yes'],
               ['Alunos ilimitados no mesmo preço', 'yes', 'mid', 'yes'],

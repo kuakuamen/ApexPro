@@ -17,8 +17,8 @@ class ApexPlans
     public const FEATURES = [
         'Alunos ilimitados',
         'Assessor Apex no WhatsApp',
-        'Avaliação postural por foto com IA',
-        'Treino e dieta montados pela IA',
+        'Avaliação postural manual e por IA',
+        'Treino e dieta manual e por IA',
         'Medidas e % de gordura (Guedes, Pollock 3 e 7)',
         'Comparativo de evolução com fotos',
         'Controle financeiro dos alunos',
