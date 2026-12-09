@@ -13,10 +13,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ApexPro — Escale sua consultoria online</title>
+<title>ApexPro — Melhore seus atendimentos e atenda mais alunos</title>
 <meta name="description" content="Plataforma com IA para personal trainer: avaliação, treino, dieta, evolução, financeiro e um assessor no seu WhatsApp. Alunos ilimitados.">
 <meta name="theme-color" content="#05030a">
-<meta property="og:title" content="ApexPro — Escale sua consultoria online">
+<meta property="og:title" content="ApexPro — Melhore seus atendimentos e atenda mais alunos">
 <meta property="og:description" content="Treino, dieta, avaliação e financeiro com IA, e um assessor no seu WhatsApp. Alunos ilimitados.">
 <meta property="og:image" content="{{ asset('img/landing/painel.webp') }}">
 <link rel="icon" href="{{ asset('favicon.ico') }}?v=2">
@@ -116,7 +116,7 @@
   .pill { display: inline-flex; align-items: center; gap: 10px; padding: 7px 14px 7px 8px; border-radius: 999px; background: #ecfdf3; border: 1px solid #b7efcd; font-size: 13px; font-weight: 700; color: #15803d; }
   .pill i { width: 22px; height: 22px; border-radius: 50%; background: var(--green); display: grid; place-items: center; font-style: normal; }
   .pill i svg { width: 13px; height: 13px; fill: #fff; }
-  .hero h1 { font-size: clamp(38px, 5.4vw, 66px); font-weight: 900; line-height: 1.02; letter-spacing: -.03em; margin-top: 22px; }
+  .hero h1 { font-size: clamp(34px, 4.3vw, 56px); font-weight: 900; line-height: 1.02; letter-spacing: -.03em; margin-top: 22px; }
   .hero p.sub { font-size: clamp(16px, 1.7vw, 20px); color: var(--muted); margin-top: 22px; max-width: 560px; }
   .hero p.sub strong { color: var(--ink); }
   .hero-ctas { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 34px; }
@@ -365,7 +365,7 @@
     .nav .btn { padding: 10px 16px; font-size: 13px; }
     .brand { font-size: 19px; }
     .brand .mark { width: 32px; height: 32px; }
-    .hero h1 { font-size: 38px; }
+    .hero h1 { font-size: 33px; }
     .hero-ctas .btn { width: 100%; }
     .hero-visual .phone { width: 31%; right: -2%; bottom: -16%; border-radius: 22px; padding: 4px; }
     .hero-visual .phone img { border-radius: 18px; border-width: 2px; }
@@ -456,7 +456,7 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
   <div class="wrap hero-inner">
     <div class="hero-copy">
       <span class="pill"><i>{!! $waIcon !!}</i> Agora também no seu WhatsApp</span>
-      <h1>Escale sua consultoria online <span class="grad">sem abrir mão da sua vida.</span></h1>
+      <h1>Melhore seus atendimentos e atenda mais alunos, <span class="grad">sem abrir mão da sua vida particular.</span></h1>
       <p class="sub">A plataforma com IA que monta o protocolo completo do seu aluno em <strong>40 segundos</strong>, com um <strong>assessor no seu WhatsApp</strong> que faz tudo por mensagem.</p>
       <div class="hero-ctas">
         <a href="#planos" class="btn btn-main">
@@ -533,7 +533,7 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
     <div class="center rv">
       <span class="eyebrow">Por dentro do ApexPro</span>
       <h2 class="title">A plataforma que <span class="grad">trabalha por você</span></h2>
-      <p class="lead">Tudo o que a sua consultoria precisa em um lugar só. Estas são telas reais do sistema.</p>
+      <p class="lead">Tudo o que você precisa para atender seus alunos, presencial e online, em um lugar só. Estas são telas reais do sistema.</p>
     </div>
 
     @php
@@ -752,7 +752,7 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
     <div class="scale-box rv">
       <h2>Você que atendia poucos alunos online…</h2>
       <div class="scale-nums"><span class="a">30</span><span class="arr">→</span><span class="b">1.000</span></div>
-      <p>Mesmo tempo. Mais alunos. Muito mais dinheiro.<br>O ApexPro tira o limite da sua consultoria.</p>
+      <p>Mesmo tempo. Mais alunos. Muito mais dinheiro.<br>O ApexPro tira o limite dos seus atendimentos.</p>
     </div>
   </div>
 </section>
@@ -834,7 +834,7 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
     @php
       $faq = [
         ['Preciso ser expert em tecnologia?', 'Não. O ApexPro foi feito para ser simples. Em poucos minutos você já usa todas as funções sem nenhum conhecimento técnico.'],
-        ['Funciona para consultoria online?', 'Sim. O ApexPro foi criado para personal trainers que trabalham com consultoria online, e funciona também para o atendimento presencial.'],
+        ['Serve para atendimento presencial e online?', 'Sim. O ApexPro foi criado para o personal trainer que atende na academia, online ou nos dois. Treinos, avaliações, área do aluno e financeiro funcionam do mesmo jeito.'],
         ['Quantos alunos posso cadastrar?', 'Quantos quiser. Não existe limite de alunos, seja no pagamento mensal ou anual.'],
         ['Já uso outro aplicativo. Consigo trazer meus alunos?', 'Sim. Em Importações você envia a planilha, o PDF ou a foto das fichas, e o ApexPro monta os cadastros, treinos e avaliações. Antes de salvar, você confere tudo numa tela de revisão.'],
         ['Como funciona o assessor Apex no WhatsApp?', 'Depois da assinatura, você toca em "Chame seu assessor Apex no WhatsApp" e já pode conversar. Ele reconhece você pelo número cadastrado e faz pelo WhatsApp o mesmo que o painel: cadastro de alunos, medidas, avaliação postural, treino, dieta, fotos e financeiro. Tudo o que a IA monta fica como rascunho até você responder "aprovar".'],
@@ -859,7 +859,7 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
     <p class="pre">Você não quer só ter o fim de semana livre.</p>
     <h2>Você quer faturar mais.<br><span class="grad">Atender mais alunos.</span><br>E manter a qualidade<br>em todos os atendimentos.</h2>
     <p class="sub">O ApexPro é a plataforma que torna isso possível para o personal trainer.</p>
-    <a href="#planos" class="btn btn-main">Quero escalar minha consultoria</a>
+    <a href="#planos" class="btn btn-main">Quero melhorar meus atendimentos</a>
   </div>
 </section>
 
