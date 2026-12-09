@@ -519,7 +519,7 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
     </div>
     <div class="pain-card rv">
       <div class="big">2h</div>
-      <p>É quanto tempo você gasta hoje para montar 1 protocolo completo de consultoria.</p>
+      <p>É quanto tempo você gasta hoje para montar 1 protocolo completo para um aluno.</p>
       <hr>
       <div class="vs"><b class="grad">40s</b><span style="font-weight:700;color:#d4d0e2">com o ApexPro</span></div>
       <p>Com 10 alunos, isso é um fim de semana inteiro de volta. Toda semana.</p>
