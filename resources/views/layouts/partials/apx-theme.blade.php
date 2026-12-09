@@ -41,7 +41,7 @@
     .apx-plan-name { font-size: 13px; font-weight: 700; color: #fff; line-height: 1.2; }
     .apx-plan-status { font-size: 11px; color: #9a9ab0; line-height: 1.3; }
     .apx-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
-    .apx-menu { position: absolute; left: 10px; right: 10px; bottom: calc(100% - 6px); z-index: 60; padding: 6px; border-radius: 12px; background: #15151d; border: 1px solid rgba(139, 92, 246, .3); box-shadow: 0 -12px 32px rgba(0, 0, 0, .55); }
+    .apx-menu { position: absolute; left: 10px; right: 10px; bottom: calc(100% - 6px); z-index: 60; padding: 6px; border-radius: 12px; background: #000; border: 1px solid rgba(139, 92, 246, .3); box-shadow: 0 -12px 32px rgba(0, 0, 0, .55); }
     .apx-menu-item { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 10px; border-radius: 8px; font-size: 13px; font-weight: 500; color: #d4d4e0; text-align: left; }
     .apx-menu-item:hover { background: rgba(255, 255, 255, .06); color: #fff; }
     .apx-menu-item svg { width: 16px; height: 16px; color: #8b8ba0; }
