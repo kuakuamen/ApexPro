@@ -168,7 +168,10 @@ class SubscriptionController extends Controller
 
     public function index()
     {
-        return view('plans.index', ['plans' => $this->plans]);
+        return view('plans.index', [
+            'plans'     => $this->plans,
+            'trialDays' => max(0, (int) config('services.asaas.trial_days', 7)),
+        ]);
     }
 
     public function getPlans(): array
