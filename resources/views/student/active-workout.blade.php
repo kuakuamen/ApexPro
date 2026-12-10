@@ -5,7 +5,7 @@
 <style>
     .aw-top { display: flex; align-items: center; gap: 10px; }
     .aw-timer { margin-left: auto; font-weight: 700; font-size: 15px; color: #fff; background: var(--st-g); border-radius: 10px; padding: 5px 10px; font-variant-numeric: tabular-nums; }
-    .aw-media { position: relative; border-radius: 18px; background: var(--st-soft); overflow: hidden; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; }
+    .aw-media { position: relative; border-radius: 18px; background: var(--st-soft); overflow: hidden; aspect-ratio: 4 / 3; max-height: 34vh; display: flex; align-items: center; justify-content: center; }
     .aw-media img, .aw-media video, .aw-media iframe { width: 100%; height: 100%; object-fit: contain; border: 0; background: #fff; }
     .aw-play { display: flex; flex-direction: column; align-items: center; gap: 8px; background: none; border: 0; cursor: pointer; color: var(--st-v); font-weight: 700; font-size: 14px; }
     .aw-play span { width: 58px; height: 58px; border-radius: 50%; background: var(--st-v); color: #fff; display: flex; align-items: center; justify-content: center; }
@@ -24,7 +24,8 @@
     .aw-chk.on { color: var(--st-g); }
     .aw-rest { display: flex; align-items: center; gap: 12px; background: var(--st-cbg); border: 1.5px solid var(--st-cbd); border-radius: 18px; padding: 14px 16px; }
     .aw-rest-time { font-size: 34px; font-weight: 800; color: #0891b2; font-variant-numeric: tabular-nums; line-height: 1; }
-    .aw-foot { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 5; display: flex; gap: 8px; background: #fff; padding: 10px 0 4px; }
+    /* Botões logo abaixo das séries (não ficam por cima dos campos de carga e repetições) */
+    .aw-foot { display: flex; gap: 8px; padding: 4px 0; scroll-margin-bottom: calc(84px + env(safe-area-inset-bottom)); }
     .aw-done { position: fixed; inset: 0; z-index: 120; background: rgba(255, 255, 255, .97); display: flex; align-items: safe center; justify-content: center; padding: 24px; overflow-y: auto; }
 </style>
 
@@ -124,7 +125,7 @@
     </template>
 
     {{-- Botões --}}
-    <div class="aw-foot">
+    <div class="aw-foot" x-ref="foot">
         <button type="button" class="st-btn st-btn-line" style="width:auto;padding:14px;" @click="go(idx - 1)" :disabled="idx === 0" aria-label="Exercício anterior">{!! StIcon::svg('arrow-left') !!}</button>
         <template x-if="cur() !== null">
             <button type="button" class="st-btn st-btn-g" @click="completeSet()">
@@ -210,6 +211,8 @@ function activeWorkout(plan, startId, csrf) {
             r.done = true;
             if (this.cur() === null) { this.save(e); }
             else if (e.rest) { this.startRest(e.rest); }
+            // mantém o botão da próxima série à vista (acima do menu)
+            this.$nextTick(() => this.$refs.foot?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
         },
         toggleRow(i) {
             const e = this.ex();
