@@ -161,7 +161,13 @@
             <svg class="go" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg>
             <div class="l"><i style="background:#8b5cf6"></i>Alunos em dia</div>
             <div class="v">{{ $alunosAtivos }}</div>
-            <div class="s">{{ $alunosBloqueados ? $alunosBloqueados . ' ' . ($alunosBloqueados === 1 ? 'bloqueado' : 'bloqueados') . ' por falta de pagamento' : 'Nenhum aluno bloqueado' }}</div>
+            @php
+                $finPartes = array_filter([
+                    $alunosBloqueados ? $alunosBloqueados . ' ' . ($alunosBloqueados === 1 ? 'bloqueado' : 'bloqueados') : null,
+                    $alunosInativos ? $alunosInativos . ' ' . ($alunosInativos === 1 ? 'inativo' : 'inativos') : null,
+                ]);
+            @endphp
+            <div class="s">{{ $finPartes ? implode(' · ', $finPartes) . ' por falta de pagamento' : 'Nenhum aluno bloqueado' }}</div>
         </a>
     </div>
 

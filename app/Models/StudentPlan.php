@@ -18,8 +18,31 @@ class StudentPlan extends Model
         'status',
     ];
 
-    /** Dias bloqueado até o aluno passar para a lista de inativos (o acesso continua bloqueado). */
-    public const INACTIVE_AFTER_DAYS = 3;
+    /**
+     * Dia (contado a partir do vencimento) em que o aluno sem pagamento passa para Inativos.
+     * Ex.: vence dia 10 → dia 11 bloqueado, dia 15 inativo. O acesso continua bloqueado; ao lançar
+     * o pagamento o plano ganha novo vencimento e o aluno volta para Ativos sozinho.
+     */
+    public const INACTIVE_FROM_DAY = 5;
+
+    /** Vencimento até esta data = aluno inativo (já no 5º dia sem pagamento). */
+    public static function inactiveCutoff(): \Illuminate\Support\Carbon
+    {
+        return \Illuminate\Support\Carbon::today()->subDays(self::INACTIVE_FROM_DAY);
+    }
+
+    /** Bloqueado por falta de pagamento, mas ainda não inativo. */
+    public function scopeBlockedNotInactive($q)
+    {
+        return $q->whereIn('status', ['overdue', 'suspended'])
+            ->where(fn ($w) => $w->whereNull('due_date')->orWhereDate('due_date', '>', self::inactiveCutoff()));
+    }
+
+    /** Inativo: 5 dias ou mais sem pagamento. */
+    public function scopeInactiveByPayment($q)
+    {
+        return $q->whereIn('status', ['active', 'overdue', 'suspended'])->whereDate('due_date', '<=', self::inactiveCutoff());
+    }
 
     protected function casts(): array
     {
@@ -45,7 +68,7 @@ class StudentPlan extends Model
      * Regra de inadimplência (rotina da meia-noite, botão "Verificar inadimplência" e assessor):
      * - pagamento pendente com vencimento passado vira "vencido";
      * - plano com vencimento passado é bloqueado no dia seguinte ao vencimento (status suspended),
-     *   sem tolerância. Depois de INACTIVE_AFTER_DAYS dias bloqueado, o aluno aparece como inativo.
+     *   sem tolerância. A partir do INACTIVE_FROM_DAY-º dia sem pagamento, o aluno aparece como inativo.
      * - plano vencido sem nenhuma cobrança daquele vencimento ganha a cobrança (já como vencida),
      *   para não sumir da lista de quem deve (antes era o botão "Gerar cobranças").
      * Ao dar baixa no pagamento, o plano volta para "active" (markPaid) e o aluno é liberado.

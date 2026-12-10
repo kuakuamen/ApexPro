@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
  * Situação de cada aluno na lista do personal:
  * - ativo:     pagamento em dia (ou sem plano no financeiro);
  * - bloqueado: venceu e não pagou (bloqueado a partir do dia seguinte ao vencimento) ou acesso suspenso;
- * - inativo:   bloqueado há mais de StudentPlan::INACTIVE_AFTER_DAYS dias, ou desativado pelo personal.
+ * - inativo:   a partir do StudentPlan::INACTIVE_FROM_DAY-º dia sem pagamento, ou desativado pelo personal.
  *
  * Calculado pela data de vencimento, então a lista fica certa mesmo antes da rotina da meia-noite rodar.
  */
@@ -54,12 +54,12 @@ class StudentStatus
             $due = $plan->due_date;
             $daysLate = $due && $due->lt($today) ? (int) $due->diffInDays($today) : 0;
 
-            if ($daysLate > StudentPlan::INACTIVE_AFTER_DAYS) {
+            if ($daysLate >= StudentPlan::INACTIVE_FROM_DAY) {
                 $res = self::make(self::INACTIVE, 'Inativo', 'Sem pagamento desde ' . $due->format('d/m'), $due, true);
                 $rank = 2;
             } elseif ($daysLate > 0 || in_array($plan->status, ['suspended', 'overdue'], true)) {
                 $detail = $daysLate > 0
-                    ? 'Venceu ' . $due->format('d/m') . ' · inativo em ' . (StudentPlan::INACTIVE_AFTER_DAYS - $daysLate + 1) . ' dia(s)'
+                    ? 'Venceu ' . $due->format('d/m') . ' · inativo em ' . (StudentPlan::INACTIVE_FROM_DAY - $daysLate) . ' dia(s)'
                     : 'Acesso suspenso por você';
                 $res = self::make(self::BLOCKED, 'Bloqueado', $detail, $due, true);
                 $rank = 1;

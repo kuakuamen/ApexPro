@@ -97,7 +97,8 @@ class FinancialController extends Controller
         $atrasados      = (clone $overdueQuery)->with('student')->orderBy('due_date')->limit(6)->get();
 
         $alunosAtivos     = StudentPlan::where('personal_id', $personalId)->where('status', 'active')->count();
-        $alunosBloqueados = StudentPlan::where('personal_id', $personalId)->whereIn('status', ['overdue', 'suspended'])->count();
+        $alunosBloqueados = StudentPlan::where('personal_id', $personalId)->blockedNotInactive()->count();
+        $alunosInativos   = StudentPlan::where('personal_id', $personalId)->inactiveByPayment()->count();
 
         // Receita dos 12 meses que terminam no mês escolhido
         $receitaMensal = [];
@@ -144,7 +145,7 @@ class FinancialController extends Controller
             'month', 'isCurrent', 'prevMonth', 'ateDia',
             'recebido', 'qtdRecebidos', 'recebidoAntes', 'variacao', 'ticketMedio',
             'aReceber', 'qtdAReceber', 'emAtraso', 'alunosAtraso', 'atrasados',
-            'alunosAtivos', 'alunosBloqueados',
+            'alunosAtivos', 'alunosBloqueados', 'alunosInativos',
             'receitaMensal', 'totalAno', 'mediaMensal', 'melhorMes',
             'formas', 'metodoNome', 'ultimosRecebidos', 'proximosVencimentos'
         ));
@@ -158,7 +159,8 @@ class FinancialController extends Controller
             ->withCount([
                 'studentPlans',
                 'studentPlans as active_count' => fn ($q) => $q->where('status', 'active'),
-                'studentPlans as blocked_count' => fn ($q) => $q->whereIn('status', ['overdue', 'suspended']),
+                'studentPlans as blocked_count' => fn ($q) => $q->blockedNotInactive(),
+                'studentPlans as inactive_count' => fn ($q) => $q->inactiveByPayment(),
             ])
             ->with(['studentPlans' => fn ($q) => $q->where('status', 'active')->with('student:id,name,profile_photo_path')->latest('id')->limit(200)])
             ->orderByDesc('active')

@@ -127,8 +127,11 @@
                             @else
                                 <b>Nenhum aluno em dia</b>
                             @endif
-                            @if($plan->blocked_count)
-                                <small class="warn">{{ $plan->blocked_count }} {{ $plan->blocked_count === 1 ? 'bloqueado' : 'bloqueados' }} por falta de pagamento</small>
+                            @if($plan->blocked_count || $plan->inactive_count)
+                                <small class="warn">{{ implode(' · ', array_filter([
+                                    $plan->blocked_count ? $plan->blocked_count . ' ' . ($plan->blocked_count === 1 ? 'bloqueado' : 'bloqueados') : null,
+                                    $plan->inactive_count ? $plan->inactive_count . ' ' . ($plan->inactive_count === 1 ? 'inativo' : 'inativos') : null,
+                                ])) }} por falta de pagamento</small>
                             @elseif(! $plan->student_plans_count)
                                 <small>Ainda ninguém neste plano</small>
                             @endif

@@ -46,6 +46,7 @@ class FinanceController extends FinancialController
             'expected_total' => $recebido + $pendente + $vencido,
             'active_students' => StudentPlan::where('personal_id', $pid)->where('status', 'active')->count(),
             'defaulting_students' => StudentPlan::where('personal_id', $pid)->whereIn('status', ['overdue', 'suspended'])->count(),
+            'inactive_students'   => StudentPlan::where('personal_id', $pid)->inactiveByPayment()->count(), // 5º dia sem pagamento
             'due_next_7_days' => $upcoming->map(fn (StudentPlan $sp) => [
                 'student_plan_id' => $sp->id,
                 'student' => $sp->student?->name,

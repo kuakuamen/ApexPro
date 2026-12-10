@@ -18,7 +18,7 @@
             <h1 style="margin-top:6px;font-size:28px;font-weight:800;color:#0b0b12;letter-spacing:-.02em;">Meus alunos</h1>
             <p style="margin-top:6px;font-size:14px;color:#6b6b80;">
                 Ativos são os que estão com o pagamento em dia. Quem vence e não paga é bloqueado no dia seguinte
-                e, depois de {{ \App\Models\StudentPlan::INACTIVE_AFTER_DAYS }} dias bloqueado, vai para inativos.
+                e, no {{ \App\Models\StudentPlan::INACTIVE_FROM_DAY }}º dia sem pagamento, vai para inativos. Lançou o pagamento, ele volta para ativos.
             </p>
         </div>
         <a href="{{ route('personal.students.create') }}" class="apx-btn apx-btn-primary">

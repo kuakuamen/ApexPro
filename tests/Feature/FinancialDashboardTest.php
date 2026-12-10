@@ -81,7 +81,7 @@ class FinancialDashboardTest extends TestCase
             ->assertSee('Ana Paula')
             ->assertSee('Aula avulsa')
             ->assertSee('Pix')->assertSee('Cartão')
-            ->assertSee('1 bloqueado por falta de pagamento');
+            ->assertSee('1 inativo por falta de pagamento'); // 25 dias sem pagar: já inativo (5º dia)
     }
 
     public function test_escolher_mes_anterior(): void

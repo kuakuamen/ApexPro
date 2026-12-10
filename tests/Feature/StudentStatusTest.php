@@ -14,8 +14,8 @@ use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 /**
- * Lista de alunos: Ativos (em dia) / Bloqueados (venceu) / Inativos (3+ dias bloqueado).
- * Ex.: vence dia 15 → dia 15 ativo, dia 16 bloqueado (sem acesso), dia 19 inativo.
+ * Lista de alunos: Ativos (em dia) / Bloqueados (venceu) / Inativos (a partir do 5º dia sem pagamento).
+ * Ex.: vence dia 15 → dia 15 ativo, dia 16 bloqueado (sem acesso), dia 20 inativo.
  */
 class StudentStatusTest extends TestCase
 {
@@ -76,8 +76,8 @@ class StudentStatusTest extends TestCase
 
         $this->assertSame('ativo', $this->statusOn('2026-12-15', $p, $s));
         $this->assertSame('bloqueado', $this->statusOn('2026-12-16', $p, $s));
-        $this->assertSame('bloqueado', $this->statusOn('2026-12-18', $p, $s));
-        $this->assertSame('inativo', $this->statusOn('2026-12-19', $p, $s));
+        $this->assertSame('bloqueado', $this->statusOn('2026-12-19', $p, $s));
+        $this->assertSame('inativo', $this->statusOn('2026-12-20', $p, $s));
     }
 
     public function test_nightly_rule_blocks_access_the_day_after_due_and_payment_releases(): void
@@ -116,10 +116,37 @@ class StudentStatusTest extends TestCase
         $res = $this->actingAs($p)->get(route('personal.students.index'))->assertOk();
         $statuses = $res->viewData('statuses');
         $this->assertSame(['ativo' => 2, 'bloqueado' => 1, 'inativo' => 1], $res->viewData('counts'));
-        $res->assertSee('Venceu 19/12 · inativo em 3 dia(s)')->assertSee('Sem pagamento desde 10/12')->assertSee('Sem plano no financeiro');
+        $res->assertSee('Venceu 19/12 · inativo em 4 dia(s)')->assertSee('Sem pagamento desde 10/12')->assertSee('Sem plano no financeiro');
         $this->assertSame('ativo', $statuses[$semPlano->id]['status']);
 
         $this->actingAs($p)->get(route('personal.dashboard'))->assertOk()->assertSee('1 bloqueados · 1 inativos');
+    }
+
+    public function test_inactive_on_5th_day_and_payment_brings_back_to_active(): void
+    {
+        Carbon::setTestNow('2026-12-10 09:00');
+        $p = $this->personal();
+        [$s, $sp, $payment] = $this->studentWithPlan($p, 'Volta', '2026-12-10');
+
+        $this->assertSame('bloqueado', $this->statusOn('2026-12-14', $p, $s));
+
+        Carbon::setTestNow('2026-12-15 00:00');
+        $this->artisan('financial:suspend-overdue')->assertSuccessful();
+        $this->assertSame('inativo', $this->statusOn('2026-12-15', $p, $s));
+
+        $fin = $this->actingAs($p)->get(route('personal.financial.dashboard'))->assertOk();
+        $this->assertSame(0, $fin->viewData('alunosBloqueados'));
+        $this->assertSame(1, $fin->viewData('alunosInativos'));
+        $fin->assertSee('1 inativo por falta de pagamento');
+
+        // aluno inativo não entra no app
+        $this->actingAs($s)->get(route('student.dashboard'))->assertRedirect(route('login'));
+
+        // personal lança o pagamento → volta para ativos
+        $this->actingAs($p)->patch(route('personal.financial.payments.mark-paid', $payment->fresh()), ['payment_method' => 'pix'])->assertRedirect();
+        $this->assertSame('active', $sp->fresh()->status);
+        $this->assertSame('ativo', $this->statusOn('2026-12-15', $p, $s));
+        $this->assertTrue($s->fresh()->is_active);
     }
 
     public function test_manually_deactivated_student_is_inactive(): void
