@@ -579,8 +579,20 @@ class FinancialController extends Controller
 
         // Recalcular próximo vencimento no StudentPlan
         $sp = $p->studentPlan;
+        $voltou = null;
+        if ($sp && $sp->due_date && $p->due_date->lt($sp->due_date)) {
+            // Pagamento de uma cobrança antiga: o plano já está num ciclo mais novo, não mexe no vencimento.
+            $sp = null;
+        }
         if ($sp) {
             $nextDue = $sp->financialPlan->nextDueDate($p->due_date);
+
+            // Aluno que ficou parado vários ciclos (ex.: parou em maio e voltou em agosto): o pagamento
+            // de agora começa um ciclo novo a partir de hoje, sem exigir que o personal lance os meses parados.
+            if ($nextDue->lt(Carbon::today())) {
+                $nextDue = $sp->financialPlan->nextDueDate(Carbon::today());
+                $voltou = $nextDue;
+            }
 
             $sp->update([
                 'due_date' => $nextDue,
@@ -602,6 +614,11 @@ class FinancialController extends Controller
                     'status'          => 'pending',
                 ]);
             }
+        }
+
+        if ($voltou) {
+            return back()->with('success', 'Pagamento confirmado e aluno ativo de novo! Novo ciclo a partir de hoje, próximo vencimento em '
+                . $voltou->format('d/m/Y') . '. Os meses em que ele ficou parado não foram cobrados.');
         }
 
         return back()->with('success', 'Pagamento confirmado com sucesso!');

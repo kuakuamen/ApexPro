@@ -149,6 +149,44 @@ class StudentStatusTest extends TestCase
         $this->assertTrue($s->fresh()->is_active);
     }
 
+    public function test_student_who_stopped_in_may_and_returns_in_august_is_active_with_one_payment(): void
+    {
+        Carbon::setTestNow('2026-05-01 09:00');
+        $p = $this->personal();
+        [$s, $sp, $payment] = $this->studentWithPlan($p, 'Sumido', '2026-05-10');
+
+        // parou de pagar: meses depois continua inativo
+        Carbon::setTestNow('2026-08-15 00:00');
+        $this->artisan('financial:suspend-overdue')->assertSuccessful();
+        $this->assertSame('inativo', $this->statusOn('2026-08-15', $p, $s));
+
+        // voltou em agosto: o personal lança só o pagamento de agora
+        $this->actingAs($p)->patch(route('personal.financial.payments.mark-paid', $payment->fresh()), ['payment_method' => 'pix'])
+            ->assertRedirect()->assertSessionHas('success', fn ($m) => str_contains($m, '15/09/2026'));
+
+        $this->assertSame('2026-09-15', $sp->fresh()->due_date->toDateString());
+        $this->assertSame(1, Payment::where('student_plan_id', $sp->id)->where('status', 'pending')->whereDate('due_date', '2026-09-15')->count());
+
+        // a rotina da noite seguinte não bloqueia de novo
+        Carbon::setTestNow('2026-08-16 00:00');
+        $this->artisan('financial:suspend-overdue')->assertSuccessful();
+        $this->assertSame('active', $sp->fresh()->status);
+        $this->assertSame('ativo', $this->statusOn('2026-08-16', $p, $s));
+        $this->actingAs($s)->get(route('student.dashboard'))->assertOk();
+    }
+
+    public function test_paying_a_few_days_late_keeps_the_normal_due_day(): void
+    {
+        Carbon::setTestNow('2026-12-10 09:00');
+        $p = $this->personal();
+        [$s, $sp, $payment] = $this->studentWithPlan($p, 'Atrasou Pouco', '2026-12-10');
+
+        Carbon::setTestNow('2026-12-14 10:00');
+        $this->actingAs($p)->patch(route('personal.financial.payments.mark-paid', $payment), ['payment_method' => 'pix'])->assertRedirect();
+
+        $this->assertSame('2027-01-10', $sp->fresh()->due_date->toDateString(), 'quem atrasou poucos dias continua vencendo no mesmo dia');
+    }
+
     public function test_manually_deactivated_student_is_inactive(): void
     {
         Carbon::setTestNow('2026-12-10 09:00');
