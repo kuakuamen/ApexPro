@@ -4,10 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ApexPro - Gestão de Alta Performance</title>
-    <link rel="icon" href="{{ asset('favicon.ico') }}?v=2">
-    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('img/favicons/apple-touch-icon.png') }}?v=2">
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('img/favicons/favicon-32x32.png') }}?v=2">
-    <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('img/favicons/favicon-16x16.png') }}?v=2">
+    <link rel="icon" href="{{ asset('favicon.ico') }}?v=3">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('img/favicons/apple-touch-icon.png') }}?v=3">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('img/favicons/favicon-32x32.png') }}?v=3">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('img/favicons/favicon-16x16.png') }}?v=3">
     <link rel="manifest" href="{{ asset('site.webmanifest') }}">
     <meta name="theme-color" content="#06b6d4">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -30,6 +30,7 @@
             border-color: rgba(34, 211, 238, 0.3);
         }
     </style>
+    <link rel="stylesheet" href="{{ asset('css/natal.css') }}?v=5">{{-- enfeite de Natal na logo --}}
 </head>
 <body class="bg-gray-900 text-gray-100 antialiased selection:bg-cyan-500 selection:text-white">
 

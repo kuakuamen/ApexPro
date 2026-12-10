@@ -9,7 +9,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Renovar assinatura · ApexPro</title>
-    <link rel="icon" href="{{ asset('favicon.ico') }}?v=2">
+    <link rel="icon" href="{{ asset('favicon.ico') }}?v=3">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=swap" rel="stylesheet">
     <style>
         :root { --ink: #0b0b12; --muted: #6b6b80; --line: #ececf3; --grad: linear-gradient(135deg, #22d3ee 0%, #6366f1 50%, #a855f7 100%); }
@@ -57,6 +57,7 @@
         .rn-foot button { background: none; border: 0; font: inherit; color: var(--muted); text-decoration: underline; cursor: pointer; }
         @media (max-width: 520px) { .rn-main { padding-top: 36px; } .rn-card { padding: 24px 20px; } }
     </style>
+    <link rel="stylesheet" href="{{ asset('css/natal.css') }}?v=5">{{-- enfeite de Natal na logo --}}
 </head>
 <body>
 <header class="rn-top">

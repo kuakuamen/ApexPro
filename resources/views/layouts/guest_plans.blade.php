@@ -6,10 +6,10 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title>ApexPro - Planos</title>
-    <link rel="icon" href="{{ asset('favicon.ico') }}?v=2">
-    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('img/favicons/apple-touch-icon.png') }}?v=2">
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('img/favicons/favicon-32x32.png') }}?v=2">
-    <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('img/favicons/favicon-16x16.png') }}?v=2">
+    <link rel="icon" href="{{ asset('favicon.ico') }}?v=3">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('img/favicons/apple-touch-icon.png') }}?v=3">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('img/favicons/favicon-32x32.png') }}?v=3">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('img/favicons/favicon-16x16.png') }}?v=3">
     <link rel="manifest" href="{{ asset('site.webmanifest') }}">
     <meta name="theme-color" content="#ffffff">
 
@@ -123,6 +123,7 @@
     src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
     /></noscript>
     <!-- End Meta Pixel -->
+    <link rel="stylesheet" href="{{ asset('css/natal.css') }}?v=5">{{-- enfeite de Natal na logo --}}
 </head>
 <body class="ck antialiased min-h-screen flex flex-col">
     <div class="ck-glow" aria-hidden="true"></div>

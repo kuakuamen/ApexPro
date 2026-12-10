@@ -19,7 +19,7 @@
 <meta property="og:title" content="ApexPro — Melhore seus atendimentos e atenda mais alunos">
 <meta property="og:description" content="Treino, dieta, avaliação e financeiro com IA, e um assessor no seu WhatsApp. Alunos ilimitados.">
 <meta property="og:image" content="{{ asset('img/landing/painel.webp') }}">
-<link rel="icon" href="{{ asset('favicon.ico') }}?v=2">
+<link rel="icon" href="{{ asset('favicon.ico') }}?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -421,6 +421,7 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
 /></noscript>
 <!-- End Meta Pixel -->
 <script>document.documentElement.classList.add('js');</script>
+    <link rel="stylesheet" href="{{ asset('css/natal.css') }}?v=5">{{-- enfeite de Natal na logo --}}
 </head>
 <body>
 

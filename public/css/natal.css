@@ -1,0 +1,8 @@
+/* Logo de Natal: troca o quadrado da logo pela versão com gorro (public/img/natal-logo-icone.png).
+   Para tirar depois do Natal: apagar a linha que carrega este arquivo nos layouts (procure "natal.css"). */
+.apx-logo-mark, .auth-logo-mark, .brand .mark, .ck-brand .mark, .rn-logo-mark, .apx-brand i {
+    background: url("/img/natal-logo-icone.png?v=1") center / cover no-repeat !important;
+}
+.apx-logo-mark img, .auth-logo-mark img, .brand .mark img, .ck-brand .mark img, .rn-logo-mark img, .apx-brand i img {
+    visibility: hidden;
+}
