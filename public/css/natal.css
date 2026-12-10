@@ -6,3 +6,12 @@
 .apx-logo-mark img, .auth-logo-mark img, .brand .mark img, .ck-brand .mark img, .rn-logo-mark img, .apx-brand i img {
     visibility: hidden;
 }
+
+/* logo toda um pouco maior (no Natal o "A" fica menor dentro do quadrado) */
+.apx-logo-mark, .brand .mark, .rn-logo-mark { width: 44px !important; height: 44px !important; border-radius: 12px !important; flex: none; }
+.auth-logo-mark { width: 52px !important; height: 52px !important; border-radius: 14px !important; }
+.ck-brand .mark { width: 42px !important; height: 42px !important; border-radius: 12px !important; }
+.apx-brand i { width: 37px !important; height: 37px !important; border-radius: 11px !important; }
+@media (max-width: 640px) {
+    .brand .mark { width: 40px !important; height: 40px !important; }
+}

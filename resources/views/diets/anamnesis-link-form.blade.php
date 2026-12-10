@@ -19,7 +19,7 @@
         input[type=checkbox] { accent-color: #7c3aed; width: 16px; height: 16px; }
         input:focus, select:focus, textarea:focus { outline: none; border-color: #8b5cf6 !important; box-shadow: 0 0 0 4px rgba(139,92,246,.12); }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/natal.css') }}?v=5">{{-- enfeite de Natal na logo --}}
+    <link rel="stylesheet" href="{{ asset('css/natal.css') }}?v=7">{{-- enfeite de Natal na logo --}}
 </head>
 <body class="bg-[#f6f6fb] text-[#0b0b12] min-h-screen">
 <div class="apx-bar"></div>

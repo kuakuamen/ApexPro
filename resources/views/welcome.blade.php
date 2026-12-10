@@ -30,7 +30,7 @@
             border-color: rgba(34, 211, 238, 0.3);
         }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/natal.css') }}?v=5">{{-- enfeite de Natal na logo --}}
+    <link rel="stylesheet" href="{{ asset('css/natal.css') }}?v=7">{{-- enfeite de Natal na logo --}}
 </head>
 <body class="bg-gray-900 text-gray-100 antialiased selection:bg-cyan-500 selection:text-white">
 

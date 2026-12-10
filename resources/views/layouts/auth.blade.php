@@ -120,7 +120,7 @@
             .auth-main { justify-content: flex-start; padding-top: 56px; }
         }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/natal.css') }}?v=5">{{-- enfeite de Natal na logo --}}
+    <link rel="stylesheet" href="{{ asset('css/natal.css') }}?v=7">{{-- enfeite de Natal na logo --}}
 </head>
 <body>
     <div class="auth">
