@@ -577,44 +577,8 @@ class FinancialController extends Controller
             'amount'          => $finalAmount,
         ]);
 
-        // Recalcular próximo vencimento no StudentPlan
-        $sp = $p->studentPlan;
-        $voltou = null;
-        if ($sp && $sp->due_date && $p->due_date->lt($sp->due_date)) {
-            // Pagamento de uma cobrança antiga: o plano já está num ciclo mais novo, não mexe no vencimento.
-            $sp = null;
-        }
-        if ($sp) {
-            $nextDue = $sp->financialPlan->nextDueDate($p->due_date);
-
-            // Aluno que ficou parado vários ciclos (ex.: parou em maio e voltou em agosto): o pagamento
-            // de agora começa um ciclo novo a partir de hoje, sem exigir que o personal lance os meses parados.
-            if ($nextDue->lt(Carbon::today())) {
-                $nextDue = $sp->financialPlan->nextDueDate(Carbon::today());
-                $voltou = $nextDue;
-            }
-
-            $sp->update([
-                'due_date' => $nextDue,
-                'status'   => 'active',
-            ]);
-
-            $exists = Payment::where('student_plan_id', $sp->id)
-                ->where('due_date', $nextDue)
-                ->where('status', 'pending')
-                ->exists();
-
-            if (!$exists) {
-                Payment::create([
-                    'student_plan_id' => $sp->id,
-                    'student_id'      => $sp->student_id,
-                    'personal_id'     => Auth::id(),
-                    'amount'          => $sp->amount(),
-                    'due_date'        => $nextDue,
-                    'status'          => 'pending',
-                ]);
-            }
-        }
+        // Mensalidade: avança o plano para o próximo vencimento e lança a próxima cobrança.
+        $voltou = $this->advancePlanAfter($p);
 
         if ($voltou) {
             return back()->with('success', 'Pagamento confirmado e aluno ativo de novo! Novo ciclo a partir de hoje, próximo vencimento em '
@@ -624,6 +588,51 @@ class FinancialController extends Controller
         return back()->with('success', 'Pagamento confirmado com sucesso!');
     }
 
+    /**
+     * Depois que a cobrança do ciclo atual é paga, o plano avança: novo vencimento + próxima cobrança pendente.
+     * Se o próximo vencimento já passou (aluno parado vários ciclos), o ciclo recomeça a partir de hoje e a
+     * data é devolvida; senão devolve null. Cobrança antiga (o plano já está num ciclo mais novo) não mexe no plano.
+     */
+    protected function advancePlanAfter(Payment $p): ?Carbon
+    {
+        $sp = $p->studentPlan;
+        if (! $sp || ! $sp->financialPlan || ($sp->due_date && $p->due_date->lt($sp->due_date))) {
+            return null;
+        }
+
+        $voltou = null;
+        $nextDue = $sp->financialPlan->nextDueDate($p->due_date);
+        if ($nextDue->lt(Carbon::today())) {
+            $nextDue = $sp->financialPlan->nextDueDate(Carbon::today());
+            $voltou = $nextDue;
+        }
+
+        $sp->update(['due_date' => $nextDue, 'status' => 'active']);
+
+        $exists = Payment::where('student_plan_id', $sp->id)
+            ->whereDate('due_date', $nextDue)
+            ->whereIn('status', ['pending', 'overdue'])
+            ->exists();
+
+        if (! $exists) {
+            Payment::create([
+                'student_plan_id' => $sp->id,
+                'student_id'      => $sp->student_id,
+                'personal_id'     => $sp->personal_id,
+                'amount'          => $sp->amount(),
+                'due_date'        => $nextDue,
+                'status'          => 'pending',
+            ]);
+        }
+
+        return $voltou;
+    }
+
+    /**
+     * Estornar (marcou como pago por engano): o pagamento volta a ficar em aberto e sai do caixa.
+     * Se era a última mensalidade paga do plano, desfaz o avanço feito na baixa: apaga as cobranças em aberto
+     * lançadas depois dela e volta o vencimento do plano. Pagamento antigo não mexe no plano.
+     */
     public function reversePayment(Payment $p)
     {
         $this->validatePaymentOwnership($p);
@@ -632,10 +641,9 @@ class FinancialController extends Controller
             return back()->with('error', 'Apenas pagamentos com status "Pago" podem ser estornados.');
         }
 
-        $newStatus = $p->due_date->isPast() ? 'overdue' : 'pending';
-
+        $late = $p->due_date->lt(Carbon::today());
         $p->update([
-            'status'          => $newStatus,
+            'status'          => $late ? 'overdue' : 'pending',
             'paid_at'         => null,
             'payment_method'  => null,
             'amount'          => $p->original_amount ?? $p->amount,
@@ -644,25 +652,18 @@ class FinancialController extends Controller
             'discount_value'  => null,
         ]);
 
-        // Desfazer o que markPaid fez: deletar o próximo pagamento auto-gerado e resetar due_date
         $sp = $p->studentPlan;
-        if ($sp) {
-            $nextDue = $sp->financialPlan->nextDueDate($p->due_date);
-
-            // Remover o pagamento futuro gerado automaticamente (somente se ainda pendente)
-            Payment::where('student_plan_id', $sp->id)
-                ->where('due_date', $nextDue)
-                ->where('status', 'pending')
+        $newerPaid = $sp && Payment::where('student_plan_id', $sp->id)->where('id', '!=', $p->id)
+            ->where('status', 'paid')->whereDate('due_date', '>', $p->due_date)->exists();
+        if ($sp && ! $newerPaid) {
+            Payment::where('student_plan_id', $sp->id)->where('id', '!=', $p->id)
+                ->whereIn('status', ['pending', 'overdue'])
+                ->whereDate('due_date', '>', $p->due_date)
                 ->delete();
-
-            // Resetar student_plan.due_date para o vencimento que foi estornado
-            $sp->update([
-                'due_date' => $p->due_date,
-                'status'   => $newStatus === 'overdue' ? 'overdue' : 'active',
-            ]);
+            $sp->update(['due_date' => $p->due_date, 'status' => $late ? 'overdue' : 'active']);
         }
 
-        return back()->with('success', 'Pagamento estornado. Status revertido para ' . ($newStatus === 'overdue' ? 'Vencido' : 'Pendente') . '.');
+        return back()->with('success', 'Pagamento estornado. Voltou a ficar ' . ($late ? 'vencido' : 'em aberto') . ' e saiu do caixa.');
     }
 
     public function generateMonthlyPayments()

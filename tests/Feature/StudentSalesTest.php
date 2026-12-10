@@ -1,0 +1,226 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\FinancialPlan;
+use App\Models\Payment;
+use App\Models\ProfessionalStudent;
+use App\Models\ProfessionalSubscription;
+use App\Models\Sale;
+use App\Models\StudentPlan;
+use App\Models\User;
+use App\Support\StudentBilling;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Tests\TestCase;
+
+/**
+ * Vendas e Financeiro no perfil do aluno (modelo Next Fit):
+ * venda = contrato novo; renovar não gera venda; excluir venda não tira do caixa; só o estorno tira.
+ */
+class StudentSalesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function personal(): User
+    {
+        $p = User::factory()->create(['role' => 'personal', 'is_active' => true, 'max_students' => 0]);
+        ProfessionalSubscription::create([
+            'user_id' => $p->id, 'plan_id' => 'plan_mensal', 'plan_name' => 'Mensal', 'max_students' => 0,
+            'price' => 97, 'status' => 'active', 'starts_at' => now()->subYear(), 'expires_at' => now()->addYears(2),
+        ]);
+
+        return $p;
+    }
+
+    private function plan(User $p, string $name = 'Consultoria', float $price = 200): FinancialPlan
+    {
+        return FinancialPlan::create(['personal_id' => $p->id, 'name' => $name, 'price' => $price, 'periodicity' => 'monthly', 'active' => true]);
+    }
+
+    private function student(User $p): User
+    {
+        $s = User::factory()->create(['role' => 'aluno', 'name' => 'Aluno Vendas', 'is_active' => true]);
+        ProfessionalStudent::create(['professional_id' => $p->id, 'student_id' => $s->id, 'type' => 'personal']);
+
+        return $s;
+    }
+
+    private function received(User $p): float
+    {
+        return (float) Payment::where('personal_id', $p->id)->where('status', 'paid')->sum('amount');
+    }
+
+    public function test_new_sale_creates_contract_sale_and_receipt(): void
+    {
+        Carbon::setTestNow('2026-05-05 10:00');
+        $p = $this->personal();
+        $s = $this->student($p);
+        $plan = $this->plan($p);
+
+        $this->actingAs($p)->post(route('personal.students.sales.store', $s), [
+            'sale_plan_id' => $plan->id, 'sale_price' => '200,00', 'sale_start' => '2026-05-05', 'sale_paid' => '1', 'sale_method' => 'pix',
+        ])->assertRedirect(route('personal.students.show', ['student' => $s, 'aba' => 'vendas']));
+
+        $sale = Sale::where('student_id', $s->id)->sole();
+        $this->assertSame('Consultoria', $sale->plan_name);
+        $this->assertSame('2026-05-05', $sale->sold_at->toDateString());
+        $this->assertTrue($sale->isCurrent());
+        $this->assertSame(200.0, $this->received($p));
+        $this->assertSame(1, Payment::where('student_id', $s->id)->where('status', 'pending')->whereDate('due_date', '2026-06-05')->count());
+    }
+
+    public function test_renewing_blocked_student_does_not_create_sale(): void
+    {
+        Carbon::setTestNow('2026-05-05 10:00');
+        $p = $this->personal();
+        $s = $this->student($p);
+        StudentBilling::assign($p->id, $s->id, $this->plan($p), ['start_date' => '2026-05-05', 'paid_now' => true, 'payment_method' => 'pix']);
+
+        Carbon::setTestNow('2026-06-07 10:00');
+        StudentPlan::applyOverdueRules();
+        $june = Payment::where('student_id', $s->id)->whereDate('due_date', '2026-06-05')->first();
+        $this->actingAs($p)->patch(route('personal.financial.payments.mark-paid', $june), ['payment_method' => 'pix'])->assertRedirect();
+
+        $this->assertSame(1, Sale::where('student_id', $s->id)->count(), 'renovar não gera venda');
+        $this->assertSame('active', StudentPlan::where('student_id', $s->id)->sole()->status);
+    }
+
+    public function test_inactive_student_returns_with_new_sale_and_old_debt_is_cleared(): void
+    {
+        Carbon::setTestNow('2026-05-05 10:00');
+        $p = $this->personal();
+        $s = $this->student($p);
+        StudentBilling::assign($p->id, $s->id, $this->plan($p), ['start_date' => '2026-05-05', 'paid_now' => true, 'payment_method' => 'pix']);
+
+        // parou em junho: vira inativo
+        Carbon::setTestNow('2026-08-20 10:00');
+        StudentPlan::applyOverdueRules();
+        $this->assertSame(1, Payment::where('student_id', $s->id)->where('status', 'overdue')->count());
+
+        // sem motivo não deixa cancelar o contrato atual
+        $this->actingAs($p)->post(route('personal.students.sales.store', $s), [
+            'sale_plan_id' => $this->plan($p, 'Particular 2x', 350)->id, 'sale_start' => '2026-08-20', 'sale_paid' => '1', 'sale_method' => 'pix',
+        ])->assertSessionHasErrors('sale_reason');
+
+        $novo = FinancialPlan::where('name', 'Particular 2x')->first();
+        $this->actingAs($p)->post(route('personal.students.sales.store', $s), [
+            'sale_plan_id' => $novo->id, 'sale_start' => '2026-08-20', 'sale_paid' => '1', 'sale_method' => 'pix', 'sale_reason' => 'Retorno após inatividade',
+        ])->assertRedirect();
+
+        $sales = Sale::where('student_id', $s->id)->orderBy('id')->get();
+        $this->assertCount(2, $sales);
+        $this->assertSame('Retorno após inatividade', $sales[0]->end_reason);
+        $this->assertSame('2026-08-20', $sales[0]->ended_at->toDateString());
+        $this->assertTrue($sales[1]->isCurrent());
+        $this->assertSame('Particular 2x', $sales[1]->plan_name);
+
+        $this->assertSame(0, Payment::where('student_id', $s->id)->where('status', 'overdue')->count(), 'dívida parada limpa');
+        $this->assertSame(550.0, $this->received($p), 'maio (200) continua no caixa + agosto (350)');
+        $sp = StudentPlan::where('student_id', $s->id)->sole();
+        $this->assertSame('2026-09-20', $sp->due_date->toDateString());
+        $this->actingAs($s)->get(route('student.dashboard'))->assertOk();
+    }
+
+    public function test_delete_current_sale_keeps_received_money_in_cash(): void
+    {
+        Carbon::setTestNow('2026-05-05 10:00');
+        $p = $this->personal();
+        $s = $this->student($p);
+        StudentBilling::assign($p->id, $s->id, $this->plan($p), ['start_date' => '2026-05-05', 'paid_now' => true, 'payment_method' => 'pix']);
+        $sale = Sale::where('student_id', $s->id)->sole();
+
+        $this->actingAs($p)->delete(route('personal.students.sales.destroy', [$s, $sale]))->assertRedirect();
+
+        $this->assertSame(0, Sale::count());
+        $this->assertSame(0, StudentPlan::where('student_id', $s->id)->count(), 'contrato sai junto');
+        $this->assertSame(0, Payment::where('student_id', $s->id)->whereIn('status', ['pending', 'overdue'])->count(), 'cobranças em aberto saem');
+        $this->assertSame(200.0, $this->received($p), 'o recebido continua no caixa');
+
+        // só o estorno tira do caixa
+        $paid = Payment::where('student_id', $s->id)->where('status', 'paid')->sole();
+        $this->actingAs($p)->patch(route('personal.financial.payments.reverse', $paid))->assertRedirect();
+        $this->assertSame(0.0, $this->received($p));
+    }
+
+    public function test_delete_old_sale_only_removes_history_line(): void
+    {
+        Carbon::setTestNow('2026-05-05 10:00');
+        $p = $this->personal();
+        $s = $this->student($p);
+        $sp = StudentBilling::assign($p->id, $s->id, $this->plan($p), ['start_date' => '2026-05-05', 'paid_now' => true, 'payment_method' => 'pix']);
+        Carbon::setTestNow('2026-06-01 10:00');
+        StudentBilling::change($sp, $this->plan($p, 'Particular 2x', 350), null, null, 'Mudança de contrato');
+
+        $old = Sale::where('student_id', $s->id)->whereNotNull('ended_at')->sole();
+        $this->assertSame('Mudança de contrato', $old->end_reason);
+        $this->actingAs($p)->delete(route('personal.students.sales.destroy', [$s, $old]))->assertRedirect();
+
+        $this->assertSame(1, Sale::where('student_id', $s->id)->count());
+        $this->assertSame(1, StudentPlan::where('student_id', $s->id)->count(), 'contrato atual fica');
+    }
+
+    public function test_plan_change_in_plan_tab_records_sales_with_reason(): void
+    {
+        Carbon::setTestNow('2026-05-05 10:00');
+        $p = $this->personal();
+        $s = $this->student($p);
+        StudentBilling::assign($p->id, $s->id, $this->plan($p), ['start_date' => '2026-05-05', 'paid_now' => true, 'payment_method' => 'pix']);
+        $novo = $this->plan($p, 'Particular 2x', 350);
+
+        $this->actingAs($p)->put(route('personal.students.plan.update', $s), ['plan_id' => $novo->id, 'plan_reason' => 'Quer treinar presencial'])->assertRedirect();
+
+        $sales = Sale::where('student_id', $s->id)->orderBy('id')->get();
+        $this->assertCount(2, $sales);
+        $this->assertSame('Quer treinar presencial', $sales[0]->end_reason);
+        $this->assertSame('Particular 2x', $sales[1]->plan_name);
+
+        // encerrar o plano encerra a venda
+        $this->actingAs($p)->put(route('personal.students.plan.update', $s), ['plan_id' => '', 'plan_reason' => 'Parou de treinar'])->assertRedirect();
+        $this->assertSame('Parou de treinar', $sales[1]->fresh()->end_reason);
+        $this->assertFalse($sales[1]->fresh()->isCurrent());
+    }
+
+    public function test_reverse_after_student_returned_undoes_new_cycle(): void
+    {
+        Carbon::setTestNow('2026-05-01 09:00');
+        $p = $this->personal();
+        $s = $this->student($p);
+        $sp = StudentBilling::assign($p->id, $s->id, $this->plan($p), ['start_date' => '2026-04-10', 'paid_now' => true, 'payment_method' => 'pix']);
+        $may = Payment::where('student_plan_id', $sp->id)->whereDate('due_date', '2026-05-10')->sole();
+
+        Carbon::setTestNow('2026-08-15 10:00');
+        StudentPlan::applyOverdueRules();
+        $this->actingAs($p)->patch(route('personal.financial.payments.mark-paid', $may->fresh()), ['payment_method' => 'pix'])->assertRedirect();
+        $this->assertSame('2026-09-15', $sp->fresh()->due_date->toDateString());
+
+        $this->actingAs($p)->patch(route('personal.financial.payments.reverse', $may))->assertRedirect();
+        $this->assertSame('overdue', $may->fresh()->status);
+        $this->assertSame('2026-05-10', $sp->fresh()->due_date->toDateString());
+        $this->assertSame(0, Payment::where('student_plan_id', $sp->id)->whereDate('due_date', '2026-09-15')->count());
+    }
+
+    public function test_student_page_shows_sales_and_finance_tabs(): void
+    {
+        Carbon::setTestNow('2026-05-05 10:00');
+        $p = $this->personal();
+        $s = $this->student($p);
+        StudentBilling::assign($p->id, $s->id, $this->plan($p), ['start_date' => '2026-05-05', 'paid_now' => true, 'payment_method' => 'pix']);
+
+        $res = $this->actingAs($p)->get(route('personal.students.show', ['student' => $s, 'aba' => 'vendas']))->assertOk();
+        $res->assertSee('Nova venda')->assertSee('Vendido em 05/05/2026')->assertSee('Contrato atual')->assertSee('Excluir venda')
+            ->assertSee('Estornar recebimento?')->assertSee('Confirmar recebimento')->assertSee('Recebido em');
+    }
+}

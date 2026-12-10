@@ -380,7 +380,7 @@ class PersonalController extends Controller
         if (! $planId) {
             if ($current) {
                 $log('encerrou', $current->financialPlan?->name, $current->amount(), null, null);
-                \App\Support\StudentBilling::end($current);
+                \App\Support\StudentBilling::end($current, $reason);
 
                 return 'Plano encerrado.';
             }
@@ -392,7 +392,7 @@ class PersonalController extends Controller
 
         if ($current) {
             $before = [$current->financial_plan_id, $current->financialPlan?->name, (float) $current->amount(), $current->due_date?->toDateString()];
-            $sp = \App\Support\StudentBilling::change($current, $plan, $p['plan_price'] ?? null, $p['plan_next_due'] ?? null);
+            $sp = \App\Support\StudentBilling::change($current, $plan, $p['plan_price'] ?? null, $p['plan_next_due'] ?? null, $reason);
             $after = [$sp->financial_plan_id, $plan->name, (float) $sp->amount(), $sp->due_date?->toDateString()];
             if ($before !== $after || $reason) {
                 $log($before[0] !== $after[0] ? 'trocou' : 'alterou', $before[1], $before[2], $after[1], $after[2]);
@@ -549,6 +549,67 @@ class PersonalController extends Controller
     }
 
     /** Aba "Plano" da página do aluno: vincular, trocar ou encerrar, com motivo. */
+    /**
+     * Nova venda (aba Vendas): começa um contrato novo. Se o aluno já tem contrato, ele é cancelado com o
+     * motivo escolhido e a cobrança que ficou em aberto é limpa (ex.: aluno inativo que voltou).
+     */
+    public function storeSale(Request $request, User $student)
+    {
+        $this->validateStudentBelongsToPersonal($student);
+        $price = trim((string) $request->input('sale_price'));
+        if (str_contains($price, ',')) {
+            $request->merge(['sale_price' => str_replace(['.', ','], ['', '.'], $price)]);
+        }
+        $current = \App\Support\StudentBilling::current(Auth::id(), $student->id);
+        $data = $request->validate([
+            'sale_plan_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('financial_plans', 'id')->where('personal_id', Auth::id())],
+            'sale_price'   => 'nullable|numeric|min:0',
+            'sale_start'   => 'required|date',
+            'sale_paid'    => 'required|in:0,1',
+            'sale_method'  => 'nullable|required_if:sale_paid,1|in:pix,cartao,dinheiro,outro',
+            'sale_reason'  => [$current ? 'required' : 'nullable', 'string', 'max:160'],
+        ], [
+            'sale_plan_id.required' => 'Escolha o plano vendido.',
+            'sale_method.required_if' => 'Escolha a forma de pagamento.',
+            'sale_reason.required' => 'Diga por que o contrato atual será cancelado.',
+        ]);
+        $plan = \App\Models\FinancialPlan::where('personal_id', Auth::id())->findOrFail($data['sale_plan_id']);
+
+        DB::transaction(function () use ($student, $current, $data, $plan) {
+            $log = fn (string $action, ?string $fromPlan, $fromPrice, ?string $toPlan, $toPrice, ?string $reason) => \App\Models\StudentPlanChange::create([
+                'personal_id' => Auth::id(), 'student_id' => $student->id, 'action' => $action,
+                'from_plan' => $fromPlan, 'from_price' => $fromPrice, 'to_plan' => $toPlan, 'to_price' => $toPrice, 'reason' => $reason,
+            ]);
+            if ($current) {
+                $log('encerrou', $current->financialPlan?->name, $current->amount(), null, null, $data['sale_reason']);
+                \App\Support\StudentBilling::end($current, $data['sale_reason'], true);
+            }
+            $price = $data['sale_price'] ?? null;
+            $log('vinculou', null, null, $plan->name, $price !== null && $price !== '' ? (float) $price : (float) $plan->price, null);
+            \App\Support\StudentBilling::assign(Auth::id(), $student->id, $plan, [
+                'start_date'     => $data['sale_start'],
+                'price'          => $price,
+                'paid_now'       => $data['sale_paid'] === '1',
+                'payment_method' => $data['sale_method'] ?? null,
+            ]);
+        });
+
+        return redirect()->route('personal.students.show', ['student' => $student, 'aba' => 'vendas'])
+            ->with('success', 'Venda lançada: ' . $plan->name . '.' . ($data['sale_paid'] === '1' ? ' O recebimento já está no Financeiro.' : ' A 1ª mensalidade ficou em aberto no Financeiro.'));
+    }
+
+    /** Excluir venda (lançada errado). O que já foi recebido continua no caixa; só o estorno tira. */
+    public function destroySale(User $student, \App\Models\Sale $sale)
+    {
+        $this->validateStudentBelongsToPersonal($student);
+        abort_unless((int) $sale->personal_id === (int) Auth::id() && (int) $sale->student_id === (int) $student->id, 404);
+
+        \App\Support\StudentBilling::deleteSale($sale);
+
+        return redirect()->route('personal.students.show', ['student' => $student, 'aba' => 'vendas'])
+            ->with('success', 'Venda excluída. O que já tinha sido recebido continua no caixa.');
+    }
+
     public function updateStudentPlan(Request $request, User $student)
     {
         $this->validateStudentBelongsToPersonal($student);
@@ -620,6 +681,8 @@ class PersonalController extends Controller
         $planOverdue = (float) (clone $planBase)->where(fn ($q) => $q->where('status', 'overdue')
             ->orWhere(fn ($q2) => $q2->where('status', 'pending')->whereDate('due_date', '<', today())))->sum('amount');
         $planLastPaid = (clone $planBase)->where('status', 'paid')->latest('paid_at')->first();
+        $planPayments = (clone $planBase)->with('studentPlan.financialPlan')->orderByDesc('due_date')->orderByDesc('id')->limit(60)->get();
+        $studentSales = \App\Models\Sale::where('personal_id', Auth::id())->where('student_id', $student->id)->orderByDesc('sold_at')->orderByDesc('id')->get();
 
         $evo = \App\Support\EvolutionReport::build($student, request()->integer('de') ?: null, request()->integer('ate') ?: null);
         $plans = \App\Models\FinancialPlan::where('personal_id', Auth::id())
@@ -628,7 +691,7 @@ class PersonalController extends Controller
         $planChanges = \App\Models\StudentPlanChange::where('personal_id', Auth::id())->where('student_id', $student->id)->latest('id')->limit(30)->get();
 
         return view('personal.students.show', compact(
-            'student', 'evo', 'plans', 'planChanges', 'currentPlan', 'planOverdue', 'planLastPaid', 'measurements', 'workouts', 'workoutLastDone', 'diets',
+            'student', 'evo', 'plans', 'planChanges', 'currentPlan', 'planOverdue', 'planLastPaid', 'planPayments', 'studentSales', 'measurements', 'workouts', 'workoutLastDone', 'diets',
             'measurementsChronological', 'evolutionDates', 'evolutionWeights', 'evolutionMuscleMasses', 'evolutionBodyFats',
             'aiAssessments'
         ));

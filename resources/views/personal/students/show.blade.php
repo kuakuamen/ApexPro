@@ -51,10 +51,11 @@
 
 @php
     $planFields = ['plan_id', 'plan_price', 'plan_start', 'plan_paid', 'plan_method', 'plan_next_due', 'plan_reason'];
-    $initialTab = $errors->hasAny($planFields) ? 'plan' : (['evolucao' => 'evolution', 'plano' => 'plan', 'comparativo' => 'comparison', 'treinos' => 'workouts'][request('aba')] ?? 'overview');
+    $saleFieldsTab = ['sale_plan_id', 'sale_price', 'sale_start', 'sale_paid', 'sale_method', 'sale_reason'];
+    $initialTab = $errors->hasAny($planFields) ? 'plan' : ($errors->hasAny($saleFieldsTab) ? 'sales' : (['evolucao' => 'evolution', 'plano' => 'plan', 'comparativo' => 'comparison', 'treinos' => 'workouts', 'vendas' => 'sales', 'financeiro' => 'finance'][request('aba')] ?? 'overview'));
 @endphp
 <div class="stu-lt" x-data="{ activeTab: @js($initialTab), showResetPassword: false, showDelete: @js($errors->has('confirm')), deleteText: '' }"
-     x-init="$watch('activeTab', v => { const u = new URL(location.href); const m = { evolution: 'evolucao', plan: 'plano', comparison: 'comparativo', workouts: 'treinos' }; if (m[v]) u.searchParams.set('aba', m[v]); else { u.searchParams.delete('aba'); u.searchParams.delete('de'); u.searchParams.delete('ate'); } history.replaceState(null, '', u); })">
+     x-init="$watch('activeTab', v => { const u = new URL(location.href); const m = { evolution: 'evolucao', plan: 'plano', comparison: 'comparativo', workouts: 'treinos', sales: 'vendas', finance: 'financeiro' }; if (m[v]) u.searchParams.set('aba', m[v]); else { u.searchParams.delete('aba'); u.searchParams.delete('de'); u.searchParams.delete('ate'); } history.replaceState(null, '', u); })">
     
     <!-- Cabeçalho do Perfil -->
     <div class="bg-gray-800/50 backdrop-blur-md border border-gray-700 rounded-2xl shadow-xl mb-8 relative z-50">
@@ -202,6 +203,16 @@
                     Plano
                     @if($currentPlan && $currentPlan->status !== 'active')<span style="width:7px;height:7px;border-radius:50%;background:{{ $currentPlan->status === 'suspended' ? '#f43f5e' : '#f59e0b' }}"></span>@endif
                 </button>
+                <button @click="activeTab = 'sales'"
+                        :class="activeTab === 'sales' ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-gray-400 hover:text-gray-300 hover:border-gray-600'"
+                        class="whitespace-nowrap py-4 border-b-2 font-medium text-sm transition-all duration-200">
+                    Vendas
+                </button>
+                <button @click="activeTab = 'finance'"
+                        :class="activeTab === 'finance' ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-gray-400 hover:text-gray-300 hover:border-gray-600'"
+                        class="whitespace-nowrap py-4 border-b-2 font-medium text-sm transition-all duration-200">
+                    Financeiro
+                </button>
                 @if($aiAssessments->isNotEmpty())
                 <button @click="activeTab = 'ai_assessments'"
                         :class="activeTab === 'ai_assessments' ? 'border-purple-500 text-purple-400' : 'border-transparent text-gray-400 hover:text-gray-300 hover:border-gray-600'"
@@ -284,6 +295,16 @@
         <!-- Aba: Plano -->
         <div x-show="activeTab === 'plan'" x-cloak>
             @include('personal.students._plan_tab')
+        </div>
+
+        <!-- Aba: Vendas -->
+        <div x-show="activeTab === 'sales'" x-cloak>
+            @include('personal.students._sales_tab')
+        </div>
+
+        <!-- Aba: Financeiro -->
+        <div x-show="activeTab === 'finance'" x-cloak>
+            @include('personal.students._finance_tab')
         </div>
         
         <!-- Aba: Visão Geral -->

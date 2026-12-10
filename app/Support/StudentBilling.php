@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\FinancialPlan;
 use App\Models\Payment;
+use App\Models\Sale;
 use App\Models\StudentPlan;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -71,6 +72,9 @@ class StudentBilling
             $sp->setRelation('financialPlan', $plan);
             $amount = $sp->amount();
 
+            // Contrato novo = venda nova (histórico do aluno, aba Vendas).
+            self::recordSale($sp, $plan, $start);
+
             $paidNow = (bool) ($o['paid_now'] ?? false);
             $entry = $amount;
             $dType = $o['discount_type'] ?? 'none';
@@ -110,9 +114,9 @@ class StudentBilling
      * Troca plano, valor e/ou próximo vencimento. Cobranças em aberto que ainda não venceram
      * passam a ter o valor novo; as já pagas ou vencidas ficam como estão.
      */
-    public static function change(StudentPlan $sp, FinancialPlan $plan, $price, ?string $nextDue = null): StudentPlan
+    public static function change(StudentPlan $sp, FinancialPlan $plan, $price, ?string $nextDue = null, ?string $reason = null): StudentPlan
     {
-        return DB::transaction(function () use ($sp, $plan, $price, $nextDue) {
+        return DB::transaction(function () use ($sp, $plan, $price, $nextDue, $reason) {
             $price = $price !== '' && $price !== null ? round((float) $price, 2) : null;
             if ($price !== null && $price === round((float) $plan->price, 2)) {
                 $price = null;
@@ -135,6 +139,12 @@ class StudentBilling
             $sp->save();
             $sp->setRelation('financialPlan', $plan);
 
+            // Trocou de plano: a venda do plano antigo é encerrada e entra a venda do plano novo.
+            if ($planChanged) {
+                self::closeSales($sp, $reason ?: 'Mudança de contrato');
+                self::recordSale($sp, $plan, Carbon::today());
+            }
+
             $open = Payment::where('student_plan_id', $sp->id)
                 ->where('status', 'pending')
                 ->whereDate('due_date', '>=', Carbon::today());
@@ -152,13 +162,57 @@ class StudentBilling
      * Encerra o plano (aluno parou). Cobranças futuras em aberto são apagadas;
      * o que já foi pago e o que ficou devendo continuam no histórico, sem plano.
      */
-    public static function end(StudentPlan $sp): void
+    public static function end(StudentPlan $sp, ?string $reason = null, bool $clearOpen = false): void
     {
-        DB::transaction(function () use ($sp) {
+        DB::transaction(function () use ($sp, $reason, $clearOpen) {
+            self::closeSales($sp, $reason ?: 'Contrato encerrado');
+            if ($clearOpen) {
+                // Contrato cancelado para começar outro (ex.: aluno inativo que voltou): a cobrança que ficou
+                // parada some, para ele não aparecer devendo. O que já foi pago continua no caixa.
+                Payment::where('student_plan_id', $sp->id)->whereIn('status', ['pending', 'overdue'])->delete();
+            }
             Payment::where('student_plan_id', $sp->id)->where('status', 'pending')
                 ->whereDate('due_date', '>=', Carbon::today())->delete();
             Payment::where('student_plan_id', $sp->id)->update(['student_plan_id' => null]);
+            Sale::where('student_plan_id', $sp->id)->update(['student_plan_id' => null]);
             $sp->delete();
         });
+    }
+
+    /**
+     * Excluir venda (lançada errado). Se for a venda do contrato em andamento, o contrato sai junto com as
+     * cobranças em aberto; o que já foi recebido continua no caixa (só o estorno tira do caixa).
+     */
+    public static function deleteSale(Sale $sale): void
+    {
+        DB::transaction(function () use ($sale) {
+            $sp = $sale->isCurrent() ? StudentPlan::find($sale->student_plan_id) : null;
+            $sale->delete();
+            if ($sp && ! Sale::where('student_plan_id', $sp->id)->whereNull('ended_at')->exists()) {
+                Payment::where('student_plan_id', $sp->id)->whereIn('status', ['pending', 'overdue'])->delete();
+                Payment::where('student_plan_id', $sp->id)->update(['student_plan_id' => null]);
+                Sale::where('student_plan_id', $sp->id)->update(['student_plan_id' => null]);
+                $sp->delete();
+            }
+        });
+    }
+
+    private static function recordSale(StudentPlan $sp, FinancialPlan $plan, Carbon $soldAt): Sale
+    {
+        return Sale::create([
+            'personal_id'       => $sp->personal_id,
+            'student_id'        => $sp->student_id,
+            'student_plan_id'   => $sp->id,
+            'financial_plan_id' => $plan->id,
+            'plan_name'         => $plan->name,
+            'amount'            => $sp->amount(),
+            'sold_at'           => $soldAt->toDateString(),
+        ]);
+    }
+
+    private static function closeSales(StudentPlan $sp, string $reason): void
+    {
+        Sale::where('student_plan_id', $sp->id)->whereNull('ended_at')
+            ->update(['ended_at' => Carbon::today()->toDateString(), 'end_reason' => mb_substr($reason, 0, 160)]);
     }
 }

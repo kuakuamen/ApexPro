@@ -105,6 +105,8 @@ Route::middleware(['auth', 'role:personal', 'subscription'])->prefix('personal')
     Route::post('/alunos', [PersonalController::class, 'storeStudent'])->name('students.store');
 Route::get('/alunos/{student}', [PersonalController::class, 'showStudent'])->name('students.show');
 Route::put('/alunos/{student}/plano', [PersonalController::class, 'updateStudentPlan'])->name('students.plan.update');
+Route::post('/alunos/{student}/vendas', [PersonalController::class, 'storeSale'])->name('students.sales.store');
+Route::delete('/alunos/{student}/vendas/{sale}', [PersonalController::class, 'destroySale'])->name('students.sales.destroy');
     Route::get('/alunos/{student}/comparativo/analise', [\App\Http\Controllers\StudentPhotoCompareController::class, 'cached'])->name('students.compare.cached');
     Route::post('/alunos/{student}/comparativo/analisar', [\App\Http\Controllers\StudentPhotoCompareController::class, 'analyze'])->name('students.compare.analyze')->middleware(['throttle:10,1', 'ai.quota:evolucao']);
 Route::get('/alunos/{student}/editar', [PersonalController::class, 'editStudent'])->name('students.edit'); // Nova rota de ediÃƒÂ§ÃƒÂ£o
