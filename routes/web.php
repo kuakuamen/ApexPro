@@ -62,6 +62,8 @@ Route::get('/acessar', [AuthController::class, 'goToLogin'])->name('login.entry'
 // Rotas de AutenticaÃƒÂ§ÃƒÂ£o
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
+    // Entrada do aluno (mesmo login; tela feita para o aluno, link para mandar no WhatsApp)
+    Route::get('/aluno/entrar', [AuthController::class, 'showStudentLoginForm'])->name('login.student');
     Route::post('/login', [AuthController::class, 'login']);
     Route::get('/esqueci-a-senha', [AuthController::class, 'showForgotPasswordForm'])->name('password.request');
     Route::post('/esqueci-a-senha', [AuthController::class, 'sendResetLinkEmail'])->name('password.email');

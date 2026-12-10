@@ -27,6 +27,12 @@ class AuthController extends Controller
         return view('auth.login');
     }
 
+    /** Tela de entrada do aluno (o login é o mesmo; muda só o visual e o texto). */
+    public function showStudentLoginForm()
+    {
+        return view('auth.login-student');
+    }
+
     public function login(Request $request)
     {
         $credentials = $request->validate([
@@ -80,12 +86,14 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
+        $wasStudent = Auth::user()?->role === 'aluno';
         Auth::logout();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect('/');
+        // aluno volta para a tela de entrada dele
+        return $wasStudent ? redirect()->route('login.student') : redirect('/');
     }
 
     public function showForgotPasswordForm()
