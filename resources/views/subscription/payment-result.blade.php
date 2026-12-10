@@ -1,61 +1,56 @@
 @extends('layouts.guest_plans')
 
 @section('content')
-<div class="py-16 bg-zinc-950 min-h-screen">
-    <div class="mx-auto max-w-lg px-6">
-        <div class="bg-zinc-900/50 rounded-2xl border border-white/5 p-8 shadow-xl text-center">
+<div class="ck-narrow">
+    <div class="ck-card ck-center">
 
-            @if($transaction->status === 'approved')
-            <div class="w-16 h-16 rounded-full bg-teal-500/10 flex items-center justify-center mx-auto mb-6 ring-1 ring-teal-500/30">
-                <svg class="w-8 h-8 text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        @if($transaction->status === 'approved')
+            <div class="ck-icon-circle okc">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </div>
-            <h1 class="text-2xl font-bold text-white mb-2">Pagamento Aprovado!</h1>
-            <p class="text-sm text-zinc-400 mb-6">Sua assinatura foi ativada com sucesso. Bem-vindo ao ApexPro!</p>
+            <h1>Tudo certo, <span class="ck-grad-text">bem-vindo ao ApexPro!</span></h1>
+            <p class="lead">Sua assinatura está ativa. Já pode começar a cadastrar seus alunos.</p>
             @if(config('services.assistant.whatsapp_number'))
-            <div class="mb-6 text-left" style="border:1px solid rgba(37,211,102,.25);background:rgba(37,211,102,.06);border-radius:12px;padding:16px;">
-                <p class="text-sm font-semibold text-white">Seu assessor já está esperando</p>
-                <p class="mt-1 text-xs text-zinc-400">Cadastre alunos, faça avaliações e monte treinos e dietas conversando pelo WhatsApp. Ele reconhece você pelo celular informado no cadastro.</p>
-                <div style="margin-top:16px;"><x-apex-whatsapp-button size="lg" /></div>
-            </div>
+                <div class="ck-alert ok" style="margin-top:22px;text-align:left;flex-direction:column;gap:12px;">
+                    <span><b>Seu assessor já está esperando</b>Cadastre alunos, faça avaliações e monte treinos e dietas conversando pelo WhatsApp. Ele reconhece você pelo celular informado no cadastro.</span>
+                    <x-apex-whatsapp-button size="lg" />
+                </div>
             @endif
-            <a href="{{ route('personal.dashboard') }}" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-sm font-bold transition-colors">
-                Acessar Dashboard
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+            <a href="{{ route('personal.dashboard') }}" class="ck-btn" style="margin-top:22px;">
+                Entrar no ApexPro
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
             </a>
 
-            @elseif(in_array($transaction->status, ['rejected', 'cancelled']))
-            <div class="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center mx-auto mb-6 ring-1 ring-red-500/30">
-                <svg class="w-8 h-8 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        @elseif(in_array($transaction->status, ['rejected', 'cancelled']))
+            <div class="ck-icon-circle badc">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </div>
-            <h1 class="text-2xl font-bold text-white mb-2">Pagamento Recusado</h1>
+            <h1>Pagamento recusado</h1>
             @if($transaction->failure_reason)
-            <p class="text-sm text-zinc-400 mb-2">Motivo: <span class="text-red-300">{{ $transaction->failure_reason }}</span></p>
+                <p class="lead">Motivo: <b style="color:#be123c;">{{ $transaction->failure_reason }}</b></p>
             @endif
-            <p class="text-sm text-zinc-400 mb-8">Verifique os dados do cartao e tente novamente.</p>
-            <a href="{{ route('plans.index') }}" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-zinc-700 hover:bg-zinc-600 text-white text-sm font-bold transition-colors">
-                Tentar Novamente
-            </a>
+            <p class="lead">Confira os dados do cartão e tente de novo.</p>
+            <a href="{{ route('plans.index') }}" class="ck-btn" style="margin-top:22px;">Tentar de novo</a>
 
-            @elseif(in_array($transaction->status, ['in_process', 'pending']))
-            <div class="w-16 h-16 rounded-full bg-yellow-500/10 flex items-center justify-center mx-auto mb-6 ring-1 ring-yellow-500/30">
-                <svg class="w-8 h-8 text-yellow-400 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+        @elseif(in_array($transaction->status, ['in_process', 'pending']))
+            <div class="ck-icon-circle waitc">
+                <svg class="animate-spin" fill="none" viewBox="0 0 24 24"><circle style="opacity:.25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path style="opacity:.75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
             </div>
-            <h1 class="text-2xl font-bold text-white mb-2">Processando Pagamento</h1>
-            <p class="text-sm text-zinc-400 mb-4">A cobranca foi criada. O acesso sera liberado somente apos a confirmacao do pagamento.</p>
-            <p id="payment-status-note" class="text-xs text-zinc-500 mb-2">Estamos consultando automaticamente o status da cobranca.</p>
-            <p id="payment-status-meta" class="text-xs text-zinc-600 mb-8">Nenhuma confirmacao recebida ainda.</p>
-            <a href="{{ route('plans.index') }}" class="text-sm text-zinc-500 hover:text-zinc-300 transition-colors">Voltar aos planos</a>
+            <h1>Confirmando o pagamento</h1>
+            <p class="lead">A cobrança foi criada. O acesso é liberado assim que o pagamento for confirmado.</p>
+            <p id="payment-status-note" style="margin-top:16px;font-size:13px;font-weight:600;color:#3b3a4c;">Estamos conferindo sozinhos, não precisa atualizar a página.</p>
+            <p id="payment-status-meta" style="margin-top:4px;font-size:12px;color:var(--ck-muted);">Nenhuma confirmação recebida ainda.</p>
+            <a href="{{ route('plans.index') }}" class="ck-link" style="display:inline-block;margin-top:22px;">Voltar aos planos</a>
 
-            @else
-            <div class="w-16 h-16 rounded-full bg-zinc-700/40 flex items-center justify-center mx-auto mb-6 ring-1 ring-zinc-600">
-                <svg class="w-8 h-8 text-zinc-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3"/></svg>
+        @else
+            <div class="ck-icon-circle neutral">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </div>
-            <h1 class="text-2xl font-bold text-white mb-2">Status do pagamento: {{ $transaction->status }}</h1>
-            <p class="text-sm text-zinc-400 mb-8">Atualize a pagina para verificar mudancas.</p>
-            <a href="{{ route('plans.index') }}" class="text-sm text-zinc-500 hover:text-zinc-300 transition-colors">Voltar aos planos</a>
-            @endif
+            <h1>Situação do pagamento: {{ $transaction->status }}</h1>
+            <p class="lead">Atualize a página para ver se mudou.</p>
+            <a href="{{ route('plans.index') }}" class="ck-link" style="display:inline-block;margin-top:22px;">Voltar aos planos</a>
+        @endif
 
-        </div>
     </div>
 </div>
 
@@ -105,9 +100,9 @@
 
                 if (data.is_approved || data.status === 'approved') {
                     if (noteEl) {
-                        noteEl.textContent = 'Pagamento confirmado. Redirecionando para o dashboard...';
+                        noteEl.textContent = 'Pagamento confirmado! Entrando no ApexPro...';
                     }
-                    setMeta(`Aprovado apos ${formatElapsed(Date.now() - startedAt)}.`);
+                    setMeta(`Aprovado após ${formatElapsed(Date.now() - startedAt)}.`);
                     clearInterval(timerId);
                     window.location.href = dashboardUrl;
                     return;
@@ -115,7 +110,7 @@
 
                 if (terminalStatuses.has(data.status) && data.status !== 'approved') {
                     if (noteEl) {
-                        noteEl.textContent = 'Status final recebido. Atualizando a tela...';
+                        noteEl.textContent = 'Resposta recebida. Atualizando a tela...';
                     }
                     setMeta(`Status final: ${data.status}.`);
                     clearInterval(timerId);
@@ -123,9 +118,9 @@
                     return;
                 }
 
-                setMeta(`Ultima consulta: ${formatElapsed(Date.now() - startedAt)} aguardando confirmacao (${lastStatus}).`);
+                setMeta(`Conferindo há ${formatElapsed(Date.now() - startedAt)}...`);
             } catch (error) {
-                setMeta('Falha temporaria ao consultar o status. Tentando novamente...');
+                setMeta('Não deu para conferir agora. Tentando de novo...');
             }
         }
 

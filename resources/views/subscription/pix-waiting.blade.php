@@ -1,57 +1,60 @@
 @extends('layouts.guest_plans')
 
 @section('content')
-<div class="py-16 bg-zinc-950 min-h-screen" x-data="pixPolling()">
-    <div class="mx-auto max-w-lg px-6">
-        <div class="bg-zinc-900/50 rounded-2xl border border-white/5 p-8 shadow-xl text-center">
-            <div class="w-16 h-16 rounded-full bg-teal-500/10 flex items-center justify-center mx-auto mb-6 ring-1 ring-teal-500/30">
-                <svg class="w-8 h-8 text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-            </div>
+<style>
+    .px-qr { display: inline-block; padding: 14px; border-radius: 18px; background: #fff; border: 1px solid var(--ck-line); box-shadow: 0 12px 30px -16px rgba(16,12,40,.3); margin: 24px 0 20px; }
+    .px-qr img { width: 200px; height: 200px; display: block; }
+    .px-copy { display: flex; gap: 8px; margin-top: 6px; }
+    .px-copy input { flex: 1; min-width: 0; height: 46px; border-radius: 12px; border: 1.5px solid #e2e2ea; background: var(--ck-soft); padding: 0 12px; font-family: inherit; font-size: 12.5px; color: #3b3a4c; }
+    .px-copy .ck-btn { width: auto; padding: 0 18px; height: 46px; font-size: 14px; border-radius: 12px; }
+    .px-lbl { display: block; text-align: left; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ck-muted); }
+    .px-timer { margin-top: 18px; padding: 12px; border-radius: 14px; background: var(--ck-soft); border: 1px solid var(--ck-line); }
+    .px-timer small { font-size: 12px; font-weight: 600; color: var(--ck-muted); }
+    .px-timer b { display: block; font-size: 22px; font-weight: 900; letter-spacing: -.01em; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .px-status { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 18px 0 20px; font-size: 14px; font-weight: 700; }
+    .px-status.wait { color: #b45309; } .px-status.ok { color: #15803d; }
+    .px-status svg { width: 20px; height: 20px; }
+</style>
 
-            <h1 class="text-2xl font-bold text-white mb-2">Pagamento via PIX</h1>
-            <p class="text-sm text-zinc-400 mb-8">Escaneie o QR Code ou copie o codigo para pagar</p>
-
-            @if($transaction->pix_qr_code_base64)
-            <div class="bg-white rounded-xl p-4 inline-block mb-6">
-                <img src="data:image/png;base64,{{ $transaction->pix_qr_code_base64 }}" alt="QR Code PIX" class="w-48 h-48">
-            </div>
-            @endif
-
-            @if($transaction->pix_qr_code)
-            <div class="mb-6">
-                <label class="block text-xs font-medium text-zinc-400 uppercase tracking-wider mb-2">Codigo PIX (copia e cola)</label>
-                <div class="flex items-center gap-2">
-                    <input type="text" value="{{ $transaction->pix_qr_code }}" readonly id="pix-code"
-                        class="block w-full rounded-lg border-0 bg-zinc-800 py-2.5 px-3 text-xs text-zinc-300 ring-1 ring-inset ring-white/10 truncate">
-                    <button type="button" @click="copyCode()" class="shrink-0 px-3 py-2.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-xs font-medium transition-colors">
-                        <span x-text="copied ? 'Copiado!' : 'Copiar'"></span>
-                    </button>
-                </div>
-            </div>
-            @endif
-
-            <div class="mb-6 p-3 rounded-lg bg-zinc-800/50 border border-white/5">
-                <p class="text-xs text-zinc-500 mb-1">Este codigo expira em</p>
-                <p class="text-lg font-bold text-white" x-text="countdown"></p>
-            </div>
-
-            <div class="mb-6">
-                <template x-if="status === 'pending'">
-                    <div class="flex items-center justify-center gap-2 text-yellow-400">
-                        <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
-                        <span class="text-sm font-medium">Aguardando pagamento...</span>
-                    </div>
-                </template>
-                <template x-if="status === 'approved'">
-                    <div class="flex items-center justify-center gap-2 text-teal-400">
-                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        <span class="text-sm font-medium">Pagamento aprovado!</span>
-                    </div>
-                </template>
-            </div>
-
-            <a href="{{ route('plans.index') }}" class="text-sm text-zinc-500 hover:text-zinc-300 transition-colors">Voltar aos planos</a>
+<div class="ck-narrow" x-data="pixPolling()">
+    <div class="ck-card ck-center">
+        <div class="ck-icon-circle gradc">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.3 13.35L13.35 17.3a1.5 1.5 0 01-2.7 0L6.7 13.35a1.5 1.5 0 010-2.7L10.65 6.7a1.5 1.5 0 012.7 0l3.95 3.95a1.5 1.5 0 010 2.7z"/></svg>
         </div>
+        <h1>Pague com Pix</h1>
+        <p class="lead">Escaneie o QR Code no app do seu banco ou copie o código.</p>
+
+        @if($transaction->pix_qr_code_base64)
+            <div class="px-qr"><img src="data:image/png;base64,{{ $transaction->pix_qr_code_base64 }}" alt="QR Code Pix"></div>
+        @endif
+
+        @if($transaction->pix_qr_code)
+            <label class="px-lbl" for="pix-code">Pix copia e cola</label>
+            <div class="px-copy">
+                <input type="text" value="{{ $transaction->pix_qr_code }}" readonly id="pix-code">
+                <button type="button" class="ck-btn" @click="copyCode()"><span x-text="copied ? 'Copiado!' : 'Copiar'"></span></button>
+            </div>
+        @endif
+
+        <div class="px-timer">
+            <small>Este código expira em</small>
+            <b x-text="countdown"></b>
+        </div>
+
+        <template x-if="status === 'pending'">
+            <div class="px-status wait">
+                <svg class="animate-spin" fill="none" viewBox="0 0 24 24"><circle style="opacity:.25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path style="opacity:.75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                Aguardando o pagamento...
+            </div>
+        </template>
+        <template x-if="status === 'approved'">
+            <div class="px-status ok">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                Pagamento aprovado! Entrando...
+            </div>
+        </template>
+
+        <a href="{{ route('plans.index') }}" class="ck-link">Voltar aos planos</a>
     </div>
 </div>
 
