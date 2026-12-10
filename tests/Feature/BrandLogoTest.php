@@ -120,7 +120,7 @@ class BrandLogoTest extends TestCase
         foreach (['workouts/pdf', 'personal/measurements/result-pdf', 'personal/evolution/pdf'] as $v) {
             $this->assertStringContainsString("@include('pdf._brand'", file_get_contents(resource_path("views/$v.blade.php")), $v);
         }
-        $this->assertStringContainsString('BrandLogo::forPdf($diet->nutritionist)', file_get_contents(resource_path('views/diets/pdf.blade.php')));
+        $this->assertStringContainsString("@include('pdf._brand', ['owner' => \$diet->nutritionist])", file_get_contents(resource_path('views/diets/pdf.blade.php')));
 
         // e os PDFs continuam saindo com a logo
         $plan = WorkoutPlan::create(['student_id' => $this->s->id, 'personal_id' => $this->p->id, 'name' => 'Treino A', 'is_active' => true]);
