@@ -69,6 +69,8 @@
         </div>
     </div>
 
+    @include('personal.partials.news-card')
+
     @include('personal.partials.revenue-card', ['revenue' => $revenue])
 
     {{-- Números do dia --}}
