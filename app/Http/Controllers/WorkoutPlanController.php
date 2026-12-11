@@ -543,6 +543,7 @@ class WorkoutPlanController extends Controller
             'days.*.exercises.*.observation' => 'nullable|string|max:500',
             'days.*.exercises.*.custom_exercise' => 'nullable',
             'days.*.exercises.*.video_url' => 'nullable|string|max:500',
+            'days.*.exercises.*.keep_gif' => 'nullable|boolean',
         ];
     }
 
@@ -551,6 +552,8 @@ class WorkoutPlanController extends Controller
     {
         // Vídeos do próprio personal (Biblioteca > Meus vídeos) que ele pôs no lugar do GIF
         $ownVideos = array_flip(\App\Models\PersonalVideo::urlsFor((int) $plan->personal_id));
+        // ...e por nome de exercício: entra sozinho no lugar do GIF (a não ser que ele tenha escolhido o GIF)
+        $ownByKey = \App\Models\PersonalVideo::byKeyFor((int) $plan->personal_id);
 
         foreach (array_values($sessions) as $dayIndex => $dayData) {
             $day = $plan->days()->create([
@@ -573,7 +576,7 @@ class WorkoutPlanController extends Controller
                         $resolvedExercise = $this->exerciseCatalog->resolveCatalogExerciseOrFail((string) $exerciseData['name']);
                     } catch (\Throwable $e) {
                         // Exercício fora do catálogo, mas com vídeo do próprio personal: vale como personalizado.
-                        if (! isset($ownVideos[$exerciseData['video_url'] ?? ''])) {
+                        if (! isset($ownVideos[$exerciseData['video_url'] ?? '']) && ! isset($ownByKey[\App\Models\PersonalVideo::keyFor((string) $exerciseData['name'])])) {
                             throw $e;
                         }
                         $resolvedExercise = ['name' => trim((string) $exerciseData['name']), 'media_url' => null];
@@ -595,7 +598,11 @@ class WorkoutPlanController extends Controller
                     'group_key' => $group && ($groupSizes[$group] ?? 0) > 1 ? $group : null,
                     'rest_time' => $rest !== '' ? $rest : null,
                     'observation' => $exerciseData['observation'] ?? null,
-                    'video_url' => isset($ownVideos[$exerciseData['video_url'] ?? '']) ? $exerciseData['video_url'] : $resolvedExercise['media_url'],
+                    'video_url' => isset($ownVideos[$exerciseData['video_url'] ?? ''])
+                        ? $exerciseData['video_url']
+                        : (! empty($exerciseData['keep_gif'])
+                            ? $resolvedExercise['media_url']
+                            : \App\Models\PersonalVideo::pick($ownByKey, $resolvedExercise['name'], $resolvedExercise['media_url'])),
                     'order' => $exerciseIndex,
                 ]);
             }

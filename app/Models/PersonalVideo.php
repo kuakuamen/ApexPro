@@ -40,6 +40,26 @@ class PersonalVideo extends Model
         return static::where('user_id', $userId)->get()->map->url->all();
     }
 
+    /** Vídeos do personal por nome de exercício (normalizado) => url. */
+    public static function byKeyFor(int $userId): array
+    {
+        return static::where('user_id', $userId)->orderBy('id')->get()
+            ->mapWithKeys(fn (self $v) => [$v->name_key => $v->url])->all();
+    }
+
+    /**
+     * Vídeo a usar no exercício: o do personal, se ele tiver um do mesmo exercício;
+     * senão o que veio (GIF da plataforma). Um vídeo do personal já escolhido é mantido.
+     */
+    public static function pick(array $byKey, ?string $name, ?string $fallback): ?string
+    {
+        if ($fallback && str_contains($fallback, '/personal-videos/')) {
+            return $fallback;
+        }
+
+        return $byKey[static::keyFor((string) $name)] ?? $fallback;
+    }
+
     /** Lista para as telas (JSON). */
     public function toItem(): array
     {

@@ -240,7 +240,7 @@ João Souza;joao@email.com;(21) 97777-6666;02/11/1988;M
                         'reps' => $clean($ex['reps'] ?? null),
                         'rest_time' => $clean($ex['rest_time'] ?? null),
                         'observation' => isset($ex['observation']) && $ex['observation'] !== 'null' ? Str::limit((string) $ex['observation'], 500, '') : null,
-                        'video_url' => $resolved['media_url'],
+                        'video_url' => \App\Models\PersonalVideo::pick($ownByKey ??= \App\Models\PersonalVideo::byKeyFor((int) $plan->personal_id), $resolved['name'], $resolved['media_url']),
                         'order' => $exIndex,
                     ]);
                 }

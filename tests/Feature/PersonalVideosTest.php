@@ -58,7 +58,7 @@ class PersonalVideosTest extends TestCase
     public function test_pagina_meus_videos_e_menu_da_biblioteca(): void
     {
         $this->actingAs($this->p)->get(route('personal.videos.index'))->assertOk()
-            ->assertSee('Meus vídeos')->assertSee('Substituir vídeo')->assertSee('+ Vídeo de outro exercício', false);
+            ->assertSee('Meus vídeos')->assertSee('Você ainda não enviou vídeos')->assertSee('+ Enviar vídeo', false);
         $this->actingAs($this->p)->get(route('personal.library.index', 'treinos'))->assertOk()
             ->assertSee(route('personal.videos.index'));
     }
@@ -132,5 +132,38 @@ class PersonalVideosTest extends TestCase
 
         $this->actingAs($this->p)->get(route('workouts.edit', $w))->assertOk()
             ->assertSee('Substituir vídeo')->assertSee('apxVideo', false);
+    }
+
+    public function test_treino_novo_usa_o_video_do_personal_quando_ele_tem(): void
+    {
+        $mine = PersonalVideo::find($this->upload($this->p, 'Flexão')->json('video.id'));
+
+        // treino novo sem escolher vídeo: entra o do personal; sem vídeo dele continua sem (ou GIF)
+        $this->actingAs($this->p)->post(route('workouts.store'), [
+            'student_id' => $this->s->id, 'name' => 'Auto',
+            'days' => [['name' => 'A', 'exercises' => [$this->ex('Flexão'), $this->ex('Remada')]]],
+        ])->assertRedirect();
+        $ex = Exercise::orderBy('order')->get();
+        $this->assertSame($mine->url, $ex[0]->video_url);
+        $this->assertNull($ex[1]->video_url);
+    }
+
+    public function test_personal_que_escolheu_o_gif_continua_com_o_gif(): void
+    {
+        $this->upload($this->p, 'Flexão');
+
+        $this->actingAs($this->p)->post(route('workouts.store'), [
+            'student_id' => $this->s->id, 'name' => 'Com GIF',
+            'days' => [['name' => 'A', 'exercises' => [$this->ex('Flexão') + ['keep_gif' => 1]]]],
+        ])->assertRedirect();
+        $this->assertNull(Exercise::first()->video_url);
+    }
+
+    public function test_pick_mantem_video_do_personal_e_troca_gif(): void
+    {
+        $byKey = ['supino reto' => '/storage/personal-videos/1/a.mp4'];
+        $this->assertSame('/storage/personal-videos/1/a.mp4', PersonalVideo::pick($byKey, 'Supino Reto', 'https://x/gif/1.gif'));
+        $this->assertSame('https://x/gif/2.gif', PersonalVideo::pick($byKey, 'Agachamento', 'https://x/gif/2.gif'));
+        $this->assertSame('/storage/personal-videos/1/b.mp4', PersonalVideo::pick($byKey, 'Supino reto', '/storage/personal-videos/1/b.mp4'));
     }
 }

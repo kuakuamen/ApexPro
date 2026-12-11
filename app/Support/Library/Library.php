@@ -238,7 +238,7 @@ class Library
                         'group_key' => $ex['group_key'] ?? null,
                         'rest_time' => $ex['rest_time'],
                         'observation' => $ex['observation'] ?? null,
-                        'video_url' => $media,
+                        'video_url' => \App\Models\PersonalVideo::pick($ownByKey ??= \App\Models\PersonalVideo::byKeyFor((int) $personal->id), $ex['name'], $media),
                         'order' => $j,
                     ]);
                 }

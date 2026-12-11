@@ -44,6 +44,7 @@
     }
 
     $editorData = [
+        'isEdit' => (bool) $isEdit,
         'sessions' => $initialSessions,
         'catalog' => $catalogExercises ?? [],
         'imports' => $importSessions ?? [],
@@ -97,8 +98,9 @@
     .wk-rename .apx-input { max-width: 360px; }
 
     .wk-blocks { display: flex; flex-direction: column; gap: 14px; padding: 0 24px 24px; }
-    .wk-block { display: flex; border: 1px solid #e6e6ef; border-radius: 12px; overflow: hidden; background: #fff; }
-    .wk-bar { width: 40px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 8px 0; color: #fff; background: linear-gradient(180deg, #22d3ee, #6366f1 55%, #a855f7); }
+    .wk-block { position: relative; display: flex; border: 1px solid #e6e6ef; border-radius: 12px; background: #fff; }
+    .wk-block.menu-open { z-index: 20; }
+    .wk-bar { width: 40px; flex-shrink: 0; border-radius: 11px 0 0 11px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 8px 0; color: #fff; background: linear-gradient(180deg, #22d3ee, #6366f1 55%, #a855f7); }
     .wk-bar button { width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
     .wk-bar button:hover:not(:disabled) { background: rgba(255, 255, 255, .2); }
     .wk-bar button:disabled { opacity: .35; cursor: default; }
@@ -389,7 +391,7 @@
 
             <div class="wk-blocks" x-show="current() && current().blocks.length">
                 <template x-for="(b, bi) in (current() ? current().blocks : [])" :key="b.uid">
-                    <div class="wk-block">
+                    <div class="wk-block" :class="{ 'menu-open': b.items.some(i => i.uid === menu) }">
                         <div class="wk-bar">
                             <button type="button" @click="moveBlock(bi, -1)" :disabled="bi === 0" title="Subir">
                                 <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" d="M12 19V5m-6 6l6-6 6 6"/></svg>
@@ -428,7 +430,7 @@
                                             <option value="seconds">Segundos</option>
                                         </select>
                                     </div>
-                                    <div class="wk-dots" @click.outside="menu = null">
+                                    <div class="wk-dots" @click.outside="if (menu === ex.uid) menu = null">
                                         <button type="button" @click="menu = (menu === ex.uid ? null : ex.uid)" title="Mais opções">
                                             <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
                                         </button>
@@ -498,6 +500,7 @@
                             <input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][name]'" :value="row.ex.name">
                             <input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][custom_exercise]'" :value="row.ex.custom_exercise ? 1 : 0">
                             <input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][video_url]'" :value="row.ex.video_url">
+                            <input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][keep_gif]'" :value="row.ex.keep_gif ? 1 : 0">
                             <input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][sets]'" :value="row.ex.sets">
                             <input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][exercise_type]'" :value="row.ex.exercise_type">
                             <input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][reps]'" :value="row.ex.reps">
@@ -667,9 +670,9 @@
 function workoutEditor(data) {
     let seq = 0;
     const uid = () => 'u' + (++seq) + '_' + Date.now().toString(36);
-    const blankEx = () => ({ uid: uid(), name: '', video_url: '', custom_exercise: 0, sets: '', exercise_type: 'reps', reps: '', load: '', rest: '', observation: '' });
+    const blankEx = () => ({ uid: uid(), name: '', video_url: '', keep_gif: 0, custom_exercise: 0, sets: '', exercise_type: 'reps', reps: '', load: '', rest: '', observation: '' });
     const copyEx = (ex) => Object.assign(blankEx(), {
-        name: ex.name || '', video_url: ex.video_url || '', custom_exercise: ex.custom_exercise ? 1 : (ex.name && !ex.video_url ? 1 : 0),
+        name: ex.name || '', video_url: ex.video_url || '', keep_gif: ex.keep_gif ? 1 : 0, custom_exercise: ex.custom_exercise ? 1 : (ex.name && !ex.video_url ? 1 : 0),
         sets: ex.sets || '', exercise_type: ex.exercise_type === 'seconds' ? 'seconds' : 'reps', reps: ex.reps || '',
         load: ex.load || '', rest: String(ex.rest ?? ex.rest_time ?? '').replace(/\D/g, ''), observation: ex.observation || '',
     });
@@ -689,6 +692,11 @@ function workoutEditor(data) {
 
     const sessions = (data.sessions || []).map(toSession);
     if (!sessions.length) sessions.push({ uid: uid(), name: 'Treino A', blocks: [] });
+    // Treino que já existe: exercício com o GIF fica com o GIF (o vídeo do personal entra só nos novos ou se ele trocar)
+    if (data.isEdit && Array.isArray(data.myVideos) && data.myVideos.length) {
+        const ownUrls = new Set(data.myVideos.map(v => v.url));
+        sessions.forEach(s => s.blocks.forEach(b => b.items.forEach(ex => { if (ex.name && !ownUrls.has(ex.video_url)) ex.keep_gif = 1; })));
+    }
 
     return {
         sessions,
@@ -839,14 +847,20 @@ function workoutEditor(data) {
         },
         applyCatalog(item) {
             const ex = this.pickerTarget();
-            if (ex) { ex.name = item.name; ex.video_url = item.media_url || ''; ex.custom_exercise = 0; }
+            if (ex) {
+                const own = this.myVideos.find(v => v.key === this.keyOf(item.name));
+                ex.name = item.name; ex.video_url = own ? own.url : (item.media_url || ''); ex.custom_exercise = 0; ex.keep_gif = 0;
+            }
             this.picker = null;
         },
         applyCustom() {
             const name = (this.customName || '').trim();
             if (!name) return;
             const ex = this.pickerTarget();
-            if (ex) { ex.name = name.slice(0, 120); ex.video_url = ''; ex.custom_exercise = 1; }
+            if (ex) {
+                const own = this.myVideos.find(v => v.key === this.keyOf(name));
+                ex.name = name.slice(0, 120); ex.video_url = own ? own.url : ''; ex.custom_exercise = 1; ex.keep_gif = 0;
+            }
             this.picker = null;
         },
 
@@ -863,8 +877,8 @@ function workoutEditor(data) {
             const ex = this.vidEx(); const k = ex ? this.keyOf(ex.name) : ''; const q = this.keyOf(this.vQ);
             return this.myVideos.filter(v => v.key !== k && (!q || v.key.includes(q))).slice(0, 40);
         },
-        applyVideo(v) { const ex = this.vidEx(); if (ex) ex.video_url = v.url; this.vid = null; },
-        applyGif() { const ex = this.vidEx(); if (ex) ex.video_url = this.gifFor(ex.name); this.vid = null; },
+        applyVideo(v) { const ex = this.vidEx(); if (ex) { ex.video_url = v.url; ex.keep_gif = 0; } this.vid = null; },
+        applyGif() { const ex = this.vidEx(); if (ex) { ex.video_url = this.gifFor(ex.name); ex.keep_gif = 1; } this.vid = null; },
         async uploadForEx(file) {
             const ex = this.vidEx();
             if (!ex || !file) return;
@@ -873,7 +887,7 @@ function workoutEditor(data) {
             try {
                 const v = await apxVideo.upload({ file, name: ex.name, group: c && c.group ? c.group : '' }, (p) => this.vPct = p);
                 this.myVideos.unshift(v);
-                ex.video_url = v.url;
+                ex.video_url = v.url; ex.keep_gif = 0;
                 this.vBusy = false;
                 this.vid = null;
             } catch (e) { this.vErr = e.message; this.vBusy = false; }

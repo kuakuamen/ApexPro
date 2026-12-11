@@ -40,6 +40,9 @@
     .mv-bar { height: 8px; border-radius: 999px; background: #efeff6; overflow: hidden; }
     .mv-bar i { display: block; height: 100%; background: linear-gradient(90deg, #22d3ee, #6366f1, #a855f7); transition: width .2s; }
     .mv-err { font-size: 13px; color: #be123c; background: #fff1f2; border: 1px solid #fecdd3; border-radius: 10px; padding: 9px 12px; }
+    .mv-sug { margin-top: 6px; max-height: 190px; overflow-y: auto; border: 1px solid #ececf3; border-radius: 12px; padding: 4px; }
+    .mv-sug button { display: block; width: 100%; text-align: left; padding: 7px 10px; border-radius: 8px; font-size: 13.5px; color: #33334a; }
+    .mv-sug button:hover { background: #f3f0ff; color: #6d28d9; }
     .mv-ok { font-size: 13px; color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 9px 12px; }
 </style>
 
@@ -48,9 +51,8 @@
         <span class="apx-eyebrow">Biblioteca</span>
         <h1 class="mv-title">Meus vídeos</h1>
         <p class="mv-sub">
-            Envie seus próprios vídeos dos exercícios (até {{ \App\Support\VideoProcessor::MAX_SECONDS }} segundos).
-            Depois, no treino do aluno, toque em <b>Substituir vídeo</b> no exercício para trocar o GIF da plataforma pelo seu vídeo.
-            Quem não quiser gravar não precisa fazer nada: os GIFs continuam funcionando.
+            Seus vídeos dos exercícios (até {{ \App\Support\VideoProcessor::MAX_SECONDS }} segundos). Quando um treino novo tiver um exercício com vídeo seu,
+            o seu vídeo entra sozinho no lugar do GIF. Exercício sem vídeo seu continua com o GIF da plataforma.
         </p>
     </div>
 
@@ -63,42 +65,36 @@
             <a href="{{ route('personal.videos.index') }}" class="apx-tab is-on">Meus vídeos <span class="apx-count" x-text="videos.length">{{ $counts['videos'] }}</span></a>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-            <label class="apx-search" style="margin:0;">
+            <label class="apx-search" style="margin:0;" x-show="videos.length">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg>
-                <input type="search" x-model="q" @input="limit = 24" placeholder="Buscar exercício: supino, agachamento…">
+                <input type="search" x-model="q" placeholder="Buscar nos meus vídeos…">
             </label>
-            <button type="button" class="apx-btn apx-btn-primary" @click="openNew()">+ Vídeo de outro exercício</button>
+            <button type="button" class="apx-btn apx-btn-primary" @click="openNew()">+ Enviar vídeo</button>
         </div>
     </div>
 
-    <div class="mv-cats">
-        <button type="button" class="mv-cat" :class="group === '' && 'is-on'" @click="group = ''; limit = 24">Todos</button>
-        <button type="button" class="mv-cat mine" :class="group === '*' && 'is-on'" @click="group = '*'; limit = 24">Com meu vídeo (<span x-text="videos.length"></span>)</button>
-        <template x-for="g in groups" :key="g">
-            <button type="button" class="mv-cat" :class="group === g && 'is-on'" @click="group = g; limit = 24" x-text="g"></button>
+    <div class="mv-cats" x-show="videos.length">
+        <button type="button" class="mv-cat" :class="group === '' && 'is-on'" @click="group = ''">Todos (<span x-text="videos.length"></span>)</button>
+        <template x-for="g in myGroups()" :key="g">
+            <button type="button" class="mv-cat" :class="group === g && 'is-on'" @click="group = g" x-text="g"></button>
         </template>
     </div>
 
     <div class="mv-grid" x-show="filtered().length">
-        <template x-for="it in filtered().slice(0, limit)" :key="it.key">
-            <div class="mv-card" :class="mine(it) && 'own'">
+        <template x-for="v in filtered()" :key="v.id">
+            <div class="mv-card own">
                 <div class="mv-media">
-                    <template x-if="mine(it)">
-                        <video :src="mine(it).url" :poster="mine(it).poster || ''" muted loop playsinline preload="metadata" @mouseenter="$el.play()" @mouseleave="$el.pause()" @click="$el.paused ? $el.play() : $el.pause()"></video>
-                    </template>
-                    <template x-if="!mine(it) && it.gif"><img :src="it.gif" alt="" loading="lazy"></template>
-                    <template x-if="!mine(it) && !it.gif"><span class="none">Sem GIF</span></template>
-                    <span class="mv-badge" x-show="mine(it)">Seu vídeo</span>
+                    <video :src="v.url" :poster="v.poster || ''" muted loop playsinline preload="metadata" @mouseenter="$el.play()" @mouseleave="$el.pause()" @click="$el.paused ? $el.play() : $el.pause()"></video>
                 </div>
                 <div class="mv-body">
-                    <div class="mv-name" x-text="it.name"></div>
-                    <div class="mv-group" x-text="it.group || ''"></div>
+                    <div class="mv-name" x-text="v.name"></div>
+                    <div class="mv-group" x-text="v.group || ''"></div>
                     <div class="mv-acts">
-                        <button type="button" class="mv-btn" :class="!mine(it) && 'fill'" @click="openFor(it)">
+                        <button type="button" class="mv-btn" @click="openFor(v)">
                             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-                            <span x-text="mine(it) ? 'Trocar vídeo' : 'Enviar meu vídeo'"></span>
+                            Trocar vídeo
                         </button>
-                        <button type="button" class="mv-btn del" x-show="mine(it)" @click="remove(mine(it))" title="Remover meu vídeo">
+                        <button type="button" class="mv-btn del" @click="remove(v)" title="Remover meu vídeo">
                             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                         </button>
                     </div>
@@ -106,12 +102,13 @@
             </div>
         </template>
     </div>
-    <button type="button" class="apx-btn mv-more" x-show="filtered().length > limit" @click="limit += 24">Ver mais exercícios</button>
 
-    <div class="mv-empty" x-show="!filtered().length">
-        <span x-show="group === '*'">Você ainda não enviou nenhum vídeo. Escolha um exercício e toque em <b>Enviar meu vídeo</b>.</span>
-        <span x-show="group !== '*'">Nenhum exercício encontrado. Se for um exercício seu, use <b>+ Vídeo de outro exercício</b>.</span>
+    <div class="mv-empty" x-show="!videos.length">
+        <p style="font-size:16px;font-weight:700;color:#0b0b12;margin:0 0 6px;">Você ainda não enviou vídeos</p>
+        <p style="margin:0 0 14px;">Grave o exercício no celular (até {{ \App\Support\VideoProcessor::MAX_SECONDS }} segundos) e envie aqui.</p>
+        <button type="button" class="apx-btn apx-btn-primary" @click="openNew()">+ Enviar vídeo</button>
     </div>
+    <div class="mv-empty" x-show="videos.length && !filtered().length">Nenhum vídeo encontrado.</div>
 
     {{-- Enviar vídeo --}}
     <div class="mv-back" x-show="modal" style="display:none" @click.self="!busy && (modal = null)" @keydown.escape.window="!busy && (modal = null)">
@@ -119,7 +116,12 @@
             <h3 x-text="modal && modal.replace ? 'Trocar meu vídeo' : 'Enviar meu vídeo'"></h3>
             <template x-if="modal && modal.custom">
                 <div style="display:flex;flex-direction:column;gap:10px;">
-                    <div><label class="apx-label">Nome do exercício</label><input type="text" class="apx-input" maxlength="120" x-model="modal.name" placeholder="Ex.: Agachamento no banco com halter"></div>
+                    <div style="position:relative;"><label class="apx-label">Exercício</label>
+                        <input type="text" class="apx-input" maxlength="120" x-model="modal.name" @input="modal.group = groupOf(modal.name) || modal.group" placeholder="Digite: supino, agachamento…" autocomplete="off">
+                        <div class="mv-sug" x-show="suggest().length">
+                            <template x-for="it in suggest()" :key="it.key"><button type="button" @click="modal.name = it.name; modal.group = it.group || ''" x-text="it.name"></button></template>
+                        </div>
+                    </div>
                     <div><label class="apx-label">Grupo muscular</label>
                         <select class="apx-input" x-model="modal.group"><option value="">Escolha…</option><template x-for="g in groups" :key="'o' + g"><option :value="g" x-text="g"></option></template></select>
                     </div>
@@ -151,26 +153,33 @@ function myVideos(data) {
     const norm = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
     return {
         items: data.items || [], videos: data.videos || [], groups: data.groups || [],
-        q: '', group: '', limit: 24, modal: null, file: null, busy: false, pct: 0, err: '',
-        mine(it) { return this.videos.find(v => v.key === it.key) || null; },
+        q: '', group: '', modal: null, file: null, busy: false, pct: 0, err: '',
+        myGroups() { return this.groups.filter(g => this.videos.some(v => v.group === g)).concat([...new Set(this.videos.map(v => v.group).filter(g => g && !this.groups.includes(g)))]); },
         filtered() {
             const q = norm(this.q).trim();
-            return this.items.filter(it =>
-                (!q || norm(it.name).includes(q)) &&
-                (this.group === '' || (this.group === '*' ? this.mine(it) : it.group === this.group)));
+            return this.videos.filter(v => (!q || norm(v.name).includes(q)) && (this.group === '' || v.group === this.group));
         },
-        openFor(it) { const v = this.mine(it); this.modal = { name: it.name, group: it.group || '', custom: false, replace: v ? v.id : null }; this.file = null; this.err = ''; },
+        groupOf(name) { const k = norm(name).replace(/[^a-z0-9]+/g, ' ').trim(); const it = this.items.find(i => i.key === k); return it ? it.group : ''; },
+        suggest() {
+            if (!this.modal) return [];
+            const q = norm(this.modal.name).trim();
+            if (q.length < 2) return [];
+            const list = this.items.filter(i => norm(i.name).includes(q));
+            return list.length === 1 && norm(list[0].name) === q ? [] : list.slice(0, 30);
+        },
+        openFor(v) { this.modal = { name: v.name, group: v.group || '', custom: false, replace: v.id }; this.file = null; this.err = ''; },
         openNew() { this.modal = { name: '', group: '', custom: true, replace: null }; this.file = null; this.err = ''; },
         async send() {
             if (!this.modal) return;
             const name = (this.modal.name || '').trim();
-            if (!name) { this.err = 'Escreva o nome do exercício.'; return; }
+            if (!name) { this.err = 'Escolha o exercício.'; return; }
+            const same = !this.modal.replace && this.videos.find(x => x.key === norm(name).replace(/[^a-z0-9]+/g, ' ').trim());
+            if (same) this.modal.replace = same.id; // já tinha vídeo deste exercício: troca
             this.busy = true; this.pct = 0; this.err = '';
             try {
                 const v = await apxVideo.upload({ file: this.file, name, group: this.modal.group, replaceId: this.modal.replace }, (p) => this.pct = p);
                 this.videos = this.videos.filter(x => x.id !== this.modal.replace);
                 this.videos.unshift(v);
-                if (!this.items.find(i => i.key === v.key)) this.items.unshift({ name: v.name, key: v.key, group: v.group, gif: null });
                 if (v.group && !this.groups.includes(v.group)) this.groups.push(v.group);
                 this.modal = null;
             } catch (e) { this.err = e.message; }

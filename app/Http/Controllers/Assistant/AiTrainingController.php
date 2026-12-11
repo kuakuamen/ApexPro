@@ -178,7 +178,7 @@ class AiTrainingController extends Controller
                         'sets' => $ex['sets'] ?? 3,
                         'reps' => $ex['reps'] ?? '10-12',
                         'observation' => isset($ex['notes']) ? Str::limit((string) $ex['notes'], 500, '') : null,
-                        'video_url' => $resolved['media_url'],
+                        'video_url' => \App\Models\PersonalVideo::pick($ownByKey ??= \App\Models\PersonalVideo::byKeyFor((int) $plan->personal_id), $resolved['name'], $resolved['media_url']),
                         'rest_time' => 60,
                         'order' => $exIndex,
                     ]);
@@ -266,7 +266,7 @@ class AiTrainingController extends Controller
                         'reps' => isset($ex['reps']) ? (string) $ex['reps'] : null,
                         'rest_time' => isset($ex['rest_time']) ? (string) $ex['rest_time'] : null,
                         'observation' => $ex['observation'] ?? null,
-                        'video_url' => $resolved['media_url'],
+                        'video_url' => \App\Models\PersonalVideo::pick($ownByKey ??= \App\Models\PersonalVideo::byKeyFor((int) $plan->personal_id), $resolved['name'], $resolved['media_url']),
                         'order' => $exIndex,
                     ]);
                 }

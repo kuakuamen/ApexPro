@@ -22,12 +22,12 @@ class PersonalVideoController extends Controller
 
         // Exercícios do catálogo + exercícios só do personal (vídeo com nome que não está no catálogo)
         $items = collect($catalog->getCatalogItemsWithGroups())->map(fn ($i) => [
-            'name' => $i['name'], 'key' => PersonalVideo::keyFor($i['name']), 'group' => $i['group'], 'gif' => $i['media_url'],
+            'name' => $i['name'], 'key' => PersonalVideo::keyFor($i['name']), 'group' => $i['group'],
         ]);
         $known = $items->pluck('key')->flip();
         foreach ($videos as $v) {
             if (! $known->has($v->name_key)) {
-                $items->push(['name' => $v->name, 'key' => $v->name_key, 'group' => $v->muscle_group, 'gif' => null]);
+                $items->push(['name' => $v->name, 'key' => $v->name_key, 'group' => $v->muscle_group]);
                 $known[$v->name_key] = true;
             }
         }

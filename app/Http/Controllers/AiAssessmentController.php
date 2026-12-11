@@ -687,7 +687,7 @@ class AiAssessmentController extends Controller
                                 'load' => ($exData['load'] ?? null) ?: null,
                                 'group_key' => $group && ($groupSizes[$group] ?? 0) > 1 ? $group : null,
                                 'observation' => ($exData['observation'] ?? null) ?: ($exData['notes'] ?? null),
-                                'video_url' => $resolvedExercise['media_url'],
+                                'video_url' => \App\Models\PersonalVideo::pick($ownByKey ??= \App\Models\PersonalVideo::byKeyFor((int) $plan->personal_id), $resolvedExercise['name'], $resolvedExercise['media_url']),
                                 'rest_time' => $rest,
                                 'order' => $exIndex
                             ]);
