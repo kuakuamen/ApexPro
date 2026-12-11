@@ -113,4 +113,21 @@ class SetPlan
     {
         return (bool) preg_match('/\.(gif|png|jpe?g|webp)(\?|$)/i', (string) $url);
     }
+
+    /** Vídeo enviado pelo personal (MP4/WebM). */
+    public static function isVideo(?string $url): bool
+    {
+        return (bool) preg_match('/\.(mp4|webm|mov)(\?|$)/i', (string) $url);
+    }
+
+    /** Capa (1º quadro em JPG) do vídeo do personal, quando existe. */
+    public static function posterUrl(?string $url): ?string
+    {
+        if (! self::isVideo($url) || ! preg_match('~/storage/(personal-videos/.+)\.(mp4|webm|mov)~i', (string) $url, $m)) {
+            return null;
+        }
+        $jpg = $m[1] . '.jpg';
+
+        return \Illuminate\Support\Facades\Storage::disk('public')->exists($jpg) ? \Illuminate\Support\Facades\Storage::disk('public')->url($jpg) : null;
+    }
 }

@@ -47,6 +47,10 @@
         'sessions' => $initialSessions,
         'catalog' => $catalogExercises ?? [],
         'imports' => $importSessions ?? [],
+        // Biblioteca > Meus vídeos: só no criar/editar treino do personal (não na revisão da IA)
+        'myVideos' => ! isset($aiReview) && auth()->user()?->role === 'personal'
+            ? \App\Models\PersonalVideo::where('user_id', auth()->id())->latest()->get()->map->toItem()->values()->all()
+            : null,
     ];
     $selectedStudent = old('student_id', $selectedStudentId ?? null);
 @endphp
@@ -118,6 +122,22 @@
     .wk-pick:hover { border-bottom-color: #8b5cf6; }
     .wk-pick img { width: 34px; height: 34px; border-radius: 7px; object-fit: cover; background: #e9e9f1; flex-shrink: 0; }
     .wk-pick .ph { color: #8b5cf6; font-weight: 600; }
+    .wk-pick video { width: 34px; height: 34px; border-radius: 7px; object-fit: cover; background: #e9e9f1; flex-shrink: 0; }
+    .wk-pick .tag.mine { color: #6d28d9; background: #ede9fe; }
+    .wk-swap { margin-top: 5px; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: #7c3aed; background: none; border: 0; padding: 0; cursor: pointer; }
+    .wk-swap:hover { text-decoration: underline; }
+    .wk-swap svg { width: 14px; height: 14px; }
+    .wk-vprev { aspect-ratio: 4 / 3; max-height: 200px; width: 100%; border-radius: 12px; background: #f4f4f8; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .wk-vprev img, .wk-vprev video { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+    .wk-vsec { margin: 14px 0 6px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #8a8aa0; }
+    .wk-vrow { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px; border-radius: 12px; border: 1px solid #ececf3; background: #fff; margin-bottom: 6px; cursor: pointer; font-size: 14px; color: #0b0b12; }
+    .wk-vrow:hover { border-color: #c4b5fd; background: #faf8ff; }
+    .wk-vrow.on { border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139, 92, 246, .15); }
+    .wk-vrow video, .wk-vrow img { width: 54px; height: 42px; border-radius: 8px; object-fit: cover; background: #eee; flex-shrink: 0; }
+    .wk-vrow em { margin-left: auto; font-style: normal; font-size: 12px; font-weight: 700; color: #7c3aed; }
+    .wk-vbar { height: 8px; border-radius: 999px; background: #efeff6; overflow: hidden; margin: 8px 0 4px; }
+    .wk-vbar i { display: block; height: 100%; background: linear-gradient(90deg, #22d3ee, #6366f1, #a855f7); transition: width .2s; }
+    .wk-verr { font-size: 13px; color: #be123c; background: #fff1f2; border: 1px solid #fecdd3; border-radius: 10px; padding: 8px 12px; margin-top: 8px; }
     .wk-pick .tag { margin-left: auto; font-size: 10.5px; font-weight: 700; color: #b45309; background: #fef3c7; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
     .wk-dots { position: relative; align-self: center; }
     .wk-dots > button { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #55556a; }
@@ -385,10 +405,16 @@
                                     <div class="wk-f">
                                         <label>Exercício <span class="req">*</span></label>
                                         <button type="button" class="wk-pick" @click="openPicker(bi, ei)">
-                                            <template x-if="ex.video_url"><img :src="ex.video_url" alt="" loading="lazy"></template>
+                                            <template x-if="ex.video_url && !isVideo(ex.video_url)"><img :src="ex.video_url" alt="" loading="lazy"></template>
+                                            <template x-if="ex.video_url && isVideo(ex.video_url)"><video :src="ex.video_url" :poster="posterOf(ex.video_url)" muted playsinline preload="metadata"></video></template>
                                             <span x-show="ex.name" x-text="ex.name"></span>
                                             <span x-show="!ex.name" class="ph">Escolher exercício…</span>
-                                            <span class="tag" x-show="ex.name && ex.custom_exercise">Sem vídeo</span>
+                                            <span class="tag" x-show="ex.name && !ex.video_url">Sem vídeo</span>
+                                            <span class="tag mine" x-show="ex.name && isMine(ex.video_url)">Seu vídeo</span>
+                                        </button>
+                                        <button type="button" class="wk-swap" x-show="canVideo && ex.name" @click="openVideo(bi, ei)">
+                                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                                            Substituir vídeo
                                         </button>
                                     </div>
                                     <div class="wk-f">
@@ -410,6 +436,10 @@
                                             <button type="button" @click="openPicker(bi, ei); menu = null">
                                                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                                                 Trocar exercício
+                                            </button>
+                                            <button type="button" x-show="canVideo && ex.name" @click="openVideo(bi, ei); menu = null">
+                                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                                                Substituir vídeo
                                             </button>
                                             <button type="button" @click="duplicateExercise(bi, ei); menu = null">
                                                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
@@ -519,6 +549,72 @@
         </div>
     </div>
 
+    {{-- Substituir vídeo do exercício (GIF da plataforma <-> vídeo do personal) --}}
+    <div class="wk-modal-back" x-show="vid" style="display:none" @click.self="!vBusy && (vid = null)">
+        <div class="wk-modal" x-show="vid">
+            <div class="wk-modal-head">
+                Substituir vídeo
+                <button type="button" class="wk-link" @click="vid = null" :disabled="vBusy">Fechar</button>
+            </div>
+            <div class="wk-modal-body" x-show="vid">
+                <p style="margin:0 0 8px;font-weight:800;color:#0b0b12;" x-text="vidEx() && vidEx().name"></p>
+                <div class="wk-vprev">
+                    <template x-if="vidEx() && vidEx().video_url && isVideo(vidEx().video_url)"><video :src="vidEx().video_url" controls muted playsinline preload="metadata"></video></template>
+                    <template x-if="vidEx() && vidEx().video_url && !isVideo(vidEx().video_url)"><img :src="vidEx().video_url" alt=""></template>
+                    <template x-if="vidEx() && !vidEx().video_url"><span class="wk-sub" style="margin:0;">Sem vídeo</span></template>
+                </div>
+
+                <p class="wk-vsec">Enviar vídeo novo</p>
+                <label class="wk-vrow" style="justify-content:center;border-style:dashed;color:#6d28d9;font-weight:700;" x-show="!vBusy">
+                    <svg style="width:18px;height:18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    Escolher vídeo (até {{ \App\Support\VideoProcessor::MAX_SECONDS }} s)
+                    <input type="file" accept="video/*" style="display:none" @change="uploadForEx($event.target.files[0]); $event.target.value = ''">
+                </label>
+                <div x-show="vBusy">
+                    <div class="wk-vbar"><i :style="'width:' + vPct + '%'"></i></div>
+                    <p class="wk-sub" style="margin:0;" x-text="vPct < 100 ? 'Enviando… ' + vPct + '%' : 'Preparando o vídeo para abrir em qualquer celular…'"></p>
+                </div>
+                <div class="wk-verr" x-show="vErr" x-text="vErr"></div>
+                <p class="wk-sub" style="margin:6px 0 0;font-size:12px;">O vídeo também fica salvo em Biblioteca › Meus vídeos.</p>
+
+                <template x-if="vidMatches().length">
+                    <div>
+                        <p class="wk-vsec">Seus vídeos deste exercício</p>
+                        <template x-for="v in vidMatches()" :key="'m' + v.id">
+                            <button type="button" class="wk-vrow" :class="vidEx() && vidEx().video_url === v.url && 'on'" @click="applyVideo(v)">
+                                <video :src="v.url" :poster="v.poster || ''" muted playsinline preload="metadata"></video>
+                                <span x-text="v.name"></span><em x-text="vidEx() && vidEx().video_url === v.url ? 'Em uso' : 'Usar'"></em>
+                            </button>
+                        </template>
+                    </div>
+                </template>
+
+                <template x-if="gifFor(vidEx() && vidEx().name)">
+                    <div>
+                        <p class="wk-vsec">GIF da plataforma</p>
+                        <button type="button" class="wk-vrow" :class="vidEx().video_url === gifFor(vidEx().name) && 'on'" @click="applyGif()">
+                            <img :src="gifFor(vidEx().name)" alt="" loading="lazy">
+                            <span>Voltar para o GIF da plataforma</span><em x-text="vidEx().video_url === gifFor(vidEx().name) ? 'Em uso' : 'Usar'"></em>
+                        </button>
+                    </div>
+                </template>
+
+                <template x-if="myVideos.length">
+                    <div>
+                        <p class="wk-vsec">Todos os seus vídeos</p>
+                        <input type="search" class="apx-input" x-model="vQ" placeholder="Buscar nos seus vídeos…" style="margin-bottom:8px;">
+                        <template x-for="v in vidOthers()" :key="'o' + v.id">
+                            <button type="button" class="wk-vrow" :class="vidEx() && vidEx().video_url === v.url && 'on'" @click="applyVideo(v)">
+                                <video :src="v.url" :poster="v.poster || ''" muted playsinline preload="none"></video>
+                                <span x-text="v.name"></span><em>Usar</em>
+                            </button>
+                        </template>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </div>
+
     {{-- Copiar treino inteiro de outro aluno --}}
     <div class="wk-modal-back" x-show="copyOpen" style="display:none" @click.self="copyOpen = false">
         <div class="wk-modal">
@@ -597,6 +693,9 @@ function workoutEditor(data) {
     return {
         sessions,
         catalog: Array.isArray(data.catalog) ? data.catalog : [],
+        myVideos: Array.isArray(data.myVideos) ? data.myVideos : [],
+        canVideo: Array.isArray(data.myVideos),
+        vid: null, vQ: '', vBusy: false, vPct: 0, vErr: '',
         imports: Array.isArray(data.imports) ? data.imports : [],
         active: 0,
         reorder: false,
@@ -614,7 +713,7 @@ function workoutEditor(data) {
         error: '',
 
         current() { return this.sessions[this.active]; },
-        closeAll() { this.picker = null; this.importOpen = false; this.copyOpen = false; this.menu = null; this.renaming = false; },
+        closeAll() { if (this.vBusy) return; this.vid = null; this.picker = null; this.importOpen = false; this.copyOpen = false; this.menu = null; this.renaming = false; },
         blockLabel(b) { return ({ 1: '', 2: 'Bi-set', 3: 'Tri-set' })[b.items.length] ?? 'Circuito'; },
 
         // Sessões
@@ -751,6 +850,35 @@ function workoutEditor(data) {
             this.picker = null;
         },
 
+        // Vídeo do exercício: GIF da plataforma ou vídeo do próprio personal
+        isVideo(url) { return /\.(mp4|webm|mov)(\?|$)/i.test(url || ''); },
+        isMine(url) { return !!url && this.myVideos.some(v => v.url === url); },
+        posterOf(url) { const v = this.myVideos.find(x => x.url === url); return v && v.poster ? v.poster : ''; },
+        keyOf(name) { return (name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); },
+        gifFor(name) { const k = this.keyOf(name); const c = k && this.catalog.find(i => this.keyOf(i.name) === k); return c ? (c.media_url || '') : ''; },
+        openVideo(bi, ei) { this.vid = { bi, ei }; this.vQ = ''; this.vErr = ''; this.vPct = 0; },
+        vidEx() { if (!this.vid) return null; const b = this.current().blocks[this.vid.bi]; return b ? b.items[this.vid.ei] : null; },
+        vidMatches() { const ex = this.vidEx(); const k = ex ? this.keyOf(ex.name) : ''; return this.myVideos.filter(v => v.key === k); },
+        vidOthers() {
+            const ex = this.vidEx(); const k = ex ? this.keyOf(ex.name) : ''; const q = this.keyOf(this.vQ);
+            return this.myVideos.filter(v => v.key !== k && (!q || v.key.includes(q))).slice(0, 40);
+        },
+        applyVideo(v) { const ex = this.vidEx(); if (ex) ex.video_url = v.url; this.vid = null; },
+        applyGif() { const ex = this.vidEx(); if (ex) ex.video_url = this.gifFor(ex.name); this.vid = null; },
+        async uploadForEx(file) {
+            const ex = this.vidEx();
+            if (!ex || !file) return;
+            const c = this.catalog.find(i => this.keyOf(i.name) === this.keyOf(ex.name));
+            this.vBusy = true; this.vPct = 0; this.vErr = '';
+            try {
+                const v = await apxVideo.upload({ file, name: ex.name, group: c && c.group ? c.group : '' }, (p) => this.vPct = p);
+                this.myVideos.unshift(v);
+                ex.video_url = v.url;
+                this.vBusy = false;
+                this.vid = null;
+            } catch (e) { this.vErr = e.message; this.vBusy = false; }
+        },
+
         // Envio
         flat(s) {
             const rows = [];
@@ -776,3 +904,6 @@ function workoutEditor(data) {
     };
 }
 </script>
+@if(! isset($aiReview) && auth()->user()?->role === 'personal')
+    @include('personal.library._video_upload')
+@endif

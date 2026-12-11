@@ -53,6 +53,7 @@
         <div class="apx-tabs">
             <a href="{{ route('personal.library.index', array_filter(['treinos', 'aluno' => $aluno ?: null])) }}" class="apx-tab {{ !$isDiet ? 'is-on' : '' }}">Treinos <span class="apx-count">{{ $counts['treinos'] }}</span></a>
             <a href="{{ route('personal.library.index', array_filter(['dietas', 'aluno' => $aluno ?: null])) }}" class="apx-tab {{ $isDiet ? 'is-on' : '' }}">Dietas <span class="apx-count">{{ $counts['dietas'] }}</span></a>
+            <a href="{{ route('personal.videos.index') }}" class="apx-tab">Meus vídeos <span class="apx-count">{{ \App\Models\PersonalVideo::where('user_id', auth()->id())->count() }}</span></a>
         </div>
         <form method="GET" class="apx-search">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg>

@@ -18,6 +18,10 @@ class ExerciseThumb
     public static function dataUri(?string $url): ?string
     {
         $url = trim((string) $url);
+        if (SetPlan::isVideo($url)) {
+            // vídeo do personal: usa a capa (JPG) gerada no envio
+            $url = (string) SetPlan::posterUrl($url);
+        }
         if ($url === '' || ! function_exists('imagecreatefromstring')) {
             return null;
         }

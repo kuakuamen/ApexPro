@@ -244,6 +244,28 @@ class ExerciseCatalogService
         return $items;
     }
 
+    /**
+     * Exercícios do catálogo com o grupo muscular (pasta de origem do GIF: Peitoral, Costas, Pernas...).
+     * @return array<int, array{name:string, media_url:string, group:?string}>
+     */
+    public function getCatalogItemsWithGroups(): array
+    {
+        $groups = [];
+        $jsonPath = storage_path('app/gifdotreino_catalog.json');
+        $decoded = is_file($jsonPath) ? json_decode((string) @file_get_contents($jsonPath), true) : null;
+        foreach (is_array($decoded) ? $decoded : [] as $row) {
+            if (! is_array($row) || empty($row['name'])) {
+                continue;
+            }
+            $parts = explode('/', str_replace('\\', '/', (string) ($row['source_path'] ?? '')));
+            if (count($parts) >= 3) {
+                $groups[$this->normalize((string) $row['name'])] = $parts[count($parts) - 2];
+            }
+        }
+
+        return array_map(fn ($item) => $item + ['group' => $groups[$this->normalize($item['name'])] ?? null], $this->getCatalogItems());
+    }
+
     private function getNormalizedMap(): array
     {
         if ($this->normalizedMap !== null) {

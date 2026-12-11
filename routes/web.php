@@ -129,6 +129,10 @@ Route::patch('/alunos/{student}/reset-password', [PersonalController::class, 're
     // NOVA ROTA: AvaliaÃƒÂ§ÃƒÂ£o com IA
     // Biblioteca de treinos e dietas prontos
     Route::redirect('/biblioteca', '/personal/biblioteca/treinos')->name('library');
+    // Biblioteca > Meus vídeos (vídeos do personal para trocar o GIF dos exercícios)
+    Route::get('/biblioteca/videos', [\App\Http\Controllers\PersonalVideoController::class, 'index'])->name('videos.index');
+    Route::post('/biblioteca/videos', [\App\Http\Controllers\PersonalVideoController::class, 'store'])->middleware('throttle:30,1')->name('videos.store');
+    Route::delete('/biblioteca/videos/{video}', [\App\Http\Controllers\PersonalVideoController::class, 'destroy'])->name('videos.destroy');
     Route::get('/biblioteca/{section}', [\App\Http\Controllers\LibraryController::class, 'index'])->whereIn('section', ['treinos', 'dietas'])->name('library.index');
     Route::get('/biblioteca/{section}/{key}', [\App\Http\Controllers\LibraryController::class, 'show'])->whereIn('section', ['treinos', 'dietas'])->name('library.show');
     Route::post('/biblioteca/{section}/{key}/usar', [\App\Http\Controllers\LibraryController::class, 'apply'])->whereIn('section', ['treinos', 'dietas'])->name('library.apply');

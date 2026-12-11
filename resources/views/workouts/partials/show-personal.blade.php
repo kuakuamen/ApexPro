@@ -214,7 +214,7 @@
                             <div class="ws-ex {{ $conj ? 'in-group' : '' }}">
                                 <span class="ws-order">{{ $loop->iteration }}</span>
                                 <div class="ws-ex-main">
-                                    @if($ex->video_url)<a href="{{ $ex->video_url }}" target="_blank" rel="noopener noreferrer" title="Ver execução"><img src="{{ $ex->video_url }}" alt="" class="ws-thumb" loading="lazy"></a>@endif
+                                    @if($ex->video_url)<a href="{{ $ex->video_url }}" target="_blank" rel="noopener noreferrer" title="Ver execução">@if(\App\Support\SetPlan::isVideo($ex->video_url))<video src="{{ $ex->video_url }}" poster="{{ \App\Support\SetPlan::posterUrl($ex->video_url) }}" class="ws-thumb" muted playsinline preload="metadata" style="object-fit:cover;"></video>@else<img src="{{ $ex->video_url }}" alt="" class="ws-thumb" loading="lazy">@endif</a>@endif
                                     <div style="min-width:0;">
                                     <p class="ws-ex-name">{{ $ex->name }}@if($conj)<span class="ws-conj">{{ $conj }}</span>@endif</p>
                                     @if($ex->observation)<p class="ws-ex-obs">{{ $ex->observation }}</p>@endif

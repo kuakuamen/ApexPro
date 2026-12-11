@@ -78,6 +78,8 @@
                         <div style="width:54px;height:54px;border-radius:13px;background:var(--st-soft);flex-shrink:0;overflow:hidden;display:flex;align-items:center;justify-content:center;">
                             @if(\App\Support\SetPlan::isImage($exercise->video_url))
                                 <img src="{{ $exercise->video_url }}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;" onerror="this.remove()">
+                            @elseif(\App\Support\SetPlan::isVideo($exercise->video_url))
+                                <video src="{{ $exercise->video_url }}" poster="{{ \App\Support\SetPlan::posterUrl($exercise->video_url) }}" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;"></video>
                             @else
                                 <span style="font-weight:800;color:#b4b4c4;">{{ $loop->iteration }}</span>
                             @endif

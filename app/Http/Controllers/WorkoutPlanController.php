@@ -459,7 +459,7 @@ class WorkoutPlanController extends Controller
 
         // Busca apenas os alunos vinculados a este personal
         $students = $user->students()->get();
-        $catalogExercises = $this->exerciseCatalog->getCatalogItems();
+        $catalogExercises = $this->exerciseCatalog->getCatalogItemsWithGroups();
         
         // Se vier student_id na URL, pré-seleciona
         $selectedStudentId = $request->query('student_id');
@@ -549,6 +549,9 @@ class WorkoutPlanController extends Controller
     /** Grava as sessões (dias) e os exercícios do plano. */
     private function saveSessions(WorkoutPlan $plan, array $sessions): void
     {
+        // Vídeos do próprio personal (Biblioteca > Meus vídeos) que ele pôs no lugar do GIF
+        $ownVideos = array_flip(\App\Models\PersonalVideo::urlsFor((int) $plan->personal_id));
+
         foreach (array_values($sessions) as $dayIndex => $dayData) {
             $day = $plan->days()->create([
                 'name' => trim($dayData['name']),
@@ -566,7 +569,15 @@ class WorkoutPlanController extends Controller
                     }
                     $resolvedExercise = ['name' => $customName, 'media_url' => null];
                 } else {
-                    $resolvedExercise = $this->exerciseCatalog->resolveCatalogExerciseOrFail((string) $exerciseData['name']);
+                    try {
+                        $resolvedExercise = $this->exerciseCatalog->resolveCatalogExerciseOrFail((string) $exerciseData['name']);
+                    } catch (\Throwable $e) {
+                        // Exercício fora do catálogo, mas com vídeo do próprio personal: vale como personalizado.
+                        if (! isset($ownVideos[$exerciseData['video_url'] ?? ''])) {
+                            throw $e;
+                        }
+                        $resolvedExercise = ['name' => trim((string) $exerciseData['name']), 'media_url' => null];
+                    }
                 }
 
                 $rest = trim((string) ($exerciseData['rest_time'] ?? ''));
@@ -584,7 +595,7 @@ class WorkoutPlanController extends Controller
                     'group_key' => $group && ($groupSizes[$group] ?? 0) > 1 ? $group : null,
                     'rest_time' => $rest !== '' ? $rest : null,
                     'observation' => $exerciseData['observation'] ?? null,
-                    'video_url' => $resolvedExercise['media_url'],
+                    'video_url' => isset($ownVideos[$exerciseData['video_url'] ?? '']) ? $exerciseData['video_url'] : $resolvedExercise['media_url'],
                     'order' => $exerciseIndex,
                 ]);
             }
@@ -632,7 +643,7 @@ class WorkoutPlanController extends Controller
 
         $workout->load('days.exercises');
         $students = $user->students()->get();
-        $catalogExercises = $this->exerciseCatalog->getCatalogItems();
+        $catalogExercises = $this->exerciseCatalog->getCatalogItemsWithGroups();
 
         $importSessions = $this->importableSessions($user, $workout->id);
 

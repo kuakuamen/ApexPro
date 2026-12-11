@@ -56,7 +56,11 @@
             ['Criar treino', route('workouts.create'), 'plus', request()->routeIs('workouts.create')],
             ['Treinos', route('workouts.index'), 'list', request()->routeIs('workouts.*') && ! request()->routeIs('workouts.create')],
             ['Dietas', route('diets.index'), 'diet', request()->routeIs('diets.*')],
-            ['Biblioteca', route('personal.library.index', 'treinos'), 'book', request()->routeIs('personal.library*')],
+            ['Biblioteca', route('personal.library.index', 'treinos'), 'book', request()->routeIs('personal.library*', 'personal.videos.*'), [
+                ['Treinos', route('personal.library.index', 'treinos'), request()->routeIs('personal.library.*') && request()->route('section') === 'treinos'],
+                ['Dietas', route('personal.library.index', 'dietas'), request()->routeIs('personal.library.*') && request()->route('section') === 'dietas'],
+                ['Meus vídeos', route('personal.videos.index'), request()->routeIs('personal.videos.*')],
+            ]],
         ]],
         ['title' => 'Inteligência artificial', 'items' => [
             ['Avaliação com IA', route('personal.ai-assessment.index'), 'bolt', request()->routeIs('personal.ai-assessment.*')],
@@ -71,13 +75,32 @@
     @if($group['title'])
         <p class="apx-sec">{{ $group['title'] }}</p>
     @endif
-    @foreach($group['items'] as [$label, $href, $icon, $active])
+    @foreach($group['items'] as $item)
+        @php [$label, $href, $icon, $active] = $item; $children = $item[4] ?? null; @endphp
+        @if($children)
+            {{-- Item com setinha: abre a lista (Biblioteca > Treinos, Dietas, Meus vídeos) --}}
+            <div x-data="{ open: {{ $active ? 'true' : 'false' }} }">
+                <button type="button" class="apx-link" @click="open = !open" :aria-expanded="open">
+                    <span class="apx-ico" style="--ic: {{ $colors[$icon] ?? '#8b5cf6' }};">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="{{ $ico[$icon] }}"/></svg>
+                    </span>
+                    {{ $label }}
+                    <svg class="apx-chev" :style="open && 'transform: rotate(180deg)'" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div class="apx-sub" x-show="open" @if(! $active) style="display:none" @endif>
+                    @foreach($children as [$cLabel, $cHref, $cActive])
+                        <a href="{{ $cHref }}" class="apx-link {{ $cActive ? 'is-active' : '' }}">{{ $cLabel }}</a>
+                    @endforeach
+                </div>
+            </div>
+        @else
         <a href="{{ $href }}" class="apx-link {{ $active ? 'is-active' : '' }}">
             <span class="apx-ico" style="--ic: {{ $colors[$icon] ?? '#8b5cf6' }};">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="{{ $ico[$icon] }}"/></svg>
             </span>
             {{ $label }}
         </a>
+        @endif
     @endforeach
 @endforeach
 
