@@ -261,6 +261,18 @@
   .mid { width: auto; height: auto; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; background: #fef3c7; color: #b45309; }
   .yes svg, .no svg { width: 14px; height: 14px; }
   .cmp-note { font-size: 12px; color: #8b8aa0; margin-top: 12px; text-align: center; }
+  /* Depoimentos */
+  .depo-grid { display: flex; justify-content: center; margin-top: 36px; }
+  .depo { position: relative; max-width: 720px; width: 100%; background: #fff; border: 1px solid #ececf3; border-radius: 22px; padding: 34px 34px 28px; box-shadow: 0 18px 50px rgba(17, 17, 34, .08); }
+  .depo::before { content: '“'; position: absolute; top: -26px; left: 26px; font-size: 96px; line-height: 1; font-weight: 900; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .depo-stars { color: #f5b301; font-size: 18px; letter-spacing: 3px; }
+  .depo-text { margin-top: 12px; font-size: clamp(17px, 2vw, 20px); line-height: 1.6; color: #22223a; font-weight: 500; }
+  .depo-who { display: flex; align-items: center; gap: 12px; margin-top: 22px; }
+  .depo-av { width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 19px; color: #fff; background: var(--grad); flex-shrink: 0; }
+  .depo-name { font-weight: 800; color: #0b0b12; }
+  .depo-role { font-size: 13px; color: #77728a; }
+  .depo-src { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: 12px; color: #8b8aa0; }
+  @media (max-width: 680px) { .depo { padding: 30px 22px 22px; } .depo-src { display: none; } }
 
   /* Escala */
   .scale { text-align: center; overflow: hidden; padding-top: 40px; }
@@ -744,6 +756,34 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
       </table>
     </div>
     <p class="cmp-note">"Depende" quer dizer que alguns aplicativos oferecem, geralmente em planos mais caros ou com limite de alunos.</p>
+  </div>
+</section>
+
+<!-- Depoimentos -->
+<section id="depoimentos">
+  <div class="wrap">
+    <div class="center rv">
+      <span class="eyebrow">Quem usa</span>
+      <h2 class="title">O que os personais <span class="grad">estão dizendo</span></h2>
+    </div>
+    @php
+      $depoimentos = [
+        ['nome' => 'Guilherme', 'papel' => 'Personal trainer', 'texto' => 'Dei uma mexida a mais hoje e… muito top! Curti demais, tenho até que te parabenizar: muito completo e simples de mexer. Tudo bem detalhado, as partes das avaliações e do financeiro… muito top.'],
+      ];
+    @endphp
+    <div class="depo-grid rv">
+      @foreach($depoimentos as $d)
+        <figure class="depo">
+          <div class="depo-stars" aria-label="5 estrelas">★★★★★</div>
+          <blockquote class="depo-text">{{ $d['texto'] }}</blockquote>
+          <figcaption class="depo-who">
+            <span class="depo-av">{{ mb_substr($d['nome'], 0, 1) }}</span>
+            <span><span class="depo-name">{{ $d['nome'] }}</span><br><span class="depo-role">{{ $d['papel'] }}</span></span>
+            <span class="depo-src"><svg width="14" height="14" viewBox="0 0 24 24" fill="#25d366"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2z"/></svg>Mensagem no WhatsApp</span>
+          </figcaption>
+        </figure>
+      @endforeach
+    </div>
   </div>
 </section>
 
