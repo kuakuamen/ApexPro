@@ -261,7 +261,7 @@ PROMPT;
                     $response = $this->callWithFallback(
                         fn($client, $model) => $client->generativeModel($model)->generateContent($parts)
                     );
-                    $textResult = $response->text();
+                    $textResult = \App\Support\GeminiText::of($response);
 
                     Log::info("Resposta Gemini recebida (tentativa {$attempt}, primeiros 500 chars): " . substr($textResult, 0, 500));
 
@@ -364,7 +364,7 @@ PROMPT;
             $response = $this->callWithFallback(
                 fn($client, $model) => $client->generativeModel($model)->generateContent($parts)
             );
-            $textResult = $response->text();
+            $textResult = \App\Support\GeminiText::of($response);
 
             Log::info('Resposta de refinamento Gemini recebida (primeiros 500 chars): ' . substr($textResult, 0, 500));
 
@@ -505,7 +505,7 @@ Retorne SOMENTE o JSON, sem markdown ou explicações adicionais.";
             $response = $this->callWithFallback(
                 fn($client, $model) => $client->generativeModel($model)->generateContent($prompt)
             );
-            $textResult = $response->text();
+            $textResult = \App\Support\GeminiText::of($response);
             
             Log::info('Resposta Gemini recebida (primeiros 500 chars): ' . substr($textResult, 0, 500));
             

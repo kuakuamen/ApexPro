@@ -134,7 +134,7 @@ class DietAiService
                 fn($client, $model) => $client->generativeModel($model)->generateContent($prompt)
             );
 
-            $textResult = trim((string) $response->text());
+            $textResult = trim((string) \App\Support\GeminiText::of($response));
             $textResult = preg_replace('/^```json\s*|\s*```$/', '', $textResult);
             $jsonResult = json_decode($textResult, true);
 
@@ -400,7 +400,7 @@ class DietAiService
             $response = $this->callWithFallback(
                 fn($client, $model) => $client->generativeModel($model)->generateContent($prompt)
             );
-            $text = preg_replace('/^```json\s*|\s*```$/', '', trim((string) $response->text()));
+            $text = preg_replace('/^```json\s*|\s*```$/', '', trim((string) \App\Support\GeminiText::of($response)));
             $rows = json_decode($text, true);
         } catch (\Throwable $e) {
             Log::error('Erro Gemini estimar alimentos: ' . $e->getMessage());

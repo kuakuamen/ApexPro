@@ -105,9 +105,9 @@ PROMPT;
             fn ($client, $model) => $client->generativeModel($model)->generateContent($parts)
         );
 
-        $json = $this->decodeGeminiJson($response->text());
+        $json = $this->decodeGeminiJson(\App\Support\GeminiText::of($response));
         if ($json === null) {
-            Log::error('Comparativo de fotos: resposta inválida da IA', ['raw' => substr($response->text(), 0, 800)]);
+            Log::error('Comparativo de fotos: resposta inválida da IA', ['raw' => substr(\App\Support\GeminiText::of($response), 0, 800)]);
             throw new \RuntimeException('A IA retornou uma resposta inválida. Tente novamente.');
         }
 

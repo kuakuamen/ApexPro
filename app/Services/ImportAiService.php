@@ -46,7 +46,7 @@ class ImportAiService extends AiAnalysisService
             fn ($client, $model) => $client->generativeModel($model)->generateContent($parts)
         );
 
-        $data = $this->decodeGeminiJson($response->text());
+        $data = $this->decodeGeminiJson(\App\Support\GeminiText::of($response));
         if (! is_array($data)) {
             Log::warning('Importação IA: resposta sem JSON', ['kind' => $kind]);
             throw new \RuntimeException('Não consegui ler o arquivo. Tente uma foto mais nítida ou outro arquivo.');
