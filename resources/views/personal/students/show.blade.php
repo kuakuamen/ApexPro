@@ -7,6 +7,29 @@
     /* Perfil do aluno no tema claro: troca as cores escuras do Tailwind só nesta página.
        Fotos em tela cheia (.stu-dark) continuam escuras. */
     .stu-lt { color: #14141c; }
+
+    /* Janela "Detalhes da Avaliação" no visual do ApexPro */
+    #mdModal .md-panel { background: #fff !important; border: 1px solid #ececf3 !important; border-radius: 24px !important; box-shadow: 0 30px 80px rgba(11, 11, 18, .3) !important; }
+    #mdModal > div > .fixed.inset-0 { background: rgba(11, 11, 18, .6) !important; backdrop-filter: blur(3px); }
+    #mdModal .md-panel > div > .h-12.w-12 { width: 56px; height: 56px; border: 0; background: linear-gradient(135deg, #22d3ee, #6366f1 50%, #a855f7); box-shadow: 0 10px 24px rgba(99, 102, 241, .35); }
+    #mdModal .md-panel > div > .h-12.w-12 svg { color: #fff !important; }
+    #mdModal #modal-title { color: #0b0b12 !important; font-size: 21px; font-weight: 900; letter-spacing: -.01em; }
+    #mdModal h4 { color: #6d28d9 !important; font-size: 14px !important; font-weight: 900 !important; border-color: #ececf3 !important; }
+    #mdModal h5 { color: #6d28d9 !important; font-weight: 900 !important; }
+    #mdModal .text-stone-400 { color: #77728a !important; }
+    #mdModal :is(.text-stone-100, .text-stone-200) { color: #0b0b12 !important; }
+    #mdModal .text-stone-300 { color: #3b3b4f !important; }
+    #mdModal .font-mono { font-family: inherit !important; font-weight: 800 !important; }
+    #mdModal .text-teal-200 { color: #7c3aed !important; font-size: 15px; font-weight: 900 !important; }
+    #mdModal [class*="rounded-lg"][class*="border-zinc-700"] { background: #f7f7fb !important; border-color: #ececf3 !important; border-radius: 14px !important; }
+    #mdModal table { border-radius: 14px; overflow: hidden; border: 1px solid #ececf3; border-collapse: separate; border-spacing: 0; }
+    #mdModal thead tr { background: linear-gradient(135deg, #6366f1, #a855f7) !important; }
+    #mdModal thead th { color: #fff !important; border-color: rgba(255, 255, 255, .18) !important; }
+    #mdModal tbody tr { background: #fff !important; }
+    #mdModal tbody tr:nth-child(even) { background: #f7f7fb !important; }
+    #mdModal tbody td { border-color: #ececf3 !important; color: #3b3b4f !important; }
+    #mdModal tbody td:first-child { color: #0b0b12 !important; font-weight: 800 !important; }
+    #mdModal .md-panel > .mt-5 button { background: linear-gradient(135deg, #22d3ee, #6366f1 50%, #a855f7) !important; color: #fff !important; border: 0 !important; border-radius: 999px !important; height: 46px; align-items: center; font-weight: 800 !important; box-shadow: 0 10px 24px rgba(99, 102, 241, .3); }
     .stu-lt .text-white:not(:is([class*="bg-black"],[class*="bg-indigo-5"],[class*="bg-indigo-6"],[class*="bg-indigo-7"],[class*="bg-gradient"],[class*="bg-red-5"],[class*="bg-red-6"],[class*="bg-green-5"],[class*="bg-green-6"],[class*="bg-emerald-5"],[class*="bg-emerald-6"],[class*="bg-purple-6"],[style*="gradient"]), :is([class*="bg-gradient"],[style*="gradient"],[class*="bg-indigo-6"]) *, .stu-dark *) { color: #14141c; }
     .stu-lt :is(.text-gray-200,.text-gray-300,.text-slate-300):not(.stu-dark *) { color: #3b3b4f; }
     .stu-lt .text-gray-400:not(.stu-dark *) { color: #6b6b80; }
@@ -421,7 +444,7 @@
                             
                             <div class="bg-gray-700/30 rounded-xl p-4 border border-gray-600/30">
                                 <dt class="text-sm font-medium text-gray-400 mb-1">Altura</dt>
-                                <dd class="text-3xl font-bold text-white tracking-tight">{{ $measurements->first()->height ?? '-' }} <span class="text-lg font-medium text-gray-500">m</span></dd>
+                                <dd class="text-3xl font-bold text-white tracking-tight">{{ $measurements->first()->height ? rtrim(rtrim(number_format((float) $measurements->first()->height, 2, ',', ''), '0'), ',') : '-' }} <span class="text-lg font-medium text-gray-500">{{ (float) $measurements->first()->height > 3 ? 'cm' : 'm' }}</span></dd>
                             </div>
 
                             <div class="bg-gray-700/30 rounded-xl p-4 border border-gray-600/30">
@@ -861,7 +884,8 @@
         }" 
          @open-measurement-modal.window="open = true; data = $event.detail"
          x-show="open" 
-         class="stu-dark fixed inset-0 overflow-y-auto" 
+         id="mdModal"
+         class="fixed inset-0 overflow-y-auto" 
          style="z-index: 5000; display: none;"
          aria-labelledby="modal-title" role="dialog" aria-modal="true">
         <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
@@ -888,7 +912,7 @@
                  x-transition:leave="ease-in duration-200" 
                  x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" 
                  x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" 
-                 class="inline-block align-bottom bg-zinc-900 border border-zinc-700 rounded-xl px-4 pt-5 pb-4 text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full sm:p-6 relative"
+                 class="inline-block align-bottom bg-zinc-900 border border-zinc-700 rounded-xl px-4 pt-5 pb-4 text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-3xl sm:w-full sm:p-8 relative md-panel"
                  style="z-index: 10;">
                 <div>
                     <div class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-teal-900/30 border border-teal-800/40">
@@ -905,7 +929,7 @@
                                 <h4 class="text-sm font-bold text-teal-300 mb-2 border-b border-zinc-700 pb-1">Composição Corporal</h4>
                                 <div class="grid grid-cols-2 md:grid-cols-4 gap-4 bg-zinc-800/60 p-3 rounded-lg border border-zinc-700">
                                     <div><p class="text-xs text-stone-400">Peso</p><p class="font-semibold text-stone-100" x-text="data.weight + ' kg'"></p></div>
-                                    <div><p class="text-xs text-stone-400">Altura</p><p class="font-semibold text-stone-100" x-text="data.height ? data.height + ' m' : '-'"></p></div>
+                                    <div><p class="text-xs text-stone-400">Altura</p><p class="font-semibold text-stone-100" x-text="data.height ? (parseFloat(data.height) > 3 ? parseFloat(data.height) + ' cm' : data.height + ' m') : '-'"></p></div>
                                     <div><p class="text-xs text-stone-400">% Gordura</p><p class="font-semibold text-stone-100" x-text="data.body_fat ? data.body_fat + '%' : '-'"></p></div>
                                     <div><p class="text-xs text-stone-400">Massa Musc.</p><p class="font-semibold text-stone-100" x-text="data.muscle_mass ? data.muscle_mass + ' kg' : '-'"></p></div>
                                 </div>
