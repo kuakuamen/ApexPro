@@ -39,7 +39,9 @@
         .flatpickr-months { padding:4px 0 2px; }
         .flatpickr-months .flatpickr-month { color:#e2e8f0; height:36px; }
         .flatpickr-current-month { font-size:.85rem; font-weight:600; color:#e2e8f0; padding-top:5px; }
-        .flatpickr-current-month .flatpickr-monthDropdown-months { background:#0f1a2e; color:#e2e8f0; font-weight:600; }
+        .flatpickr-current-month .flatpickr-monthDropdown-months { background:#0f1a2e; color:#e2e8f0; font-weight:600; color-scheme:dark; }
+        .flatpickr-current-month .flatpickr-monthDropdown-months option, .flatpickr-current-month .flatpickr-monthDropdown-months .flatpickr-monthDropdown-month { background-color:#0f1a2e !important; color:#e2e8f0 !important; font-weight:500; }
+        .flatpickr-current-month .flatpickr-monthDropdown-months option:checked { background-color:#0d9488 !important; color:#fff !important; }
         .flatpickr-current-month input.cur-year { color:#e2e8f0; font-weight:600; }
         .flatpickr-prev-month,.flatpickr-next-month { color:#94a3b8 !important; fill:#94a3b8 !important; padding:6px 10px; }
         .flatpickr-prev-month:hover,.flatpickr-next-month:hover { color:#e2e8f0 !important; fill:#e2e8f0 !important; }
