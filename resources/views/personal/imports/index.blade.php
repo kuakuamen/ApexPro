@@ -27,7 +27,7 @@
             </div>
             <h2>Treinos</h2>
             <p>Envie o treino de um aluno e ele vira um treino do ApexPro, com os exercícios, séries e repetições.</p>
-            <div class="imp-tags"><span class="imp-tag">PDF</span><span class="imp-tag">Foto</span><span class="imp-tag">Print da tela</span></div>
+            <div class="imp-tags"><span class="imp-tag">PDF</span><span class="imp-tag">Foto</span><span class="imp-tag">Print da tela</span><span class="imp-tag">Planilha Excel</span></div>
             <span class="imp-go">Importar treino →</span>
         </a>
         <a href="{{ route('personal.imports.assessment') }}" class="imp-card imp-opt">
@@ -36,7 +36,7 @@
             </div>
             <h2>Avaliações físicas</h2>
             <p>Traga o histórico de medidas: peso, % de gordura, circunferências e dobras cutâneas.</p>
-            <div class="imp-tags"><span class="imp-tag">PDF</span><span class="imp-tag">Foto</span><span class="imp-tag">Print da tela</span></div>
+            <div class="imp-tags"><span class="imp-tag">PDF</span><span class="imp-tag">Foto</span><span class="imp-tag">Print da tela</span><span class="imp-tag">Planilha Excel</span></div>
             <span class="imp-go">Importar avaliação →</span>
         </a>
     </div>
