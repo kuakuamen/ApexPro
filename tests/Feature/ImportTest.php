@@ -185,4 +185,46 @@ class ImportTest extends TestCase
         $aluno = User::factory()->create(['role' => 'aluno']);
         $this->actingAs($aluno)->get(route('personal.imports.index'))->assertStatus(403);
     }
+    private function xlsx(): string
+    {
+        $book = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sh = $book->getActiveSheet();
+        $sh->setTitle('Avaliação');
+        $sh->fromArray([
+            ['Avaliação física', null, null],
+            ['Medida', '10/03/2026', '12/05/2026'],
+            ['Peso (kg)', 80.4, 78.9],
+            ['Cintura (cm)', 92, '=B4-3'],
+        ]);
+        $path = tempnam(sys_get_temp_dir(), 'av') . '.xlsx';
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save($path);
+
+        return $path;
+    }
+
+    public function test_planilha_excel_vira_texto_para_a_ia(): void
+    {
+        $text = ImportAiService::sheetToText($this->xlsx(), 'xlsx');
+        $this->assertStringContainsString('### Aba: Avaliação', $text);
+        $this->assertStringContainsString('Peso (kg) | 80.4 | 78.9', $text);
+        $this->assertStringContainsString('Cintura (cm) | 92 | 89', $text); // fórmula calculada
+        $this->assertStringContainsString('MAIS RECENTE', $text);
+    }
+
+    public function test_avaliacao_aceita_planilha_excel(): void
+    {
+        $p = $this->personal();
+        $s = $this->student($p);
+        $sent = null;
+        $mock = $this->createMock(ImportAiService::class);
+        $mock->method('extract')->willReturnCallback(function ($kind, $files) use (&$sent) { $sent = $files; return ['weight' => 78.9]; });
+        $this->app->instance(ImportAiService::class, $mock);
+
+        $file = new UploadedFile($this->xlsx(), 'avaliacao-ana.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+        $this->actingAs($p)->post(route('personal.imports.assessment.read'), ['student_id' => $s->id, 'files' => [$file]])
+            ->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertSame('xlsx', $sent[0][2]);
+        $this->assertEquals(78.9, (float) BodyMeasurement::where('student_id', $s->id)->value('weight'));
+    }
 }

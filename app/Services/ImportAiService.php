@@ -25,7 +25,7 @@ class ImportAiService extends AiAnalysisService
 
     /**
      * @param  string  $kind  students | workout | assessment
-     * @param  array<int, array{0: string, 1: string}>  $files  [caminho, mime]
+     * @param  array<int, array{0: string, 1: string, 2?: string}>  $files  [caminho, mime, extensão original]
      */
     public function extract(string $kind, array $files): array
     {
@@ -34,7 +34,14 @@ class ImportAiService extends AiAnalysisService
         }
 
         $parts = [$this->prompt($kind)];
-        foreach (array_slice($files, 0, self::MAX_FILES) as [$path, $mime]) {
+        foreach (array_slice($files, 0, self::MAX_FILES) as $file) {
+            [$path, $mime] = $file;
+            $ext = strtolower((string) ($file[2] ?? ''));
+            if (in_array($ext, self::SHEETS, true)) {
+                // Planilha (Excel/CSV): vira texto, linha por linha, para a IA ler
+                $parts[] = self::sheetToText($path, $ext);
+                continue;
+            }
             $enum = MimeType::tryFrom($mime);
             if (! $enum) {
                 throw new \RuntimeException('Tipo de arquivo não aceito. Use PDF, JPG, PNG ou WEBP.');
@@ -53,6 +60,56 @@ class ImportAiService extends AiAnalysisService
         }
 
         return $data;
+    }
+
+    public const SHEETS = ['xlsx', 'xls', 'csv', 'txt'];
+
+    /** Conteúdo da planilha em texto: cada aba, cada linha com as células separadas por " | ". */
+    public static function sheetToText(string $path, string $ext): string
+    {
+        try {
+            $type = match ($ext) { 'xlsx' => 'Xlsx', 'xls' => 'Xls', default => 'Csv' };
+            $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReader($type);
+            if ($type === 'Csv') {
+                $sample = (string) file_get_contents($path, false, null, 0, 4000);
+                $reader->setDelimiter(substr_count($sample, ';') > substr_count($sample, ',') ? ';' : ',');
+                $reader->setInputEncoding(mb_check_encoding($sample, 'UTF-8') ? 'UTF-8' : 'ISO-8859-1');
+            }
+            $book = $reader->load($path);
+        } catch (\Throwable $e) {
+            Log::warning('Importação: planilha não abriu', ['error' => $e->getMessage()]);
+            throw new \RuntimeException('Não consegui abrir a planilha. Salve como .xlsx no Excel e tente de novo.');
+        }
+
+        $out = "PLANILHA (se houver várias avaliações/datas, use a MAIS RECENTE e cite as anteriores em notes):\n";
+        foreach ($book->getAllSheets() as $sheet) {
+            try {
+                $rows = $sheet->toArray(null, true, true, false);
+            } catch (\Throwable) {
+                $rows = $sheet->toArray(null, false, true, false);
+            }
+            $lines = [];
+            foreach ($rows as $row) {
+                $cells = array_map(fn ($c) => trim((string) $c), $row);
+                while ($cells && end($cells) === '') {
+                    array_pop($cells);
+                }
+                if (implode('', $cells) !== '') {
+                    $lines[] = implode(' | ', $cells);
+                }
+            }
+            if ($lines) {
+                $out .= "\n### Aba: " . $sheet->getTitle() . "\n" . implode("\n", $lines) . "\n";
+            }
+            if (strlen($out) > 80000) {
+                break;
+            }
+        }
+        if (! str_contains($out, '### Aba:')) {
+            throw new \RuntimeException('A planilha está vazia.');
+        }
+
+        return mb_strcut($out, 0, 80000);
     }
 
     private function prompt(string $kind): string

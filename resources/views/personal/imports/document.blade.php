@@ -53,11 +53,11 @@
                     @endforeach
                 </select>
 
-                <span class="imp-lbl" style="margin-top:18px">{{ $isWorkout ? 'PDF ou fotos do treino' : 'PDF ou fotos da avaliação' }}</span>
+                <span class="imp-lbl" style="margin-top:18px">{{ $isWorkout ? 'PDF, fotos ou planilha do treino' : 'PDF, fotos ou planilha da avaliação' }}</span>
                 @include('personal.imports._uploader', [
                     'name' => 'files[]', 'multiple' => true,
-                    'accept' => '.pdf,.jpg,.jpeg,.png,.webp,.heic,.heif',
-                    'hint' => 'PDF, JPG, PNG · até 6 arquivos',
+                    'accept' => '.pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.xlsx,.xls,.csv',
+                    'hint' => 'PDF, JPG, PNG ou planilha Excel · até 6 arquivos',
                 ])
 
                 <div style="margin-top:18px">

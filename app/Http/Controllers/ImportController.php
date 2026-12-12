@@ -325,19 +325,19 @@ João Souza;joao@email.com;(21) 97777-6666;02/11/1988;M
         $request->validate([
             'student_id' => 'required|integer',
             'files' => 'required|array|min:1|max:' . ImportAiService::MAX_FILES,
-            'files.*' => 'file|max:10240|mimes:' . self::DOCS,
+            'files.*' => 'file|max:10240|mimes:' . self::DOCS . ',xlsx,xls,csv,txt',
         ], [
             'student_id.required' => 'Escolha o aluno.',
-            'files.required' => 'Escolha o PDF ou as fotos.',
+            'files.required' => 'Escolha o PDF, as fotos ou a planilha.',
             'files.max' => 'Envie no máximo ' . ImportAiService::MAX_FILES . ' arquivos por vez.',
-            'files.*.mimes' => 'Use PDF ou foto (JPG, PNG, WEBP).',
+            'files.*.mimes' => 'Use PDF, foto (JPG, PNG, WEBP) ou planilha (Excel ou CSV).',
             'files.*.max' => 'Cada arquivo pode ter no máximo 10 MB.',
         ]);
 
         $student = Auth::user()->students()->where('users.id', $request->integer('student_id'))->first();
         abort_unless($student, 403);
 
-        $files = array_map(fn ($f) => [$f->getRealPath(), $f->getMimeType()], $request->file('files'));
+        $files = array_map(fn ($f) => [$f->getRealPath(), $f->getMimeType(), strtolower($f->getClientOriginalExtension())], $request->file('files'));
 
         return [$student, $files];
     }
