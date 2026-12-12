@@ -573,6 +573,7 @@
 </div>
 
 <!-- Modal de Seleção de Protocolo -->
+@include('personal.measurements._protocol-style')
 <div id="protocolModal" class="hidden fixed inset-0 overflow-y-auto" style="z-index: 9999;" aria-labelledby="modal-title" role="dialog" aria-modal="true">
     <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
         <div class="fixed inset-0 bg-black/80 transition-opacity" aria-hidden="true" onclick="closeProtocolModal()"></div>
