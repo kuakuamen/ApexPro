@@ -19,7 +19,7 @@ class RemindersController extends Controller
     {
         $items = $agenda->dueReminders()->map(fn (AgendaEvent $e) => [
             'id' => $e->id,
-            'to' => BrazilPhone::whatsapp($e->personal->phone),
+            'to' => BrazilPhone::whatsappId($e->personal->phone),
             'message' => $e->reminderText(),
             'starts_at' => $e->starts_at->format('Y-m-d H:i'),
         ])->values();
@@ -32,7 +32,7 @@ class RemindersController extends Controller
     {
         $items = \App\Support\BillingDigest::due()->map(fn ($r) => [
             'id' => $r['personal']->id,
-            'to' => BrazilPhone::whatsapp($r['personal']->phone),
+            'to' => BrazilPhone::whatsappId($r['personal']->phone),
             'message' => \App\Support\BillingDigest::message($r['personal'], $r['items'], null, $r['inactive']),
             'count' => $r['items']->count() + $r['inactive']->count(),
         ])->values();
@@ -53,7 +53,7 @@ class RemindersController extends Controller
     {
         $items = \App\Support\WorkoutSummary::due()->map(fn ($r) => [
             'id' => $r['personal']->id,
-            'to' => BrazilPhone::whatsapp($r['personal']->phone),
+            'to' => BrazilPhone::whatsappId($r['personal']->phone),
             'message' => \App\Support\WorkoutSummary::message($r['personal'], $r['checkins']),
             'count' => $r['checkins']->count(),
         ])->values();

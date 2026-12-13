@@ -145,7 +145,7 @@ class AgendaTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'reminders')
             ->assertJsonPath('reminders.0.id', $soon->id)
-            ->assertJsonPath('reminders.0.to', '5545999998888')
+            ->assertJsonPath('reminders.0.to', '554599998888')
             ->assertJsonPath('reminders.0.message', '⏰ Eduardo, hoje às 10:50 você tem a avaliação física da Ana. Não esqueça!');
 
         $this->system()->postJson("/api/assistant/system/reminders/{$soon->id}/sent")->assertOk()->assertJsonPath('updated', true);

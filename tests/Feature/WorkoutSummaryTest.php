@@ -127,7 +127,7 @@ class WorkoutSummaryTest extends TestCase
 
         Carbon::setTestNow('2026-12-15 20:05:00');
         $res = $this->api()->getJson('/api/assistant/system/workouts-summary/due')->assertOk()
-            ->assertJsonCount(1, 'summaries')->assertJsonPath('summaries.0.to', '5545999998888')
+            ->assertJsonCount(1, 'summaries')->assertJsonPath('summaries.0.to', '554599998888')
             ->assertJsonPath('summaries.0.count', 2);
         $msg = $res->json('summaries.0.message');
         $this->assertStringContainsString('Boa noite, Eduardo! Hoje 2 alunos treinaram', $msg);

@@ -147,7 +147,7 @@ class BillingDigestTest extends TestCase
         Carbon::setTestNow('2026-12-15 08:05:00');
         $this->system()->getJson('/api/assistant/system/billing/due')->assertOk()
             ->assertJsonCount(1, 'digests')
-            ->assertJsonPath('digests.0.to', '5545999998888')
+            ->assertJsonPath('digests.0.to', '554599998888')
             ->assertJsonPath('digests.0.count', 1);
 
         $this->system()->postJson("/api/assistant/system/billing/{$this->p->id}/sent")->assertOk()->assertJsonPath('updated', true);

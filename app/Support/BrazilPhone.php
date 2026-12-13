@@ -42,6 +42,25 @@ class BrazilPhone
         return $ka !== null && $ka === self::matchKey($b);
     }
 
+    /**
+     * Número como a conta existe no WhatsApp, para o robô enviar mensagem.
+     * Celulares de DDD 31 para cima ficam no WhatsApp SEM o nono dígito
+     * (ex.: (45) 99834-1520 é 554598341520). Mandar com o 9 "envia" para uma conta que não existe.
+     * DDD 11 a 28 mantém o 9. Links wa.me continuam usando whatsapp(), que aceita os dois.
+     */
+    public static function whatsappId(?string $phone): ?string
+    {
+        $national = self::national($phone);
+        if (strlen($national) !== 10 && strlen($national) !== 11) {
+            return null;
+        }
+        if (strlen($national) === 11 && (int) substr($national, 0, 2) >= 31 && $national[2] === '9') {
+            $national = substr($national, 0, 2) . substr($national, 3);
+        }
+
+        return '55' . $national;
+    }
+
     /** Formato para links wa.me: 55 + DDD + número. */
     public static function whatsapp(?string $phone): ?string
     {
