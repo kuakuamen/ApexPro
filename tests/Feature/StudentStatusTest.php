@@ -95,7 +95,7 @@ class StudentStatusTest extends TestCase
         $this->assertSame('overdue', $payment->fresh()->status);
 
         // aluno bloqueado não entra
-        $this->actingAs($s)->get(route('student.dashboard'))->assertRedirect(route('login'));
+        $this->actingAs($s)->get(route('workouts.index'))->assertRedirect(route('student.locked')); // entra no app, treino travado
 
         // personal dá baixa → volta a ativo
         $this->actingAs($p)->patch(route('personal.financial.payments.mark-paid', $payment), ['payment_method' => 'pix'])->assertRedirect();
@@ -140,7 +140,7 @@ class StudentStatusTest extends TestCase
         $fin->assertSee('1 inativo por falta de pagamento');
 
         // aluno inativo não entra no app
-        $this->actingAs($s)->get(route('student.dashboard'))->assertRedirect(route('login'));
+        $this->actingAs($s)->get(route('workouts.index'))->assertRedirect(route('student.locked')); // entra no app, treino travado
 
         // personal lança o pagamento → volta para ativos
         $this->actingAs($p)->patch(route('personal.financial.payments.mark-paid', $payment->fresh()), ['payment_method' => 'pix'])->assertRedirect();

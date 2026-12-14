@@ -67,14 +67,14 @@ class CheckSubscription
                 ->where('status', 'suspended')
                 ->exists();
 
-            if ($isSuspended) {
-                if (!$request->routeIs('logout') && !$request->routeIs('login')) {
-                    Auth::logout();
-
-                    return redirect()->route('login')->withErrors([
-                        'email' => 'Seu acesso esta suspenso por inadimplencia. Entre em contato com seu personal trainer.',
-                    ]);
+            // Mensalidade em aberto e bloqueada: o aluno continua entrando no app (vê evolução,
+            // dieta, perfil), mas o treino fica trancado até o personal dar baixa no pagamento.
+            if ($isSuspended && $request->routeIs('workouts.*', 'student.workout.*', 'student.exercise.*')) {
+                if ($request->expectsJson() || ! $request->isMethod('GET')) {
+                    return response()->json(['ok' => false, 'locked' => true, 'message' => 'Seu treino está travado até a mensalidade ser paga.'], 423);
                 }
+
+                return redirect()->route('student.locked');
             }
 
             $link = ProfessionalStudent::where('student_id', $user->id)

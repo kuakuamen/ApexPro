@@ -20,6 +20,8 @@
 
     $dayExercises = $currentWorkoutDay?->exercises?->count() ?? 0;
     $minutes = $dayExercises ? max(20, (int) round($dayExercises * 9 / 5) * 5) : null;
+    $access = \App\Support\StudentAccess::for(auth()->user());
+    $locked = ($access['state'] ?? null) === 'locked';
 @endphp
 
 <div class="st">
@@ -39,8 +41,15 @@
         <div class="st-sub">{{ $dateStr }}@if($weekDaysWorked > 0) · {{ $weekDaysWorked }} {{ $weekDaysWorked === 1 ? 'treino' : 'treinos' }} na semana @endif</div>
     </div>
 
+    {{-- Mensalidade: aviso antes de vencer --}}
+    @if($access && ! $locked)
+        @include('student._pay', ['access' => $access])
+    @endif
+
     {{-- Treino de hoje --}}
-    @if($activeWorkout)
+    @if($locked)
+        @include('student._locked-card', ['access' => $access])
+    @elseif($activeWorkout)
         <div class="st-hero">
             <div class="st-row" style="justify-content:space-between;align-items:flex-start;">
                 <div class="st-eyebrow">Treino de hoje</div>

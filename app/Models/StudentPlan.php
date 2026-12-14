@@ -16,6 +16,7 @@ class StudentPlan extends Model
         'periodicity',
         'custom_days',
         'status',
+        'never_block',
     ];
 
     /**
@@ -50,6 +51,7 @@ class StudentPlan extends Model
             'start_date' => 'date',
             'due_date'   => 'date',
             'price'      => 'decimal:2',
+            'never_block' => 'boolean',
         ];
     }
 
@@ -108,10 +110,26 @@ class StudentPlan extends Model
             ->whereDate('due_date', '<', $today)
             ->update(['status' => 'overdue']);
 
-        $blocked = $scope(static::query())
+        // Trava o treino conforme a regra do personal (Financeiro › Treino de quem não pagou):
+        // no dia seguinte ao vencimento, depois de X dias de tolerância, ou nunca. Aluno marcado
+        // "nunca travar" fica de fora.
+        $blocked = 0;
+        $late = $scope(static::query())
+            ->with('personal:id,block_students,block_after_days')
             ->whereIn('status', ['active', 'overdue'])
+            ->where('never_block', false)
             ->whereDate('due_date', '<', $today)
-            ->update(['status' => 'suspended']);
+            ->get();
+        foreach ($late as $sp) {
+            $p = $sp->personal;
+            if (! $p || ! $p->block_students) {
+                continue;
+            }
+            if ($sp->due_date->copy()->startOfDay()->diffInDays($today) > (int) $p->block_after_days) {
+                $sp->update(['status' => 'suspended']);
+                $blocked++;
+            }
+        }
 
         return ['payments_overdue' => $paymentsOverdue, 'blocked' => $blocked, 'charges_created' => $chargesCreated];
     }

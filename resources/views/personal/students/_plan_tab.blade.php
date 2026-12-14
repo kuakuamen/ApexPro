@@ -36,6 +36,17 @@
     <div class="ptab-col">
         @include('personal.students._plan_card')
 
+        @if($currentPlan && in_array($currentPlan->status, ['active', 'overdue', 'suspended'], true))
+            <form method="POST" action="{{ route('personal.students.never-block', $student) }}" class="ptab-card" style="display:flex;align-items:center;gap:14px;">
+                @csrf @method('PATCH')
+                <div style="flex:1;min-width:0;">
+                    <div class="ptab-h" style="font-size:15px;">🔒 Nunca travar este aluno</div>
+                    <div class="ptab-sub" style="margin:2px 0 0;">{{ $currentPlan->never_block ? 'Ligado: o treino deste aluno nunca trava, mesmo com a mensalidade atrasada.' : 'Desligado: segue a regra do Financeiro (treino trava se não pagar).' }}</div>
+                </div>
+                <button type="submit" style="flex-shrink:0;padding:10px 16px;border-radius:12px;font-size:13.5px;font-weight:800;border:1px solid #ececf3;background:{{ $currentPlan->never_block ? '#fff' : '#f5f3ff' }};color:#5b21b6;">{{ $currentPlan->never_block ? 'Desligar' : 'Ligar' }}</button>
+            </form>
+        @endif
+
         <div class="ptab-card">
             <div class="ptab-h">Histórico do plano</div>
             <div class="ptab-sub">Trocas, mudanças de valor e o motivo de cada uma.</div>

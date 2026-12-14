@@ -29,6 +29,27 @@ class BillingReminderController extends Controller
             : 'Lembrete das mensalidades desligado.');
     }
 
+    /** POST /personal/financeiro/treino-travado: quando travar o treino de quem não pagou. */
+    public function blockSettings(Request $request)
+    {
+        $user = Auth::user();
+        abort_unless($user->role === 'personal', 403);
+        $v = $request->validate(['block' => 'required|in:0,1,2,3,5,never']);
+        $never = $v['block'] === 'never';
+        $user->forceFill(['block_students' => ! $never, 'block_after_days' => $never ? 0 : (int) $v['block']])->save();
+
+        if ($never) {
+            // Ninguém fica travado: libera quem estava bloqueado só pela mensalidade.
+            \App\Models\StudentPlan::where('personal_id', $user->id)->where('status', 'suspended')->update(['status' => 'overdue']);
+        }
+
+        return back()->with('success', match (true) {
+            $never => 'Pronto: o treino dos alunos não será mais travado.',
+            $user->block_after_days === 0 => 'Pronto: o treino trava no dia seguinte ao vencimento, se o aluno não pagar.',
+            default => 'Pronto: o treino trava depois de ' . $user->block_after_days . ($user->block_after_days === 1 ? ' dia' : ' dias') . ' de tolerância.',
+        });
+    }
+
     /** POST /personal/aviso-sem-treinar: liga/desliga o aviso de aluno sem treinar no WhatsApp. */
     public function inactivityAlert(Request $request)
     {

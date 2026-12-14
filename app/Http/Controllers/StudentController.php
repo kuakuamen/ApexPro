@@ -113,6 +113,17 @@ class StudentController extends Controller
         return [$currentDay, $currentDayNumber];
     }
 
+    /** Treino travado por mensalidade em aberto: mostra o que falta e o botão de pagar. */
+    public function locked()
+    {
+        $access = \App\Support\StudentAccess::for(Auth::user());
+        if (($access['state'] ?? null) !== 'locked') {
+            return redirect()->route('student.dashboard');
+        }
+
+        return view('student.locked', ['access' => $access, 'professional' => $access['personal']]);
+    }
+
     public function dashboard(Request $request)
     {
         /** @var \App\Models\User $user */

@@ -107,6 +107,7 @@ Route::middleware(['auth', 'role:personal', 'subscription'])->prefix('personal')
     Route::post('/alunos', [PersonalController::class, 'storeStudent'])->name('students.store');
 Route::get('/alunos/{student}', [PersonalController::class, 'showStudent'])->name('students.show');
 Route::put('/alunos/{student}/plano', [PersonalController::class, 'updateStudentPlan'])->name('students.plan.update');
+Route::patch('/alunos/{student}/nunca-travar', [PersonalController::class, 'toggleNeverBlock'])->name('students.never-block');
 Route::post('/alunos/{student}/vendas', [PersonalController::class, 'storeSale'])->name('students.sales.store');
 Route::delete('/alunos/{student}/vendas/{sale}', [PersonalController::class, 'destroySale'])->name('students.sales.destroy');
     Route::get('/alunos/{student}/comparativo/analise', [\App\Http\Controllers\StudentPhotoCompareController::class, 'cached'])->name('students.compare.cached');
@@ -169,6 +170,7 @@ Route::patch('/alunos/{student}/reset-password', [PersonalController::class, 're
     Route::prefix('financeiro')->name('financial.')->group(function () {
         Route::get('/',                              [FinancialController::class, 'dashboard'])             ->name('dashboard');
         Route::post('/lembrete', [\App\Http\Controllers\BillingReminderController::class, 'settings'])->name('billing-settings');
+        Route::post('/treino-travado', [\App\Http\Controllers\BillingReminderController::class, 'blockSettings'])->name('block-settings');
     });
     Route::get('/ranking', [\App\Http\Controllers\RankingController::class, 'personal'])->name('ranking');
     Route::post('/resumo-treinos', [\App\Http\Controllers\BillingReminderController::class, 'workoutSummary'])->name('workout-summary');
@@ -300,6 +302,7 @@ Route::middleware(['auth', 'subscription'])->group(function () {
     // Rotas do Aluno
     Route::middleware('role:aluno')->group(function () {
         Route::get('/aluno/dashboard', [StudentController::class, 'dashboard'])->name('student.dashboard');
+        Route::get('/aluno/treino-travado', [StudentController::class, 'locked'])->name('student.locked');
         Route::get('/aluno/evolucao', [StudentController::class, 'evolution'])->name('student.evolution');
         Route::get('/aluno/progresso', [StudentController::class, 'progress'])->name('student.progress');
         Route::get('/aluno/avaliacao/{measurement}/pdf', [StudentController::class, 'measurementPdf'])->whereNumber('measurement')->name('student.measurements.pdf');

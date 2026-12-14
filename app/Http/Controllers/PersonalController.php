@@ -626,6 +626,19 @@ class PersonalController extends Controller
             ->with('success', $msg ?: 'Plano atualizado.');
     }
 
+    /** Liga/desliga "Nunca travar este aluno" (o treino não trava mesmo com a mensalidade atrasada). */
+    public function toggleNeverBlock(User $student)
+    {
+        $this->validateStudentBelongsToPersonal($student);
+        $sp = \App\Models\StudentPlan::where('student_id', $student->id)->where('personal_id', Auth::id())
+            ->whereIn('status', ['active', 'overdue', 'suspended'])->latest('id')->firstOrFail();
+        $on = ! $sp->never_block;
+        $sp->update(['never_block' => $on] + ($on && $sp->status === 'suspended' ? ['status' => 'overdue'] : []));
+
+        return redirect()->route('personal.students.show', ['student' => $student, 'aba' => 'plano'])
+            ->with('success', $on ? 'Pronto: o treino deste aluno nunca será travado.' : 'Pronto: este aluno volta a seguir a regra de travar o treino.');
+    }
+
     public function updateStudentPhoto(Request $request, User $student)
     {
         $this->validateStudentBelongsToPersonal($student);
