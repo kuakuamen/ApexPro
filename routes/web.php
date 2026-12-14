@@ -110,6 +110,9 @@ Route::put('/alunos/{student}/plano', [PersonalController::class, 'updateStudent
 Route::patch('/alunos/{student}/nunca-travar', [PersonalController::class, 'toggleNeverBlock'])->name('students.never-block');
 Route::post('/alunos/{student}/vendas', [PersonalController::class, 'storeSale'])->name('students.sales.store');
 Route::delete('/alunos/{student}/vendas/{sale}', [PersonalController::class, 'destroySale'])->name('students.sales.destroy');
+Route::post('/alunos/{student}/exames', [\App\Http\Controllers\StudentDocumentController::class, 'store'])->middleware('throttle:30,1')->name('students.documents.store');
+Route::get('/alunos/{student}/exames/{document}', [\App\Http\Controllers\StudentDocumentController::class, 'show'])->whereNumber('document')->name('students.documents.show');
+Route::delete('/alunos/{student}/exames/{document}', [\App\Http\Controllers\StudentDocumentController::class, 'destroy'])->whereNumber('document')->name('students.documents.destroy');
     Route::get('/alunos/{student}/comparativo/analise', [\App\Http\Controllers\StudentPhotoCompareController::class, 'cached'])->name('students.compare.cached');
     Route::post('/alunos/{student}/comparativo/analisar', [\App\Http\Controllers\StudentPhotoCompareController::class, 'analyze'])->name('students.compare.analyze')->middleware(['throttle:10,1', 'ai.quota:evolucao']);
 Route::get('/alunos/{student}/editar', [PersonalController::class, 'editStudent'])->name('students.edit'); // Nova rota de ediÃƒÂ§ÃƒÂ£o
@@ -142,6 +145,7 @@ Route::patch('/alunos/{student}/reset-password', [PersonalController::class, 're
     Route::post('/biblioteca/salvar-dieta/{diet}', [\App\Http\Controllers\LibraryController::class, 'saveDiet'])->name('library.save-diet');
     Route::get('/avaliacao-ia', [AiAssessmentController::class, 'index'])->name('ai-assessment.index');
     Route::get('/avaliacao-ia/ultimas-imagens/{student}', [AiAssessmentController::class, 'getLastImages'])->name('ai-assessment.last-images');
+    Route::get('/avaliacao-ia/exames/{student}', [AiAssessmentController::class, 'studentDocuments'])->whereNumber('student')->name('ai-assessment.documents');
     Route::match(['get', 'post'], '/avaliacao-ia/analisar', [AiAssessmentController::class, 'analyze'])->name('ai-assessment.analyze')->middleware('ai.quota:postural');
     Route::match(['get', 'post'], '/avaliacao-ia/analisar-sem-imagens', [AiAssessmentController::class, 'analyzeNoImages'])->name('ai-assessment.analyze-no-images')->middleware('ai.quota:treino');
     Route::post('/avaliacao-ia/salvar', [AiAssessmentController::class, 'store'])->name('ai-assessment.store');

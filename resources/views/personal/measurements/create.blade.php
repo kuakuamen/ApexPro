@@ -335,6 +335,17 @@
                 </div>
             </div>
 
+            <!-- Exames e laudos -->
+            <div class="border-t border-gray-700 pt-6 mb-6" x-data="{ names: [], pick(inp) { const fs = Array.from(inp.files); if (fs.reduce((t, f) => t + f.size, 0) > 15728640) { alert('Os exames passam de 15 MB juntos. Envie menos arquivos aqui e o resto pela aba Exames e laudos do aluno.'); inp.value = ''; this.names = []; return; } this.names = fs.map(f => f.name); } }">
+                <h4 class="text-lg font-medium text-gray-200 mb-1">Exames e laudos médicos (Opcional)</h4>
+                <p class="text-sm text-gray-400 mb-3">Exames, laudos, indicações ou atestados que o aluno trouxe. Ficam guardados no perfil dele, na aba Exames e laudos, e a IA lê quando você fizer a avaliação com IA.</p>
+                <label class="flex items-center gap-3 p-4 border-2 border-dashed border-gray-600 rounded-lg cursor-pointer hover:border-indigo-400 transition-colors bg-gray-800/50">
+                    <span style="font-size:24px;">📎</span>
+                    <span class="text-sm text-gray-200 font-medium" x-text="names.length ? names.join(', ') : 'Escolher PDF ou foto (pode escolher vários, até 20 MB cada)'"></span>
+                    <input type="file" name="exam_files[]" accept="application/pdf,image/*" multiple class="hidden" @change="pick($event.target)">
+                </label>
+            </div>
+
             <h4 class="text-lg font-medium text-gray-200 mb-4 border-b border-gray-700 pb-2">Galeria de Evolução (Opcional)</h4>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
                 <!-- Frente -->

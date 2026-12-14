@@ -813,12 +813,17 @@ class PersonalController extends Controller
             'habits' => 'nullable|string',
             'goal' => 'nullable|string',
             'skip_skinfold_protocol' => 'nullable|boolean',
+            'exam_files' => 'nullable|array|max:6',
+            'exam_files.*' => 'file|max:20480|mimes:pdf,jpg,jpeg,png,webp,heic,heif',
+        ], [
+            'exam_files.*.mimes' => 'Exames: envie em PDF ou foto (JPG, PNG, WEBP ou HEIC).',
+            'exam_files.*.max' => 'Exames: cada arquivo pode ter no máximo 20 MB.',
         ]);
 
         // Adiciona IDs que não vêm do formulário
         $data = $validated;
         $skipSkinfoldProtocol = !empty($data['skip_skinfold_protocol']);
-        unset($data['skip_skinfold_protocol']);
+        unset($data['skip_skinfold_protocol'], $data['exam_files']);
         
         // DEBUG: Log TODOS os valores de dobras
         Log::info('DEBUG COMPLETO: Valores de dobras recebidos', [
@@ -899,6 +904,25 @@ class PersonalController extends Controller
         }
 
         BodyMeasurement::create($data);
+
+        // Exames e laudos enviados junto com a avaliação vão para a aba "Exames e laudos" do aluno
+        foreach ((array) $request->file('exam_files', []) as $file) {
+            if (! $file || ! $file->isValid()) {
+                continue;
+            }
+            $ext = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'bin');
+            \App\Models\StudentDocument::create([
+                'personal_id' => Auth::id(),
+                'student_id' => $student->id,
+                'kind' => 'exame',
+                'title' => mb_substr(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME) ?: 'Exame', 0, 150),
+                'document_date' => $data['date'] ?? null,
+                'path' => $file->storeAs('student-documents/' . Auth::id() . '/' . $student->id, \Illuminate\Support\Str::random(32) . '.' . $ext, \App\Models\StudentDocument::DISK),
+                'original_name' => mb_substr($file->getClientOriginalName(), 0, 250),
+                'mime' => $file->getMimeType(),
+                'size_bytes' => (int) $file->getSize(),
+            ]);
+        }
 
         // Se for requisição AJAX, retornar JSON; senão, redirecionar normalmente
         if ($request->wantsJson() || $request->expectsJson()) {

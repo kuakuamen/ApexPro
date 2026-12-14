@@ -217,6 +217,7 @@ Use exatamente esta estrutura:
 }
 PROMPT;
             $prompt .= $this->trainingVolumeBlock($studentData);
+            $prompt .= $this->medicalDocsBlock($studentData);
             if ($extended) {
                 $prompt .= $this->extendedPostureBlock();
             }
@@ -249,6 +250,8 @@ PROMPT;
                 Log::warning('Nenhuma imagem válida foi processada para o Gemini.');
                 throw new \RuntimeException('Nenhuma imagem válida foi encontrada para análise.');
             }
+            $parts = array_merge($parts, $this->medicalDocParts($studentData));
+
 
             Log::info("Gemini diagnóstico — total_image_bytes: {$totalImageBytes}, total_parts: " . count($parts));
             Log::info('Enviando requisição para Gemini 2.5-flash com ' . (count($parts) - 1) . ' imagem(ns)');
@@ -499,11 +502,13 @@ RETORNE UM JSON ESTRUTURADO com:
 
 Retorne SOMENTE o JSON, sem markdown ou explicações adicionais.";
             $prompt .= $this->trainingVolumeBlock($studentData);
+            $prompt .= $this->medicalDocsBlock($studentData);
+            $docParts = $this->medicalDocParts($studentData);
 
             Log::info('Enviando requisição para Gemini 2.5-flash (sem imagens)');
 
             $response = $this->callWithFallback(
-                fn($client, $model) => $client->generativeModel($model)->generateContent($prompt)
+                fn($client, $model) => $client->generativeModel($model)->generateContent(...array_merge([$prompt], $docParts))
             );
             $textResult = \App\Support\GeminiText::of($response);
             
@@ -547,6 +552,64 @@ Retorne SOMENTE o JSON, sem markdown ou explicações adicionais.";
      * Rotina pedida pelo personal: dias por semana, exercícios por dia (WhatsApp),
      * tempo por treino e local (painel). Sem esses campos o prompt fica como antes.
      */
+    /** Máximo de exames/laudos enviados à IA e de bytes somados (o pedido ao Gemini tem limite). */
+    private const MED_DOCS_MAX = 6;
+    private const MED_DOCS_MAX_BYTES = 14 * 1024 * 1024;
+
+    /** Documentos médicos aceitos: os que existem no disco privado, dentro dos limites. */
+    private function medicalDocs(array $studentData): array
+    {
+        $out = [];
+        $total = 0;
+        foreach (array_slice($studentData['medical_documents'] ?? [], 0, self::MED_DOCS_MAX) as $d) {
+            $mime = (string) ($d['mime'] ?? '');
+            if (! MimeType::tryFrom($mime) || ! Storage::disk('private')->exists($d['path'] ?? '')) {
+                continue;
+            }
+            $size = (int) Storage::disk('private')->size($d['path']);
+            if ($total + $size > self::MED_DOCS_MAX_BYTES) {
+                continue;
+            }
+            $total += $size;
+            $out[] = $d;
+        }
+
+        return $out;
+    }
+
+    /** Texto do prompt que explica os exames e laudos anexados. */
+    private function medicalDocsBlock(array $studentData): string
+    {
+        $docs = $this->medicalDocs($studentData);
+        if (! $docs) {
+            return '';
+        }
+        $lines = [];
+        foreach ($docs as $i => $d) {
+            $lines[] = '- Documento ' . ($i + 1) . ': ' . ($d['kind'] ?? 'Exame') . ' "' . ($d['title'] ?? '') . '"'
+                . (! empty($d['date']) ? ' de ' . $d['date'] : '')
+                . (! empty($d['notes']) ? '. Anotação do personal: ' . $d['notes'] : '');
+        }
+
+        return "\n\nEXAMES, LAUDOS E INDICAÇÕES MÉDICAS DO ALUNO (anexados depois das fotos, na mesma ordem):\n" . implode("\n", $lines) . "\n"
+            . "Leia cada documento. Use o que for relevante para o treino: diagnósticos, lesões, limitações, liberações ou restrições médicas, "
+            . "pressão, glicemia, colesterol, cardiopatias, gestação etc. O treino DEVE respeitar as restrições do médico. "
+            . "Cite nos riscos (risk_factors) e na análise o que veio dos exames, de forma objetiva. "
+            . "Não faça diagnóstico médico novo: se algo no exame preocupar, recomende procurar o médico. "
+            . "Se um documento estiver ilegível ou não for médico, ignore-o.\n";
+    }
+
+    /** Arquivos dos exames para mandar junto ao Gemini (PDF ou imagem). */
+    private function medicalDocParts(array $studentData): array
+    {
+        $parts = [];
+        foreach ($this->medicalDocs($studentData) as $d) {
+            $parts[] = new Blob(mimeType: MimeType::from($d['mime']), data: base64_encode(Storage::disk('private')->get($d['path'])));
+        }
+
+        return $parts;
+    }
+
     private function trainingVolumeBlock(array $studentData): string
     {
         $lines = [];

@@ -136,6 +136,16 @@ class AiAssessmentController extends Controller
     /**
      * Retorna as imagens da última avaliação/medição do aluno para reutilização.
      */
+    /** GET: exames e laudos guardados no perfil do aluno, para marcar na avaliação com IA. */
+    public function studentDocuments(int $student)
+    {
+        abort_unless(ProfessionalStudent::where('professional_id', Auth::id())->where('student_id', $student)->exists(), 403);
+
+        return response()->json(\App\Models\StudentDocument::where('student_id', $student)->where('personal_id', Auth::id())
+            ->latest('id')->limit(20)->get()
+            ->map(fn ($d) => ['id' => $d->id, 'title' => $d->title, 'kind' => $d->kindLabel(), 'date' => $d->document_date?->format('d/m/Y')]));
+    }
+
     public function getLastImages(Request $request, $studentId)
     {
         /** @var \App\Models\User $user */
@@ -319,7 +329,7 @@ class AiAssessmentController extends Controller
         ] + $this->routineRules() + [
             'reuse_extra_indices' => 'nullable|array',
             'reuse_extra_indices.*' => 'nullable|integer|min:0',
-        ]);
+        ] + $this->medicalDocRules());
 
         $student = User::find($request->student_id);
 
@@ -406,7 +416,7 @@ class AiAssessmentController extends Controller
             'notes' => "Objetivo: {$request->goal}. Nível: {$request->experience_level}. " . 
                        // "Profissão: " . ($student->profession ?? 'Não inf.') . ". " . // Removido
                        "Observações do Personal: {$request->additional_notes}"
-        ] + $this->routineData($request);
+        ] + $this->routineData($request) + ['medical_documents' => $this->medicalDocuments($request, $student)];
 
         // Chamar o serviço de IA
         try {
@@ -718,6 +728,50 @@ class AiAssessmentController extends Controller
     /**
      * Gera treino SEM análise de imagens - apenas com dados do aluno
      */
+    /** Exames e laudos na avaliação: os já guardados que o personal marcou e os novos enviados agora. */
+    private function medicalDocRules(): array
+    {
+        return [
+            'doc_ids' => 'nullable|array|max:6',
+            'doc_ids.*' => 'integer',
+            'exam_files' => 'nullable|array|max:4',
+            'exam_files.*' => 'file|max:20480|mimes:pdf,jpg,jpeg,png,webp,heic,heif',
+        ];
+    }
+
+    /** Guarda os exames novos no perfil do aluno e devolve os documentos que vão para a IA. */
+    private function medicalDocuments(Request $request, User $student): array
+    {
+        $docs = \App\Models\StudentDocument::where('student_id', $student->id)->where('personal_id', Auth::id())
+            ->whereIn('id', array_map('intval', (array) $request->input('doc_ids', [])))->get();
+
+        foreach ((array) $request->file('exam_files', []) as $file) {
+            if (! $file || ! $file->isValid()) {
+                continue;
+            }
+            $ext = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'bin');
+            $docs->push(\App\Models\StudentDocument::create([
+                'personal_id' => Auth::id(),
+                'student_id' => $student->id,
+                'kind' => 'exame',
+                'title' => mb_substr(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME) ?: 'Exame', 0, 150),
+                'path' => $file->storeAs('student-documents/' . Auth::id() . '/' . $student->id, \Illuminate\Support\Str::random(32) . '.' . $ext, \App\Models\StudentDocument::DISK),
+                'original_name' => mb_substr($file->getClientOriginalName(), 0, 250),
+                'mime' => $file->getMimeType(),
+                'size_bytes' => (int) $file->getSize(),
+            ]));
+        }
+
+        return $docs->map(fn ($d) => [
+            'path' => $d->path,
+            'mime' => $d->mime,
+            'title' => $d->title,
+            'kind' => $d->kindLabel(),
+            'date' => $d->document_date?->format('d/m/Y'),
+            'notes' => $d->notes,
+        ])->values()->all();
+    }
+
     public function analyzeNoImages(Request $request)
     {
         /** @var \App\Models\User $user */
@@ -737,7 +791,7 @@ class AiAssessmentController extends Controller
             'experience_level' => 'required|string',
             'description' => 'nullable|string',
             'additional_notes' => 'nullable|string',
-        ] + $this->routineRules());
+        ] + $this->routineRules() + $this->medicalDocRules());
 
         // Validar que student_id pertence ao personal autenticado
         $personalId = $user->id;
@@ -778,7 +832,7 @@ class AiAssessmentController extends Controller
             ],
             'notes' => "Objetivo: {$request->goal}. Nível: {$request->experience_level}. " . 
                        "Observações: {$request->additional_notes}"
-        ] + $this->routineData($request);
+        ] + $this->routineData($request) + ['medical_documents' => $this->medicalDocuments($request, $student)];
 
         // Chamar o serviço de IA (sem imagens)
         try {

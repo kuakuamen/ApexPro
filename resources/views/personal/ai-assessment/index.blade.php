@@ -48,6 +48,13 @@
     .ia-step { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
     .ia-step > span { width: 28px; height: 28px; border-radius: 9px; background: var(--ia-grad); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
     .ia-step h2 { font-size: 17px; font-weight: 700; color: #14141c; }
+    .ia-docs { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .ia-doc { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1.5px solid #e2e4ee; border-radius: 12px; cursor: pointer; font-size: 13.5px; }
+    .ia-doc:has(input:checked) { border-color: var(--ia-vio); background: #faf8ff; }
+    .ia-doc input { width: 18px; height: 18px; accent-color: #7c3aed; flex-shrink: 0; }
+    .ia-doc b { font-weight: 700; color: #14141c; } .ia-doc small { color: #77728a; margin-left: auto; white-space: nowrap; }
+    .ia-docs-empty { font-size: 13px; color: #77728a; }
+    .ia-docup { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 2px dashed #ddd6fe; border-radius: 12px; background: #faf8ff; cursor: pointer; font-size: 13.5px; font-weight: 600; color: #4c1d95; }
     .ia-step em { font-style: normal; color: #8b8ba0; font-size: 12.5px; margin-left: auto; text-align: right; }
     .ia-lbl { font-size: 13px; font-weight: 700; margin: 16px 0 8px; color: #2a2a3a; }
     .ia-lbl small { font-weight: 400; color: #8b8ba0; }
@@ -390,6 +397,19 @@
                     </div>
                     <p id="ia-mic-hint" class="ia-mic-hint" hidden>Ouvindo... fale o recado e clique no microfone de novo para parar.</p>
                 </div>
+
+                {{-- 5. Exames e laudos --}}
+                <div class="ia-card">
+                    <div class="ia-step"><span>5</span><h2>Exames e laudos</h2><em>opcional · a IA lê e respeita as restrições do médico</em></div>
+                    <div id="ia-docs" class="ia-docs"><p class="ia-docs-empty">Escolha o aluno para ver os exames guardados no perfil dele.</p></div>
+                    <label class="ia-docup">
+                        <span style="font-size:20px;">📎</span>
+                        <span id="ia-docup-label">Enviar exame ou laudo novo (PDF ou foto)</span>
+                        <input type="file" id="exam_files" name="exam_files[]" accept="application/pdf,image/*" multiple class="sr-only">
+                    </label>
+                    @error('exam_files.*') <p class="ia-docs-empty" style="color:#be123c;margin-top:6px;">{{ $message }}</p> @enderror
+                    <p class="ia-docs-empty" style="margin-top:8px;">Os novos ficam guardados no perfil do aluno, na aba Exames e laudos.</p>
+                </div>
             </div>
 
             <aside class="ia-aside">
@@ -471,6 +491,33 @@
     const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
     const radio = (name) => form.querySelector(`input[name="${name}"]:checked`);
 
+    /* ---------- Exames e laudos do aluno ---------- */
+    const DOCS_URL = @json(route('personal.ai-assessment.documents', ['student' => '__ID__']));
+    const OLD_DOC_IDS = @json(array_map('intval', (array) old('doc_ids', [])));
+    async function loadDocs(id) {
+        const box = $('ia-docs');
+        box.innerHTML = '<p class="ia-docs-empty">Carregando exames...</p>';
+        try {
+            const r = await fetch(DOCS_URL.replace('__ID__', id), { headers: { Accept: 'application/json' } });
+            const list = r.ok ? await r.json() : [];
+            box.innerHTML = list.length ? '' : '<p class="ia-docs-empty">Nenhum exame guardado para este aluno. Se tiver, envie abaixo.</p>';
+            list.forEach((d, i) => {
+                const l = document.createElement('label');
+                l.className = 'ia-doc';
+                l.innerHTML = `<input type="checkbox" name="doc_ids[]" value="${d.id}" ${OLD_DOC_IDS.length ? (OLD_DOC_IDS.includes(d.id) ? 'checked' : '') : (i < 6 ? 'checked' : '')}><span>${esc(d.kind)}: <b>${esc(d.title)}</b></span><small>${esc(d.date || '')}</small>`;
+                box.appendChild(l);
+            });
+        } catch (e) { box.innerHTML = '<p class="ia-docs-empty">Não foi possível carregar os exames agora.</p>'; }
+    }
+    $('exam_files').addEventListener('change', (e) => {
+        if (Array.from(e.target.files).reduce((t, f) => t + f.size, 0) > 15 * 1024 * 1024) {
+            alert('Os exames passam de 15 MB juntos. Envie menos arquivos aqui e o resto pela aba Exames e laudos do aluno.');
+            e.target.value = '';
+        }
+        const n = e.target.files.length;
+        $('ia-docup-label').textContent = n ? (n === 1 ? e.target.files[0].name : n + ' arquivos escolhidos') : 'Enviar exame ou laudo novo (PDF ou foto)';
+    });
+
     /* ---------- Modo com/sem fotos ---------- */
     function mode() { return radio('ia_mode')?.value || 'fotos'; }
     function applyMode() {
@@ -518,6 +565,7 @@
     function pickStudent(id) {
         select.value = id;
         closeMenu();
+        loadDocs(id);
         comboInput.value = '';
         renderStudent();
         loadReuse();
@@ -819,6 +867,7 @@
 
     /* ---------- Início ---------- */
     applyMode();
+    if (select.value) loadDocs(select.value);
     syncChips();
     if (select.value) { renderStudent(); loadReuse(); }
     refresh();
