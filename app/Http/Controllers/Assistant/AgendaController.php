@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Assistant;
 use App\Http\Controllers\Assistant\Concerns\AssistantHelpers;
 use App\Http\Controllers\Controller;
 use App\Models\AgendaEvent;
+use App\Models\WeeklySlot;
 use App\Services\AgendaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -40,7 +41,30 @@ class AgendaController extends Controller
             'from' => $from->format('Y-m-d'),
             'to' => $to->format('Y-m-d'),
             'events' => $events->map->toApi()->values(),
+            // Horários fixos da semana (aba "Horários da semana" da Agenda): repetem toda semana.
+            'fixed_schedule' => $this->fixedSchedule(),
         ]);
+    }
+
+    /** Cronograma fixo do personal, ordenado de segunda a domingo e por hora. */
+    private function fixedSchedule(): array
+    {
+        return WeeklySlot::with('student:id,name')
+            ->where('personal_id', Auth::id())
+            ->orderBy('weekday')->orderBy('start_time')
+            ->get()
+            ->map(fn (WeeklySlot $s) => [
+                'id' => $s->id,
+                'weekday' => $s->weekday,
+                'weekday_label' => WeeklySlot::DAYS[$s->weekday] ?? (string) $s->weekday,
+                'start' => $s->time(),
+                'end' => $s->endTime(),
+                'person' => $s->personLabel(),
+                'student_id' => $s->student_id,
+                'notes' => $s->notes,
+            ])
+            ->values()
+            ->all();
     }
 
     /** POST agenda {"type":"avaliacao","starts_at":"2026-12-08 08:00","student_id":12} (ou "person_name") */

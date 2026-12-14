@@ -6,6 +6,7 @@ use App\Models\AgendaEvent;
 use App\Models\ProfessionalStudent;
 use App\Models\ProfessionalSubscription;
 use App\Models\User;
+use App\Models\WeeklySlot;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -107,6 +108,27 @@ class AgendaTest extends TestCase
             ->assertStatus(422)->assertJsonValidationErrors('student_id');
 
         $this->assertSame(0, AgendaEvent::count());
+    }
+
+    public function test_whatsapp_agenda_lists_fixed_weekly_schedule_only_of_own_personal(): void
+    {
+        $me = $this->personal();
+        $ana = $this->student($me, "Ana Souza", "F");
+        $other = $this->personal("(45) 98888-7777", "Outro");
+        WeeklySlot::create(["personal_id" => $me->id, "person_name" => "Pedro", "weekday" => 3, "start_time" => "18:00", "duration_min" => 60]);
+        WeeklySlot::create(["personal_id" => $me->id, "student_id" => $ana->id, "weekday" => 1, "start_time" => "07:30", "duration_min" => 45, "notes" => "costas"]);
+        WeeklySlot::create(["personal_id" => $other->id, "person_name" => "Alheio", "weekday" => 1, "start_time" => "06:00"]);
+
+        $this->api()->getJson("/api/assistant/agenda")->assertOk()
+            ->assertJsonCount(2, "fixed_schedule")
+            ->assertJsonPath("fixed_schedule.0.weekday_label", "Segunda")
+            ->assertJsonPath("fixed_schedule.0.start", "07:30")
+            ->assertJsonPath("fixed_schedule.0.end", "08:15")
+            ->assertJsonPath("fixed_schedule.0.person", "Ana Souza")
+            ->assertJsonPath("fixed_schedule.0.notes", "costas")
+            ->assertJsonPath("fixed_schedule.1.weekday_label", "Quarta")
+            ->assertJsonPath("fixed_schedule.1.person", "Pedro")
+            ->assertJsonMissing(["person" => "Alheio"]);
     }
 
     public function test_cannot_touch_another_personals_event(): void
