@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Agenda do personal pelo WhatsApp:
@@ -46,6 +47,120 @@ class AgendaController extends Controller
         ]);
     }
 
+    /**
+     * POST agenda/slots/change — muda o cronograma fixo numa tacada só (tudo ou nada):
+     * {"remove_ids":[12,13], "add":[{"student_id":5,"weekdays":[3,5],"time":"18:00","duration_min":60}]}
+     * Serve para mover ("Maria de ter/qui 15h para qua/sex 18h"), trocar ("tira a Gabi e põe a Fernanda"),
+     * só incluir ou só tirar. Em "add" use student_id (aluno cadastrado) ou person_name (sem cadastro).
+     */
+    public function changeSlots(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'remove_ids' => ['nullable', 'array', 'max:50'],
+            'remove_ids.*' => ['integer'],
+            'add' => ['nullable', 'array', 'max:20'],
+            'add.*.student_id' => ['nullable', 'integer'],
+            'add.*.person_name' => ['nullable', 'string', 'max:120'],
+            'add.*.weekdays' => ['required', 'array', 'min:1', 'max:7'],
+            'add.*.weekdays.*' => ['integer', 'between:1,7'],
+            'add.*.time' => ['required', 'date_format:H:i'],
+            'add.*.duration_min' => ['nullable', 'integer', 'min:15', 'max:300'],
+            'add.*.notes' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $removeIds = array_values(array_unique(array_map('intval', $data['remove_ids'] ?? [])));
+        $adds = $data['add'] ?? [];
+
+        if (! $removeIds && ! $adds) {
+            return $this->fail('nothing_to_change', 'Diga quais horários tirar (remove_ids) e/ou quais incluir (add).');
+        }
+
+        $toRemove = WeeklySlot::with('student:id,name')->where('personal_id', Auth::id())->whereIn('id', $removeIds)->get();
+        if ($toRemove->count() !== count($removeIds)) {
+            return $this->fail('slot_not_found', 'Algum horário fixo não foi encontrado. Consulte GET agenda (fixed_schedule) de novo.', 404, [
+                'missing_ids' => array_values(array_diff($removeIds, $toRemove->pluck('id')->all())),
+            ]);
+        }
+
+        foreach ($adds as $i => $a) {
+            if (empty($a['student_id']) && trim((string) ($a['person_name'] ?? '')) === '') {
+                return $this->fail('person_required', 'Em add[' . $i . '] informe student_id (aluno cadastrado) ou person_name.');
+            }
+            if (! empty($a['student_id'])) {
+                $this->ownStudent($a['student_id']);
+            }
+        }
+
+        $removed = $toRemove->map(fn (WeeklySlot $s) => $this->slotApi($s))->values()->all();
+        $added = [];
+        $skipped = [];
+
+        DB::transaction(function () use ($toRemove, $adds, &$added, &$skipped) {
+            $toRemove->each->delete();
+
+            foreach ($adds as $a) {
+                $studentId = ! empty($a['student_id']) ? (int) $a['student_id'] : null;
+                $name = $studentId ? null : trim((string) $a['person_name']);
+
+                foreach (array_unique(array_map('intval', $a['weekdays'])) as $day) {
+                    $exists = WeeklySlot::where('personal_id', Auth::id())
+                        ->where('weekday', $day)->whereIn('start_time', [$a['time'], $a['time'] . ':00'])
+                        ->when($studentId, fn ($q) => $q->where('student_id', $studentId),
+                            fn ($q) => $q->whereNull('student_id')->where('person_name', $name))
+                        ->exists();
+                    if ($exists) {
+                        $skipped[] = ['weekday_label' => WeeklySlot::DAYS[$day], 'start' => $a['time'], 'reason' => 'already_there'];
+                        continue;
+                    }
+
+                    $slot = WeeklySlot::create([
+                        'personal_id' => Auth::id(),
+                        'student_id' => $studentId,
+                        'person_name' => $name,
+                        'weekday' => $day,
+                        'start_time' => $a['time'],
+                        'duration_min' => $a['duration_min'] ?? 60,
+                        'notes' => $a['notes'] ?? null,
+                    ]);
+                    $added[] = $this->slotApi($slot->load('student:id,name'));
+                }
+            }
+        });
+
+        // Quem mais já está no mesmo dia e hora dos horários novos (só aviso; o personal pode atender em grupo).
+        $sameTime = [];
+        foreach ($added as $n) {
+            $others = WeeklySlot::with('student:id,name')->where('personal_id', Auth::id())
+                ->where('weekday', $n['weekday'])->whereIn('start_time', [$n['start'], $n['start'] . ':00'])
+                ->where('id', '!=', $n['id'])->get();
+            foreach ($others as $o) {
+                $sameTime[] = ['weekday_label' => $n['weekday_label'], 'start' => $n['start'], 'person' => $o->personLabel()];
+            }
+        }
+
+        return $this->ok([
+            'removed' => $removed,
+            'added' => $added,
+            'skipped' => $skipped,
+            'same_time_as' => $sameTime,
+            'fixed_schedule' => $this->fixedSchedule(),
+        ]);
+    }
+
+    private function slotApi(WeeklySlot $s): array
+    {
+        return [
+            'id' => $s->id,
+            'weekday' => $s->weekday,
+            'weekday_label' => WeeklySlot::DAYS[$s->weekday] ?? (string) $s->weekday,
+            'start' => $s->time(),
+            'end' => $s->endTime(),
+            'person' => $s->personLabel(),
+            'student_id' => $s->student_id,
+            'notes' => $s->notes,
+        ];
+    }
+
     /** Cronograma fixo do personal, ordenado de segunda a domingo e por hora. */
     private function fixedSchedule(): array
     {
@@ -53,16 +168,7 @@ class AgendaController extends Controller
             ->where('personal_id', Auth::id())
             ->orderBy('weekday')->orderBy('start_time')
             ->get()
-            ->map(fn (WeeklySlot $s) => [
-                'id' => $s->id,
-                'weekday' => $s->weekday,
-                'weekday_label' => WeeklySlot::DAYS[$s->weekday] ?? (string) $s->weekday,
-                'start' => $s->time(),
-                'end' => $s->endTime(),
-                'person' => $s->personLabel(),
-                'student_id' => $s->student_id,
-                'notes' => $s->notes,
-            ])
+            ->map(fn (WeeklySlot $s) => $this->slotApi($s))
             ->values()
             ->all();
     }

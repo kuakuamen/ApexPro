@@ -131,6 +131,69 @@ class AgendaTest extends TestCase
             ->assertJsonMissing(["person" => "Alheio"]);
     }
 
+    public function test_whatsapp_moves_student_to_other_days_and_times(): void
+    {
+        $me = $this->personal();
+        $maria = $this->student($me, "Maria Lima", "F");
+        $ter = WeeklySlot::create(["personal_id" => $me->id, "student_id" => $maria->id, "weekday" => 2, "start_time" => "15:00", "duration_min" => 60]);
+        $qui = WeeklySlot::create(["personal_id" => $me->id, "student_id" => $maria->id, "weekday" => 4, "start_time" => "15:00", "duration_min" => 60]);
+        WeeklySlot::create(["personal_id" => $me->id, "person_name" => "Pedro", "weekday" => 3, "start_time" => "18:00"]);
+
+        $this->api()->postJson("/api/assistant/agenda/slots/change", [
+            "remove_ids" => [$ter->id, $qui->id],
+            "add" => [["student_id" => $maria->id, "weekdays" => [3, 5], "time" => "18:00"]],
+        ])->assertOk()
+            ->assertJsonCount(2, "removed")->assertJsonCount(2, "added")
+            ->assertJsonPath("added.0.weekday_label", "Quarta")->assertJsonPath("added.1.weekday_label", "Sexta")
+            ->assertJsonPath("added.0.person", "Maria Lima")
+            ->assertJsonPath("same_time_as.0.person", "Pedro")
+            ->assertJsonCount(3, "fixed_schedule");
+
+        $this->assertSame([3, 5], WeeklySlot::where("student_id", $maria->id)->orderBy("weekday")->pluck("weekday")->all());
+    }
+
+    public function test_whatsapp_swaps_person_and_skips_duplicates(): void
+    {
+        $me = $this->personal();
+        $seg = WeeklySlot::create(["personal_id" => $me->id, "person_name" => "Gabi", "weekday" => 1, "start_time" => "14:00"]);
+        $qua = WeeklySlot::create(["personal_id" => $me->id, "person_name" => "Gabi", "weekday" => 3, "start_time" => "14:00"]);
+        WeeklySlot::create(["personal_id" => $me->id, "person_name" => "Fernanda", "weekday" => 3, "start_time" => "14:00"]);
+
+        $this->api()->postJson("/api/assistant/agenda/slots/change", [
+            "remove_ids" => [$seg->id, $qua->id],
+            "add" => [["person_name" => "Fernanda", "weekdays" => [1, 3], "time" => "14:00"]],
+        ])->assertOk()->assertJsonCount(1, "added")->assertJsonCount(1, "skipped")
+            ->assertJsonPath("skipped.0.reason", "already_there");
+
+        $this->assertSame(0, WeeklySlot::where("person_name", "Gabi")->count());
+        $this->assertSame(2, WeeklySlot::where("person_name", "Fernanda")->count());
+    }
+
+    public function test_slot_change_is_all_or_nothing_and_never_touches_other_personal(): void
+    {
+        $me = $this->personal();
+        $other = $this->personal("(45) 98888-7777", "Outro");
+        $theirStudent = $this->student($other, "Aluno Alheio");
+        $mine = WeeklySlot::create(["personal_id" => $me->id, "person_name" => "Gabi", "weekday" => 1, "start_time" => "14:00"]);
+        $theirs = WeeklySlot::create(["personal_id" => $other->id, "person_name" => "X", "weekday" => 1, "start_time" => "06:00"]);
+
+        // horário de outro personal: nada é apagado
+        $this->api()->postJson("/api/assistant/agenda/slots/change", ["remove_ids" => [$mine->id, $theirs->id]])
+            ->assertNotFound()->assertJsonPath("error", "slot_not_found")->assertJsonPath("missing_ids.0", $theirs->id);
+        // aluno de outro personal
+        $this->api()->postJson("/api/assistant/agenda/slots/change", [
+            "remove_ids" => [$mine->id], "add" => [["student_id" => $theirStudent->id, "weekdays" => [1], "time" => "14:00"]],
+        ])->assertNotFound()->assertJsonPath("error", "student_not_found");
+        // sem nada / sem pessoa / hora inválida
+        $this->api()->postJson("/api/assistant/agenda/slots/change", [])->assertStatus(422)->assertJsonPath("error", "nothing_to_change");
+        $this->api()->postJson("/api/assistant/agenda/slots/change", ["add" => [["weekdays" => [1], "time" => "14:00"]]])
+            ->assertStatus(422)->assertJsonPath("error", "person_required");
+        $this->api()->postJson("/api/assistant/agenda/slots/change", ["add" => [["person_name" => "A", "weekdays" => [9], "time" => "25:00"]]])
+            ->assertStatus(422);
+
+        $this->assertSame(2, WeeklySlot::count());
+    }
+
     public function test_cannot_touch_another_personals_event(): void
     {
         $this->personal();
