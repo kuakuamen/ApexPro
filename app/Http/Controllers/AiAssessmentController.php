@@ -568,6 +568,11 @@ class AiAssessmentController extends Controller
                 ->withInput();
         }
 
+        // Ajuste pelo personal não pode perder as restrições médicas da análise original
+        if (empty($analysisResult['medical_restrictions']) && ! empty($previousAnalysis['medical_restrictions'])) {
+            $analysisResult['medical_restrictions'] = $previousAnalysis['medical_restrictions'];
+        }
+
         // Atualizar sessão
         session(['last_analysis_result' => $analysisResult]);
 

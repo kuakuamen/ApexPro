@@ -36,6 +36,8 @@ class AiMedicalDocsTest extends TestCase
         $this->assertStringContainsString('Hemograma', $text);
         $this->assertStringNotContainsString('Sumiu', $text);
         $this->assertStringContainsString('respeitar as restrições do médico', $text);
+        $this->assertStringContainsString('medical_restrictions', $text);
+        $this->assertStringContainsString('RESTRIÇÃO MÉDICA:', $text);
 
         $parts = $this->priv('medicalDocParts', $data);
         $this->assertCount(2, $parts);

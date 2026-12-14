@@ -92,6 +92,38 @@ class AiAssessmentFlowTest extends TestCase
             ->assertSee('name="workout_name"', false);
     }
 
+    public function test_review_shows_medical_restrictions_and_flagged_exercises(): void
+    {
+        [$p, $s] = $this->setupPersonal();
+        $result = $this->analysis();
+        $result['posture_analysis'] = ['general_assessment' => 'Ok.'];
+        $result['medical_restrictions'] = [['restriction' => 'Agachamento com no máximo 90° de flexão do joelho', 'source' => 'Laudo do ortopedista'], ['restriction' => '', 'source' => 'x']];
+        $result['workout_recommendation']['days'][0]['exercises'][] = ['name' => 'Agachamento no Smith', 'sets' => 3, 'reps' => '10', 'rest' => 60, 'notes' => 'RESTRIÇÃO MÉDICA: descer no máximo até 90° de joelho'];
+
+        $this->mock(AiAnalysisService::class, fn ($mock) => $mock->shouldReceive('generateWorkoutWithoutImages')->once()->andReturn($result));
+
+        $this->actingAs($p)->post(route('personal.ai-assessment.analyze-no-images'), [
+            'student_id' => $s->id, 'goal' => 'Hipertrofia', 'experience_level' => 'Iniciante',
+        ])->assertOk()
+            ->assertSee('Restrições médicas')
+            ->assertSee('Agachamento com no máximo 90° de flexão do joelho')
+            ->assertSee('Laudo do ortopedista')
+            ->assertSee('Exercícios ajustados pela IA (1)')
+            ->assertSee('RESTRIÇÃO MÉDICA: descer no máximo até 90° de joelho')
+            ->assertDontSee('A IA não marcou nenhum exercício');
+    }
+
+    public function test_review_without_restrictions_has_no_medical_box(): void
+    {
+        [$p, $s] = $this->setupPersonal();
+        $result = $this->analysis();
+        $this->mock(AiAnalysisService::class, fn ($mock) => $mock->shouldReceive('generateWorkoutWithoutImages')->once()->andReturn($result));
+
+        $this->actingAs($p)->post(route('personal.ai-assessment.analyze-no-images'), [
+            'student_id' => $s->id, 'goal' => 'Hipertrofia', 'experience_level' => 'Iniciante',
+        ])->assertOk()->assertDontSee('Restrições médicas');
+    }
+
     public function test_posture_report_reads_severity_type_and_order(): void
     {
         $cards = PostureReport::cards($this->analysis());

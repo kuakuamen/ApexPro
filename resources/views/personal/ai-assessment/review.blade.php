@@ -48,6 +48,17 @@
         $aiSessions = [['name' => 'Treino A', 'exercises' => []]];
     }
 
+    // Restrições médicas lidas nos exames/laudos + exercícios que a IA marcou com o limite
+    $medRestrictions = \App\Services\AiAnalysisService::medicalRestrictions($analysis);
+    $medFlagged = [];
+    foreach ($aiSessions as $sess) {
+        foreach ($sess['exercises'] as $ex) {
+            if (mb_stripos($ex['observation'], 'restrição médica') !== false || mb_stripos($ex['observation'], 'restricao medica') !== false) {
+                $medFlagged[] = ['session' => $sess['name'], 'name' => $ex['name'], 'note' => $ex['observation']];
+            }
+        }
+    }
+
     $aiReview = [
         'action' => route('personal.ai-assessment.store'),
         'pdf_action' => route('personal.ai-assessment.pdf'),
@@ -168,6 +179,44 @@
 
     @if($errors->any())
         <div class="rv-card" style="border-color:#fecdd3;background:#fff1f2;color:#9f1239;font-size:14px;">{{ $errors->first() }}</div>
+    @endif
+
+    @if(count($medRestrictions))
+        <div class="rv-card rv-med">
+            <div class="rv-med-h"><span>🩺</span><div><b>Restrições médicas</b><small>Lidas nos exames e laudos do aluno. Confira se o treino abaixo respeita cada uma antes de aprovar.</small></div></div>
+            <ul class="rv-med-list">
+                @foreach($medRestrictions as $r)
+                    <li><b>{{ $r['restriction'] }}</b>@if($r['source'])<small>{{ $r['source'] }}</small>@endif</li>
+                @endforeach
+            </ul>
+            @if(count($medFlagged))
+                <div class="rv-med-sub">Exercícios ajustados pela IA ({{ count($medFlagged) }})</div>
+                <ul class="rv-med-ex">
+                    @foreach($medFlagged as $fx)
+                        <li><b>{{ $fx['name'] }}</b> <small>{{ $fx['session'] }}</small><span>{{ $fx['note'] }}</span></li>
+                    @endforeach
+                </ul>
+            @else
+                <div class="rv-med-sub warn">A IA não marcou nenhum exercício com o limite. Revise o treino com atenção.</div>
+            @endif
+        </div>
+        <style>
+            .rv-med { border: 1.5px solid #fecdd3 !important; background: linear-gradient(180deg, #fff1f2, #fff) !important; }
+            .rv-med-h { display: flex; gap: 12px; align-items: flex-start; }
+            .rv-med-h > span { width: 40px; height: 40px; border-radius: 12px; background: #ffe4e6; display: grid; place-items: center; font-size: 20px; flex-shrink: 0; }
+            .rv-med-h b { display: block; font-size: 17px; font-weight: 800; color: #9f1239; }
+            .rv-med-h small { display: block; font-size: 13px; color: #6b6b80; margin-top: 2px; }
+            .rv-med-list { margin: 14px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+            .rv-med-list li { padding: 10px 12px; border-radius: 12px; background: #fff; border: 1px solid #fecdd3; font-size: 14px; color: #14141c; }
+            .rv-med-list li::before { content: '⚠️ '; }
+            .rv-med-list small { display: block; font-size: 12px; color: #77728a; margin-top: 2px; }
+            .rv-med-sub { margin-top: 14px; font-size: 12.5px; font-weight: 800; color: #9f1239; text-transform: uppercase; letter-spacing: .04em; }
+            .rv-med-sub.warn { text-transform: none; letter-spacing: 0; font-size: 13.5px; padding: 10px 12px; border-radius: 12px; background: #fff7ed; color: #9a3412; border: 1px solid #fed7aa; }
+            .rv-med-ex { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+            .rv-med-ex li { font-size: 13.5px; color: #14141c; }
+            .rv-med-ex small { color: #77728a; margin-left: 4px; }
+            .rv-med-ex span { display: block; color: #9f1239; font-size: 13px; }
+        </style>
     @endif
 
     @if($withRegions)

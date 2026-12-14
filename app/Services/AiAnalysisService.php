@@ -344,6 +344,7 @@ TAREFA
 4. Nos campos de posture_analysis, mantenha descricao detalhada no formato:
    "Severidade: ... Evidencias visuais: ... Impacto funcional: ... Prioridade de correcao: ..."
 5. {$exerciseRestriction}
+6. Se a analise anterior tiver "medical_restrictions", mantenha esse campo e continue respeitando cada restricao medica: nenhum exercicio novo pode contrariar uma delas, e todo exercicio afetado leva em "notes" o limite comecando com "RESTRIÇÃO MÉDICA:". O feedback do personal nao anula restricao medica.
 
 Retorne APENAS o JSON valido atualizado, sem markdown.
 PROMPT;
@@ -596,7 +597,27 @@ Retorne SOMENTE o JSON, sem markdown ou explicações adicionais.";
             . "pressão, glicemia, colesterol, cardiopatias, gestação etc. O treino DEVE respeitar as restrições do médico. "
             . "Cite nos riscos (risk_factors) e na análise o que veio dos exames, de forma objetiva. "
             . "Não faça diagnóstico médico novo: se algo no exame preocupar, recomende procurar o médico. "
-            . "Se um documento estiver ilegível ou não for médico, ignore-o.\n";
+            . "Se um documento estiver ilegível ou não for médico, ignore-o.\n\n"
+            . "RESTRIÇÕES MÉDICAS (OBRIGATÓRIO):\n"
+            . "1. Inclua no JSON o campo extra \"medical_restrictions\": lista de objetos {\"restriction\": \"a restrição em uma frase curta, fiel ao documento\", \"source\": \"nome do documento\"}. "
+            . "Ex.: {\"restriction\": \"Agachamento com no máximo 90° de flexão do joelho\", \"source\": \"Laudo do ortopedista\"}. Sem restrição nos documentos: \"medical_restrictions\": [].\n"
+            . "2. Nunca prescreva movimento, carga, amplitude ou intensidade que contrarie uma restrição.\n"
+            . "3. Para CADA exercício afetado por uma restrição: troque por um exercício seguro OU mantenha e escreva em \"notes\" o limite exato, "
+            . "começando com \"RESTRIÇÃO MÉDICA:\" (ex.: \"RESTRIÇÃO MÉDICA: descer no máximo até 90° de joelho\"). Não deixe exercício afetado sem essa observação.\n";
+    }
+
+    /** Lista limpa das restrições médicas que a IA encontrou (para o quadro da revisão). */
+    public static function medicalRestrictions(array $analysis): array
+    {
+        $out = [];
+        foreach ((array) ($analysis['medical_restrictions'] ?? []) as $r) {
+            $text = trim((string) (is_array($r) ? ($r['restriction'] ?? '') : $r));
+            if ($text !== '') {
+                $out[] = ['restriction' => mb_substr($text, 0, 300), 'source' => is_array($r) ? mb_substr(trim((string) ($r['source'] ?? '')), 0, 150) : ''];
+            }
+        }
+
+        return array_slice($out, 0, 15);
     }
 
     /** Arquivos dos exames para mandar junto ao Gemini (PDF ou imagem). */
