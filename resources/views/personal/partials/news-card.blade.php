@@ -8,7 +8,7 @@
             'text' => 'Grave o exercício no celular (até 30 segundos) e envie em Biblioteca › Meus vídeos. Nos treinos novos, o seu vídeo entra sozinho no lugar do GIF.',
             'cta' => 'Ver Meus vídeos',
             'url' => route('personal.videos.index'),
-            'img' => asset('img/novidades/meus-videos-app.jpg') . '?v=1', // print real da tela do aluno
+            'img' => asset('img/novidades/meus-videos-app.jpg') . '?v=2', // print real da tela do aluno
         ],
     ];
 @endphp
