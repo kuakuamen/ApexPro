@@ -55,7 +55,17 @@
     .cmp-ib:hover { border-color: #c4b5fd; }
     .cmp-sync { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #3b3b4f; cursor: pointer; user-select: none; }
     .cmp-sync input { accent-color: #8b5cf6; width: 16px; height: 16px; }
-    .cmp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 760px; margin: 0 auto; }
+    .cmp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 760px; margin: 0 auto; }
+    .cmp-grid > * { min-width: 0; }
+    /* Celular em pé: as duas fotos lado a lado; zoom de cada foto vira só − e + (pinça e arrastar continuam) */
+    @media (max-width: 640px) {
+        .cmp-grid { gap: 8px; }
+        .cmp-zoom-side { gap: 6px; }
+        .cmp-zoom-side input[type=range], .cmp-zoom-side b { display: none; }
+        .cmp-zoom-side .cmp-ib { width: 30px; height: 30px; }
+        .cmp-pane { border-radius: 12px; }
+        .cmp-tag { left: 6px; top: 6px; padding: 3px 7px; font-size: 10.5px; }
+    }
     .cmp-stats { max-width: 760px; margin-left: auto; margin-right: auto; }
     .cmp-pane { position: relative; aspect-ratio: 3 / 4; border-radius: 16px; overflow: hidden; background: #0f0f17; touch-action: none; cursor: grab; user-select: none; }
     .cmp-pane.drag { cursor: grabbing; }
