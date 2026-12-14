@@ -2,6 +2,20 @@
 @php
     $news = [
         [
+            'id' => 'assessor-2026-12',
+            'tag' => 'Novidade',
+            'title' => 'Seu assessor Apex no WhatsApp',
+            'text' => 'Cadastre alunos, lance avaliações, monte treinos e dietas com IA, dê baixa em pagamentos e marque a agenda só mandando mensagem. Ele ainda te lembra dos compromissos 1 hora antes.',
+            'cta' => 'Ver o que ele faz',
+            'url' => route('personal.assessor'),
+            'chat' => [
+                ['me', 'O Rafael pagou R$ 250 no Pix, dá baixa'],
+                ['apex', 'Pronto! Baixa de R$ 250,00 do Rafael ✅ Acesso liberado.'],
+                ['me', 'Monta um treino 3x na semana pra Bia'],
+                ['apex', 'Montei o rascunho com 3 dias 💪 Quer ver antes de aprovar?'],
+            ],
+        ],
+        [
             'id' => 'meus-videos-2026-12',
             'tag' => 'Novidade',
             'title' => 'Seus próprios vídeos nos treinos dos alunos',
@@ -22,6 +36,13 @@
     .nw-tag { position: absolute; top: 18px; left: 18px; z-index: 1; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #fff; padding: 6px 12px; border-radius: 999px; background: linear-gradient(135deg, #22d3ee, #6366f1 50%, #a855f7); }
     .nw-phone { position: absolute; z-index: 1; left: 50%; top: 34px; width: 190px; margin-left: -95px; border-radius: 30px 30px 0 0; background: #0b0b12; border: 6px solid #22203a; border-bottom: 0; padding: 0; overflow: hidden; box-shadow: 0 24px 60px rgba(0, 0, 0, .5); transform: rotate(-4deg); transform-origin: bottom center; }
     .nw-phone img { display: block; width: 100%; height: auto; }
+    .nw-chat { background: #efeae2; padding: 0 0 14px; min-height: 260px; display: flex; flex-direction: column; gap: 6px; }
+    .nw-chat-top { display: flex; align-items: center; gap: 7px; background: #0b0b12; color: #fff; padding: 9px 10px; font-size: 11.5px; font-weight: 800; }
+    .nw-chat-top i { width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg, #22d3ee, #6366f1 50%, #a855f7); display: grid; place-items: center; font-style: normal; font-size: 11px; }
+    .nw-chat-top small { display: block; font-weight: 600; font-size: 9.5px; color: #22c55e; }
+    .nw-b { max-width: 84%; font-size: 10.5px; line-height: 1.35; padding: 6px 8px; border-radius: 9px; color: #111b21; box-shadow: 0 1px 1px rgba(0, 0, 0, .08); margin: 0 8px; }
+    .nw-b.me { align-self: flex-end; background: #d9fdd3; border-top-right-radius: 2px; }
+    .nw-b.apex { align-self: flex-start; background: #fff; border-top-left-radius: 2px; }
     .nw-body { padding: 30px 30px 24px; display: flex; flex-direction: column; gap: 10px; }
     .nw-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #6366f1; }
     .nw-title { font-size: clamp(20px, 2.2vw, 26px); font-weight: 900; line-height: 1.15; color: #0b0b12; letter-spacing: -.01em; }
@@ -42,7 +63,15 @@
                 <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="2.2" d="M6 6l12 12M18 6L6 18"/></svg></button></div>
             <div class="nw-art">
                 <span class="nw-tag" x-text="cur().tag"></span>
-                <div class="nw-phone"><img :src="cur().img" alt="Tela do treino do aluno no ApexPro com o vídeo do personal" loading="lazy"></div>
+                <div class="nw-phone">
+                    <template x-if="cur().img"><img :src="cur().img" alt="Tela do app do ApexPro" loading="lazy"></template>
+                    <template x-if="cur().chat">
+                        <div class="nw-chat">
+                            <div class="nw-chat-top"><i>A</i><span>Assessor Apex<small>online</small></span></div>
+                            <template x-for="(m, k) in cur().chat" :key="k"><div class="nw-b" :class="m[0]" x-text="m[1]"></div></template>
+                        </div>
+                    </template>
+                </div>
             </div>
             <div class="nw-body">
                 <span class="nw-eyebrow">Novidades do ApexPro</span>
