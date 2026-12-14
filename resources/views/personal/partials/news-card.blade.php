@@ -8,7 +8,7 @@
             'text' => 'Grave o exercício no celular (até 30 segundos) e envie em Biblioteca › Meus vídeos. Nos treinos novos, o seu vídeo entra sozinho no lugar do GIF.',
             'cta' => 'Ver Meus vídeos',
             'url' => route('personal.videos.index'),
-            'art' => 'video',
+            'img' => asset('img/novidades/meus-videos-app.jpg') . '?v=1', // print real da tela do aluno
         ],
     ];
 @endphp
@@ -20,13 +20,8 @@
     .nw-art { position: relative; min-height: 260px; background: radial-gradient(120% 90% at 20% 10%, #3b2a8a 0%, #14112a 55%, #0b0b12 100%); display: flex; align-items: center; justify-content: center; overflow: hidden; }
     .nw-art::after { content: ''; position: absolute; width: 320px; height: 320px; border-radius: 50%; right: -90px; bottom: -140px; background: radial-gradient(circle, rgba(34, 211, 238, .35), transparent 65%); }
     .nw-tag { position: absolute; top: 18px; left: 18px; z-index: 1; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #fff; padding: 6px 12px; border-radius: 999px; background: linear-gradient(135deg, #22d3ee, #6366f1 50%, #a855f7); }
-    .nw-phone { position: relative; z-index: 1; width: 150px; height: 226px; margin-top: 22px; border-radius: 26px; background: #0b0b12; border: 4px solid #2a2740; padding: 10px 9px; display: flex; flex-direction: column; gap: 7px; box-shadow: 0 24px 60px rgba(0, 0, 0, .45); transform: rotate(-4deg); }
-    .nw-notch { width: 46px; height: 7px; border-radius: 6px; background: #2a2740; align-self: center; }
-    .nw-vid { flex: 1; border-radius: 14px; background: linear-gradient(135deg, #22d3ee, #6366f1 55%, #a855f7); display: flex; align-items: center; justify-content: center; position: relative; }
-    .nw-play { width: 40px; height: 40px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; color: #6366f1; }
-    .nw-mine { position: absolute; left: 7px; bottom: 7px; font-size: 10px; font-weight: 800; color: #4c1d95; background: #fff; padding: 2px 8px; border-radius: 999px; }
-    .nw-ex { font-size: 12px; font-weight: 800; color: #fff; }
-    .nw-sub { font-size: 11px; color: #9a9ab0; }
+    .nw-phone { position: absolute; z-index: 1; left: 50%; top: 34px; width: 190px; margin-left: -95px; border-radius: 30px 30px 0 0; background: #0b0b12; border: 6px solid #22203a; border-bottom: 0; padding: 0; overflow: hidden; box-shadow: 0 24px 60px rgba(0, 0, 0, .5); transform: rotate(-4deg); transform-origin: bottom center; }
+    .nw-phone img { display: block; width: 100%; height: auto; }
     .nw-body { padding: 30px 30px 24px; display: flex; flex-direction: column; gap: 10px; }
     .nw-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #6366f1; }
     .nw-title { font-size: clamp(20px, 2.2vw, 26px); font-weight: 900; line-height: 1.15; color: #0b0b12; letter-spacing: -.01em; }
@@ -47,12 +42,7 @@
                 <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="2.2" d="M6 6l12 12M18 6L6 18"/></svg></button></div>
             <div class="nw-art">
                 <span class="nw-tag" x-text="cur().tag"></span>
-                <div class="nw-phone">
-                    <span class="nw-notch"></span>
-                    <div class="nw-vid"><span class="nw-play"><svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span><span class="nw-mine">Seu vídeo</span></div>
-                    <span class="nw-ex">Supino reto</span>
-                    <span class="nw-sub">4 × 10 · descanso 60s</span>
-                </div>
+                <div class="nw-phone"><img :src="cur().img" alt="Tela do treino do aluno no ApexPro com o vídeo do personal" loading="lazy"></div>
             </div>
             <div class="nw-body">
                 <span class="nw-eyebrow">Novidades do ApexPro</span>

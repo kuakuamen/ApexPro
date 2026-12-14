@@ -100,10 +100,13 @@ class PersonalController extends Controller
             ->take(5)
             ->values();
 
-        // Pagamentos atrasados: mesma regra da aba "Atrasados" do financeiro
+        // Pagamentos atrasados: mesma regra da aba "Atrasados" do financeiro, sem os alunos que já
+        // passaram para Inativos (5 dias ou mais sem pagar). Esses já contam em "inativos".
         $overduePayments = \App\Models\Payment::where('personal_id', $user->id)
             ->where(fn ($q) => $q->where('status', 'overdue')
-                ->orWhere(fn ($q2) => $q2->where('status', 'pending')->where('due_date', '<', now()->startOfDay())));
+                ->orWhere(fn ($q2) => $q2->where('status', 'pending')->where('due_date', '<', now()->startOfDay())))
+            ->where(fn ($q) => $q->whereNull('student_plan_id')
+                ->orWhereNotIn('student_plan_id', \App\Models\StudentPlan::where('personal_id', $user->id)->inactiveByPayment()->select('id')));
         $overduePaymentsCount = (clone $overduePayments)->count();
         $overduePaymentsTotal = (float) (clone $overduePayments)->sum('amount');
 
