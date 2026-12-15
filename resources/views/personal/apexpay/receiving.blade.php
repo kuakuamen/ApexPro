@@ -29,6 +29,7 @@
     .rc h2 { font-size: 16.5px; font-weight: 700; margin-bottom: 4px; }
     .rc-mute { color: var(--mute); font-size: 13.5px; line-height: 1.5; }
     .rc-test { background: #fffbeb; border: 1px solid #fde68a; color: #854d0e; border-radius: 12px; padding: 10px 14px; font-size: 13.5px; margin-bottom: 16px; }
+    .rc-fail { background: #fff1f2; border: 1px solid #fecdd3; color: #9f1239; border-radius: 12px; padding: 12px 16px; font-size: 14px; line-height: 1.5; margin-top: 14px; max-width: 760px; }
     .rc-card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; margin-top: 14px; max-width: 760px; }
     .rc-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid #f3f3f8; }
     .rc-row:first-of-type { margin-top: 8px; }
@@ -58,6 +59,11 @@
     <h1>Receber pelo app</h1>
     <p class="rc-mute">Seus alunos pagam no cartão ou no Pix, e a baixa da mensalidade entra sozinha.</p>
 
+    {{-- Fica na tela até a próxima tentativa: o aviso do canto some sozinho --}}
+    @if(session('error') || $errors->any())
+        <div class="rc-fail" role="alert"><b>Sua conta ainda não foi aberta.</b> {{ session('error') ?: ($errors->first('email') ?: 'Confira os campos marcados abaixo.') }}</div>
+    @endif
+
     @if($account?->account_id)
         <div class="rc-card">
             @if($account->status === 'approved')
@@ -79,6 +85,12 @@
         </div>
     @endif
 
+    @if($account?->isMain())
+    <div class="rc-card">
+        <h2>Conta principal do Apex</h2>
+        <p class="rc-mute">Os pagamentos dos seus alunos caem na conta do Asaas ligada ao Apex. Como a conta é a mesma, sai só a taxa do Asaas.</p>
+    </div>
+    @else
     <div class="rc-card">
         <h2>Quanto custa</h2>
         <p class="rc-mute">Sem mensalidade. A taxa sai de cada pagamento. Exemplo com uma mensalidade de R$ 200,00:</p>
@@ -88,9 +100,10 @@
             <p class="rc-mute" style="margin-top:6px;">O Asaas cobra um valor fixo por pagamento. Por isso, em mensalidades baixas (até {{ $brl($low('card')) }} no cartão ou {{ $brl($low('pix')) }} no Pix) a taxa pode ficar um pouco maior.</p>
         @endif
     </div>
+    @endif
 
     @unless($account?->account_id)
-    <form method="POST" action="{{ route('personal.apexpay.receiving.store') }}" class="rc-card" x-data="{ doc: @js($doc) }">
+    <form method="POST" action="{{ route('personal.apexpay.receiving.store') }}" class="rc-card" x-data="{ doc: @js($doc), go: false }" @submit="go = true">
         @csrf
         <h2>Seus dados</h2>
         <p class="rc-mute">O Asaas é a empresa que processa os pagamentos. Ele vai abrir uma conta no seu nome.</p>
@@ -142,7 +155,7 @@
             <span>Autorizo o Apex a enviar estes dados ao Asaas para abrir minha conta de recebimento, e aceito as taxas acima.</span>
         </label>
         @error('consent')<div class="rc-err" role="alert">{{ $message }}</div>@enderror
-        <button type="submit" class="rc-btn">Ativar recebimento</button>
+        <button type="submit" class="rc-btn" :disabled="go" x-text="go ? 'Enviando...' : 'Ativar recebimento'">Ativar recebimento</button>
     </form>
     @endunless
 

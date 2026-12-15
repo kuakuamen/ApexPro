@@ -316,7 +316,6 @@
 
     <div
         x-data="toastManager({{ json_encode($toasts) }})"
-        x-init="init()"
         class="fixed top-5 right-5 z-[9999] flex flex-col gap-3 pointer-events-none"
         style="max-width: 380px; width: calc(100vw - 2.5rem)"
     >
@@ -375,8 +374,9 @@
             },
             add(type, msg) {
                 const id      = Date.now() + Math.random();
-                const toast   = { id, type, msg, visible: false, progress: 100 };
-                this.toasts.push(toast);
+                this.toasts.push({ id, type, msg, visible: false, progress: 100 });
+                // Pega de volta da lista: só assim o Alpine percebe as mudanças e mostra o aviso
+                const toast   = this.toasts[this.toasts.length - 1];
                 this.$nextTick(() => {
                     toast.visible = true;
                     const duration  = 4500;

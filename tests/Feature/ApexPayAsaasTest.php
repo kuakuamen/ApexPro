@@ -140,15 +140,20 @@ class ApexPayAsaasTest extends TestCase
 
     public function test_cadastro_confere_os_dados_e_nao_perde_o_que_foi_digitado(): void
     {
-        Http::fake(['*/v3/accounts' => Http::response(['errors' => [['description' => 'Este e-mail já está em uso.']]], 400)]);
+        Http::fake(['*/v3/accounts' => Http::sequence()
+            ->push(['errors' => [['description' => 'O email edu@example.com já está em uso.']]], 400)
+            ->push(['errors' => [['description' => 'O CEP informado é inválido.']]], 400)]);
         $this->actingAs($this->personal)->from(route('personal.apexpay.receiving'));
         $this->post(route('personal.apexpay.receiving.store'), $this->form(['cpf_cnpj' => '111.111.111-11', 'birth_date' => '2015-01-01', 'phone' => '123', 'income' => 'abc', 'consent' => null]))
             ->assertSessionHasErrors(['cpf_cnpj', 'birth_date', 'phone', 'income', 'consent']);
         $this->post(route('personal.apexpay.receiving.store'), $this->form(['cpf_cnpj' => '12.345.678/0001-95', 'birth_date' => '']))->assertSessionHasErrors(['company_type']);
         Http::assertNothingSent();
 
-        $this->post(route('personal.apexpay.receiving.store'), $this->form())->assertSessionHas('error', 'O Asaas respondeu: Este e-mail já está em uso.');
+        $this->post(route('personal.apexpay.receiving.store'), $this->form())->assertSessionHasErrors(['email']);
         $this->assertSame('5.000,00', session()->getOldInput('income'));
+        $this->get(route('personal.apexpay.receiving'))->assertSee('Sua conta ainda não foi aberta.')->assertSee('Este e-mail já tem conta no Asaas');
+        $this->post(route('personal.apexpay.receiving.store'), $this->form())->assertSessionHas('error', 'O Asaas respondeu: O CEP informado é inválido.');
+        $this->get(route('personal.apexpay.receiving'))->assertSee('Sua conta ainda não foi aberta.')->assertSee('O CEP informado');
         $this->assertSame(0, GatewayAccount::count());
     }
 
@@ -527,6 +532,41 @@ class ApexPayAsaasTest extends TestCase
         Http::assertSent(fn ($r) => $r->method() === 'DELETE' && str_ends_with($r->url(), 'sub_1'));
         $this->assertSame('cancelled', $c->fresh()->status);
         $this->assertSame(1, Payment::where('status', 'paid')->count()); // o que entrou fica registrado
+    }
+
+    // ── Conta principal ──
+
+    public function test_dono_recebe_na_conta_principal_sem_subconta_e_sem_divisao(): void
+    {
+        config(['apexpay.asaas.env' => 'production']);
+        Http::fake(['*/v3/myAccount/status' => Http::response(['general' => 'APPROVED']),
+            '*/v3/webhooks*' => fn ($r) => Http::response($r->method() === 'GET' ? ['data' => [['id' => 'outro', 'url' => 'https://outro.test/aviso']]] : ['id' => 'wh_1']),
+            '*/v3/myAccount/fees' => Http::response([]), '*/v3/finance/balance' => Http::response(['balance' => 10]),
+            '*/v3/checkouts' => Http::response(['id' => 'chk_9', 'link' => 'https://asaas.test/c/9'])]);
+
+        $this->artisan('apexpay:conta-principal', ['personal' => $this->personal->id])->assertSuccessful();
+        $a = GatewayAccount::sole();
+        $this->assertTrue($a->isMain() && $a->canCharge());
+        Http::assertSent(fn ($r) => $r->method() === 'POST' && str_ends_with($r->url(), '/webhooks') && str_contains($r['url'], $a->uuid) && $r['authToken'] === $a->webhook_token);
+        Http::assertNotSent(fn ($r) => str_ends_with($r->url(), '/accounts') || str_contains($r->url(), '/webhooks/outro'));
+
+        // Aviso de outro negócio da mesma conta não vira nada no Apex
+        $this->account = $a;
+        $this->hook('PAYMENT_RECEIVED', ['payment' => ['id' => 'pay_x', 'status' => 'RECEIVED', 'value' => 900]], null, $a->webhook_token)->assertOk();
+        $this->assertSame(0, Payment::where('status', 'paid')->count());
+
+        $this->actingAs($this->student)->post(route('student.financial.subscribe', $this->plan->id))->assertRedirect('https://asaas.test/c/9');
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/checkouts') && ! isset($r['splits']));
+        $this->actingAs($this->personal)->get(route('personal.apexpay.receiving'))->assertOk()->assertSee('Conta principal do Apex')->assertDontSee('Ativar recebimento');
+        $this->get(route('personal.apexpay.index'))->assertOk()->assertSee('É o saldo da conta toda no Asaas');
+    }
+
+    public function test_conta_principal_nao_troca_a_conta_propria_de_ninguem(): void
+    {
+        $this->account();
+        $this->artisan('apexpay:conta-principal', ['personal' => $this->personal->id])->assertFailed();
+        $this->assertSame('acc_1', GatewayAccount::sole()->account_id);
+        Http::assertNothingSent();
     }
 
     // ── Aba Apex Pay ──

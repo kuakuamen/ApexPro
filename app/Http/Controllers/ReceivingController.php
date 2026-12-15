@@ -76,6 +76,10 @@ class ReceivingController extends Controller
         try {
             $gateway->openAccount($request->user(), $v->validated());
         } catch (GatewayException $e) {
+            if (preg_match('/e-?mail.*em uso/iu', $e->getMessage())) {
+                return back()->withInput($typed)->withErrors(['email' => 'Este e-mail já tem conta no Asaas. Use outro e-mail seu, que nunca foi usado lá.']);
+            }
+
             return back()->withInput($typed)->with('error', $e->getMessage());
         } finally {
             $lock->release();

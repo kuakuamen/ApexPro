@@ -26,6 +26,11 @@ class AsaasClient
         return $this->send('post', $path, $data);
     }
 
+    public function put(string $path, array $data): array
+    {
+        return $this->send('put', $path, $data);
+    }
+
     /** Apaga no Asaas. Não achar também vale: o que importa é não existir mais. */
     public function delete(string $path): void
     {
@@ -46,7 +51,10 @@ class AsaasClient
         }
         if (! $r->successful() && ! in_array($r->status(), $accept, true)) {
             // Só status e erros: o corpo enviado tem dados pessoais.
-            Log::error('Apex Pay: Asaas recusou', ['verb' => $verb, 'path' => $path, 'status' => $r->status(), 'errors' => $r->json('errors') ?? $r->json('message')]);
+            $errors = json_encode($r->json('errors') ?? $r->json('message'), JSON_UNESCAPED_UNICODE);
+            // O Asaas repete o e-mail ou o documento na mensagem
+            $errors = preg_replace(['/[^\s"]+@[^\s"]+/u', '/\d[\d.\/-]{9,}\d/'], ['[e-mail]', '[número]'], (string) $errors);
+            Log::error('Apex Pay: Asaas recusou', ['verb' => $verb, 'path' => $path, 'status' => $r->status(), 'errors' => $errors]);
             $why = $r->clientError() && $r->status() !== 401 ? $r->json('errors.0.description') : null;
             throw new GatewayException($why ? "O Asaas respondeu: {$why}" : 'O Asaas não conseguiu concluir agora. Tente de novo em alguns minutos.');
         }

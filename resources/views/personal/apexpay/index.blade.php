@@ -46,7 +46,7 @@
         <div class="wl-card wl-hero">
             <div class="wl-l">Saldo disponível</div>
             <div class="wl-v">{{ $availableTotal === null ? '—' : $brl($availableTotal) }}</div>
-            <div class="wl-mute">{{ $availableTotal === null ? 'O Asaas não respondeu agora. Tente de novo em alguns minutos.' : ($real ? 'Para sacar, entre na sua conta no Asaas.' : 'Já pode ser sacado.') }}</div>
+            <div class="wl-mute">{{ $availableTotal === null ? 'O Asaas não respondeu agora. Tente de novo em alguns minutos.' : ($account?->isMain() ? 'É o saldo da conta toda no Asaas, não só do que veio pelo Apex.' : ($real ? 'Para sacar, entre na sua conta no Asaas.' : 'Já pode ser sacado.')) }}</div>
         </div>
         <div class="wl-card">
             <div class="wl-l">Saldo futuro</div>
@@ -79,10 +79,12 @@
         @endforeach
     </div>
 
+    @unless($account?->isMain())
     <div class="wl-card">
         <h2>Prazos e taxas</h2>
         <div class="wl-row"><div><b>Cartão</b><small>disponível em {{ $terms['card_days'] }} dias</small></div><div class="r"><b>{{ $pct(config('apexpay.card_fee')) }}</b></div></div>
         <div class="wl-row"><div><b>Pix</b><small>disponível no dia seguinte</small></div><div class="r"><b>{{ $pct(config('apexpay.pix_fee')) }}</b></div></div>
     </div>
+    @endunless
 </div>
 @endsection

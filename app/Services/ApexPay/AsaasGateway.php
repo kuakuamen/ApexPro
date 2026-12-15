@@ -57,11 +57,7 @@ class AsaasGateway implements PaymentGateway
             return $account;
         }
         $base = rtrim((string) config('apexpay.asaas.webhook_base'), '/');
-        $public = str_starts_with($base, 'https://');
-        if (! $public && AsaasClient::isProduction()) {
-            Log::critical('Apex Pay: APEX_PAY_WEBHOOK_BASE precisa ser https em produção');
-            throw new GatewayException('O recebimento pelo app ainda não está configurado.');
-        }
+        $public = self::webhookReady($base);
         $account->fill(['uuid' => $account->uuid ?? (string) Str::uuid(), 'provider' => 'asaas', 'webhook_token' => Str::random(48)]);
 
         $r = (new AsaasClient(config('apexpay.asaas.api_key')))->post('/accounts', array_filter([
@@ -76,17 +72,7 @@ class AsaasGateway implements PaymentGateway
             'address' => $data['address'],
             'addressNumber' => $data['address_number'],
             'province' => $data['province'],
-        ], fn ($v) => $v !== null && $v !== '') + (! $public ? [] : ['webhooks' => [[
-            'name' => 'Apex Pay',
-            'url' => $base . route('webhook.apexpay', $account->uuid, false),
-            'email' => config('apexpay.asaas.alert_email') ?: $data['email'],
-            'enabled' => true,
-            'interrupted' => false,
-            'apiVersion' => 3,
-            'authToken' => $account->webhook_token,
-            'sendType' => 'SEQUENTIALLY',
-            'events' => self::EVENTS,
-        ]]])); // sem https (teste no computador) não há webhook: use php artisan apexpay:sync
+        ], fn ($v) => $v !== null && $v !== '') + (! $public ? [] : ['webhooks' => [self::webhook($account, $base, $data['email'])]])); // sem https (teste no computador) não há webhook: use php artisan apexpay:sync
 
         $account->fill([
             'account_id' => $r['id'] ?? null,
@@ -101,6 +87,64 @@ class AsaasGateway implements PaymentGateway
         }
 
         return $account;
+    }
+
+    /**
+     * O personal recebe na própria conta do Apex no Asaas, sem abrir subconta e sem divisão.
+     * Só para o dono dessa conta (comando apexpay:conta-principal). Rodar de novo atualiza a chave e o aviso.
+     */
+    public function useMainAccount(User $personal): GatewayAccount
+    {
+        if (! $this->canCharge()) {
+            throw new GatewayException('Falta configurar a chave e a carteira do Asaas.');
+        }
+        $account = GatewayAccount::firstOrNew(['personal_id' => $personal->id]);
+        if ($account->account_id && ! $account->isMain()) {
+            throw new GatewayException('Este personal já tem uma conta própria.');
+        }
+        $base = rtrim((string) config('apexpay.asaas.webhook_base'), '/');
+        $public = self::webhookReady($base);
+        $account->fill(['uuid' => $account->uuid ?? (string) Str::uuid(), 'provider' => 'asaas', 'webhook_token' => $account->webhook_token ?? Str::random(48),
+            'account_id' => 'principal', 'wallet_id' => config('apexpay.asaas.wallet_id'), 'api_key' => config('apexpay.asaas.api_key'), 'status' => $account->status ?? 'pending']);
+
+        $api = new AsaasClient($account->api_key);
+        $general = $api->get('/myAccount/status')['general'] ?? null;
+        if ($public) {
+            $hook = self::webhook($account, $base, $personal->email);
+            // Só mexe no aviso do Apex Pay: os outros avisos desta conta ficam como estão
+            $old = collect($api->get('/webhooks', ['limit' => 100])['data'] ?? [])->firstWhere('url', $hook['url']);
+            $old ? $api->put('/webhooks/' . rawurlencode($old['id']), $hook) : $api->post('/webhooks', $hook);
+        }
+        $account->save();
+        $this->applyAccountStatus($account, $general);
+
+        return $account->refresh();
+    }
+
+    private static function webhookReady(string $base): bool
+    {
+        $public = str_starts_with($base, 'https://');
+        if (! $public && AsaasClient::isProduction()) {
+            Log::critical('Apex Pay: APEX_PAY_WEBHOOK_BASE precisa ser https em produção');
+            throw new GatewayException('O recebimento pelo app ainda não está configurado.');
+        }
+
+        return $public;
+    }
+
+    private static function webhook(GatewayAccount $account, string $base, string $email): array
+    {
+        return [
+            'name' => 'Apex Pay',
+            'url' => $base . route('webhook.apexpay', $account->uuid, false),
+            'email' => config('apexpay.asaas.alert_email') ?: $email,
+            'enabled' => true,
+            'interrupted' => false,
+            'apiVersion' => 3,
+            'authToken' => $account->webhook_token,
+            'sendType' => 'SEQUENTIALLY',
+            'events' => self::EVENTS,
+        ];
     }
 
     // ── Cobranças ──────────────────────────────────────────────────────────────
@@ -195,7 +239,7 @@ class AsaasGateway implements PaymentGateway
         }
 
         $back = route('student.financial');
-        $share = self::apexShare((int) round($amount * 100), $method, $this->fees($account));
+        $share = $account->isMain() ? 0 : self::apexShare((int) round($amount * 100), $method, $this->fees($account));
         $r = (new AsaasClient($account->api_key))->post('/checkouts', $type + [
             'minutesToExpire' => self::CHECKOUT_MINUTES,
             'items' => [['name' => Str::limit($item, 27), 'description' => Str::limit($item, 140), 'quantity' => 1, 'value' => $amount]],

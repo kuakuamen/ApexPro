@@ -26,6 +26,12 @@ class GatewayAccount extends Model
         return $this->hasMany(AppCharge::class);
     }
 
+    /** É a própria conta do Apex no Asaas (dono do Apex que também atende alunos): não há divisão com ela mesma. */
+    public function isMain(): bool
+    {
+        return $this->wallet_id !== null && $this->wallet_id === config('apexpay.asaas.wallet_id');
+    }
+
     /** Pronta para cobrar alunos. */
     public function canCharge(): bool
     {
