@@ -16,6 +16,7 @@
         'book'     => 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253',
         'trophy'   => 'M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0V4zM7 6H4v1a3 3 0 003 3M17 6h3v1a3 3 0 01-3 3',
         'upload'   => 'M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12',
+        'card'     => 'M3 10h18M7 15h2m4 0h1M5 5h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z',
         'money'    => 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
     ];
     // Uma cor por função, como nos sistemas de academia: fica fácil achar cada item de olho.
@@ -34,10 +35,18 @@
         'bolt'     => '#8b5cf6', // IA
         'book'     => '#ec4899', // biblioteca
         'trophy'   => '#eab308', // ranking
+        'card'     => '#a78bfa', // Apex Pay
         'money'    => '#22c55e', // financeiro
         'chat'     => '#25D366', // meu assessor (WhatsApp)
     ];
-    $groups = [
+    // Apex Pay: recorrência, carteira e antecipação, só para quem já participa
+    $apexPay = \App\Support\CardSubscriptions::menuFor(auth()->user())
+        ? ['title' => 'Apex Pay', 'items' => [
+            ['Apex Pay', route('personal.apexpay.index'), 'card', request()->routeIs('personal.apexpay.*'),
+                collect(\App\Support\CardSubscriptions::sections())->map(fn ($label, $key) => [$label, route('personal.apexpay.' . $key), request()->routeIs('personal.apexpay.' . $key)])->values()->all()],
+        ]]
+        : null;
+    $groups = array_filter([
         ['title' => null, 'items' => array_values(array_filter([
             ['Tela Inicial', route('personal.dashboard'), 'home', request()->routeIs('personal.dashboard')],
             ['Agenda', route('personal.agenda.index'), 'calendar', request()->routeIs('personal.agenda.*')],
@@ -65,10 +74,11 @@
         ['title' => 'Inteligência artificial', 'items' => [
             ['Avaliação com IA', route('personal.ai-assessment.index'), 'bolt', request()->routeIs('personal.ai-assessment.*')],
         ]],
+        $apexPay,
         ['title' => 'Financeiro', 'items' => [
             ['Financeiro', route('personal.financial.dashboard'), 'money', request()->routeIs('personal.financial.*')],
         ]],
-    ];
+    ]);
 @endphp
 
 @foreach($groups as $group)

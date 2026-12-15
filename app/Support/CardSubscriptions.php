@@ -37,6 +37,19 @@ class CardSubscriptions
                 ->whereHas('personal', fn ($q) => $q->whereIn(DB::raw('lower(email)'), $only))->exists();
     }
 
+    /** Área do Apex Pay do personal. Dados inventados nunca aparecem para um personal de verdade. */
+    public static function menuFor(?User $user): bool
+    {
+        return self::visibleTo($user) && ! (config('apexpay.driver') === 'fake' && app()->environment('production'));
+    }
+
+    /** Telas do Apex Pay: final do nome da rota => título. Usado no menu lateral e nas abas. */
+    public static function sections(): array
+    {
+        return ['index' => 'Visão geral', 'recurring' => 'Recorrências', 'anticipation' => 'Antecipações']
+            + (app(PaymentGateway::class)->canCharge() ? ['receiving' => 'Conta'] : []);
+    }
+
     /** O cartão deste plano está em dia e vai ser (ou está sendo) cobrado sozinho. */
     public static function covers(StudentPlan $sp, ?Carbon $today = null): bool
     {

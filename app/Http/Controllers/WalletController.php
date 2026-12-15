@@ -3,22 +3,77 @@
 namespace App\Http\Controllers;
 
 use App\Models\Anticipation;
+use App\Models\AppCharge;
 use App\Models\GatewayAccount;
+use App\Models\StudentPlan;
+use App\Services\ApexPay\AsaasGateway;
 use App\Services\ApexPay\GatewayException;
 use App\Services\ApexPay\PaymentGateway;
 use App\Services\ApexPay\Receivable;
 use App\Support\CardSubscriptions;
+use App\Support\StudentContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 
-/** Carteira do personal no Apex Pay: saldo disponível, saldo futuro e simulação de antecipação. */
+/** Apex Pay do personal: visão geral (saldos), recorrências e antecipações. */
 class WalletController extends Controller
 {
     public function index(Request $request, PaymentGateway $gateway)
     {
-        abort_unless(CardSubscriptions::visibleTo($request->user()), 404);
-        // Dados inventados nunca aparecem para um personal de verdade.
-        abort_if(config('apexpay.driver') === 'fake' && app()->environment('production'), 404);
+        return view('personal.apexpay.index', $this->wallet($request, $gateway) + [
+            'recurring' => self::running($request->user()->id)->count(),
+            'pastDue' => self::running($request->user()->id)->where('status', 'past_due')->count(),
+        ]);
+    }
+
+    public function anticipation(Request $request, PaymentGateway $gateway)
+    {
+        return view('personal.apexpay.anticipation', $this->wallet($request, $gateway));
+    }
+
+    /** Quem está no cartão automático, quem pode ser convidado e o que foi cancelado. */
+    public function recurring(Request $request, PaymentGateway $gateway)
+    {
+        $personal = $request->user();
+        abort_unless(CardSubscriptions::menuFor($personal), 404);
+
+        // Cartão recusado primeiro, depois pela próxima cobrança
+        $running = self::running($personal->id)->with('student:id,name', 'studentPlan.financialPlan')->get()
+            ->sortBy(fn (AppCharge $c) => [$c->status === 'active' ? 1 : 0, (string) $c->studentPlan?->due_date?->toDateString()])->values();
+        $plans = StudentPlan::with('student', 'financialPlan')->where('personal_id', $personal->id)
+            ->whereIn('status', ['active', 'overdue', 'suspended'])->whereHas('student', fn ($q) => $q->where('is_active', true))
+            ->whereNotIn('id', $running->pluck('student_plan_id')->filter())->get();
+        [$can, $cannot] = $plans->partition(fn (StudentPlan $sp) => AsaasGateway::supports($sp));
+        $changed = CardSubscriptions::needResubscribe($personal->id)->pluck('student_plan_id');
+
+        return view('personal.apexpay.recurring', [
+            'isTest' => $gateway->isTest(),
+            'ready' => $gateway->accepts($personal->id),
+            'canReceive' => $gateway->canCharge(),
+            'running' => $running,
+            'pastDue' => $running->where('status', 'past_due')->count(),
+            'invite' => $can->sortBy(fn (StudentPlan $sp) => mb_strtolower((string) $sp->student?->name))->values()->map(fn (StudentPlan $sp) => [
+                'plan' => $sp,
+                'changed' => $changed->contains($sp->id),
+                'url' => StudentContext::whatsappUrl($sp->student, 'Oi, ' . StudentContext::firstName($sp->student)
+                    . '! Agora você pode deixar sua mensalidade no cartão, cobrada sozinha todo vencimento. Cadastre o cartão aqui: ' . route('student.financial')),
+            ]),
+            'unsupported' => $cannot->count(),
+            'ended' => AppCharge::with('student:id,name')->whereHas('account', fn ($q) => $q->where('personal_id', $personal->id))
+                ->where('method', 'card')->where('status', 'cancelled')->whereNotNull('provider_subscription_id')
+                ->where('updated_at', '>=', now()->subDays(90))->latest('updated_at')->limit(20)->get(),
+        ]);
+    }
+
+    private static function running(int $personalId)
+    {
+        return AppCharge::running()->whereHas('account', fn ($q) => $q->where('personal_id', $personalId));
+    }
+
+    /** Saldos, limite e simulação, usados na visão geral e nas antecipações. */
+    private function wallet(Request $request, PaymentGateway $gateway): array
+    {
+        abort_unless(CardSubscriptions::menuFor($request->user()), 404);
 
         $personal = $request->user();
         $net = fn ($items) => (int) $items->sum(fn (Receivable $r) => $r->net());
@@ -66,7 +121,7 @@ class WalletController extends Controller
             }
         }
 
-        return view('personal.financial.wallet', [
+        return [
             'isTest' => $gateway->isTest(),
             'available' => $available->sortByDesc(fn (Receivable $r) => $r->availableOn->timestamp)->values(),
             'availableTotal' => $balance,
@@ -85,7 +140,7 @@ class WalletController extends Controller
             'quote' => $quote,
             'error' => $error,
             'brl' => fn (int $cents) => self::brl($cents),
-        ]);
+        ];
     }
 
     /** Pede de verdade a antecipação que acabou de ser simulada. */
@@ -107,14 +162,14 @@ class WalletController extends Controller
         try {
             $sent = $gateway->requestAnticipation($request->user(), $data['ids'], (int) $data['fee']);
         } catch (GatewayException $e) {
-            return redirect()->route('personal.financial.wallet')->with('error', $e->getMessage());
+            return redirect()->route('personal.apexpay.anticipation')->with('error', $e->getMessage());
         } finally {
             $lock->release();
         }
         $total = count(array_unique($data['ids']));
 
-        return redirect()->route('personal.financial.wallet')->with('success', $sent === $total
-            ? 'Pedido enviado! O Asaas vai analisar, e a resposta aparece aqui na carteira.'
+        return redirect()->route('personal.apexpay.anticipation')->with('success', $sent === $total
+            ? 'Pedido enviado! O Asaas vai analisar, e a resposta aparece aqui.'
             : "Enviamos {$sent} de {$total} parcelas. Simule de novo para pedir as que faltaram.");
     }
 

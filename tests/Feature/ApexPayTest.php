@@ -130,17 +130,17 @@ class ApexPayTest extends TestCase
         $this->actingAs($this->personal());
 
         // Disponível: cartão 200 (31 dias) + Pix 200 + Pix 220. Futuro: 5 cartões (1.150) + Pix 150 de hoje.
-        $this->get(route('personal.financial.wallet'))->assertOk()
+        $this->get(route('personal.apexpay.index'))->assertOk()
             ->assertSee('Dados de teste')
             ->assertSee('R$ 603,66')
             ->assertSee('R$ 1.251,12')
             ->assertDontSee('Você recebe');
 
-        $this->get(route('personal.financial.wallet', ['valor' => '500,00']))->assertOk()
+        $this->get(route('personal.apexpay.anticipation', ['valor' => '500,00']))->assertOk()
             ->assertSee('Elisa Teste')->assertSee('R$ 499,25')->assertSee('Você recebe');
-        $this->get(route('personal.financial.wallet', ['valor' => '1.000,01']))->assertOk()->assertSee('Você pode antecipar até R$ 1.000,00');
-        $this->get(route('personal.financial.wallet', ['valor' => '10']))->assertOk()->assertSee('A menor parcela é de R$ 172,82');
-        $this->get(route('personal.financial.wallet', ['valor' => 'abc']))->assertOk()->assertSee('Digite um valor válido');
+        $this->get(route('personal.apexpay.anticipation', ['valor' => '1.000,01']))->assertOk()->assertSee('Você pode antecipar até R$ 1.000,00');
+        $this->get(route('personal.apexpay.anticipation', ['valor' => '10']))->assertOk()->assertSee('A menor parcela é de R$ 172,82');
+        $this->get(route('personal.apexpay.anticipation', ['valor' => 'abc']))->assertOk()->assertSee('Digite um valor válido');
     }
 
     public function test_leitura_do_valor_digitado(): void
@@ -156,22 +156,22 @@ class ApexPayTest extends TestCase
         [$s] = $this->student($p);
 
         config(['apexpay.enabled' => false]);
-        $this->actingAs($p)->get(route('personal.financial.wallet'))->assertNotFound();
-        $this->get(route('personal.financial.dashboard'))->assertOk()->assertDontSee('Carteira');
+        $this->actingAs($p)->get(route('personal.apexpay.index'))->assertNotFound();
+        $this->get(route('personal.financial.dashboard'))->assertOk()->assertDontSee('Apex Pay');
         $this->actingAs($s)->get(route('student.financial'))->assertNotFound();
         $this->get(route('student.profile'))->assertOk()->assertDontSee('Seu plano, vencimento e pagamentos');
 
         config(['apexpay.enabled' => true]);
         $this->app['env'] = 'production';
-        $this->actingAs($p)->get(route('personal.financial.wallet'))->assertNotFound();
-        $this->get(route('personal.financial.dashboard'))->assertOk()->assertDontSee('Carteira');
+        $this->actingAs($p)->get(route('personal.apexpay.index'))->assertNotFound();
+        $this->get(route('personal.financial.dashboard'))->assertOk()->assertDontSee('Apex Pay');
     }
 
     public function test_cada_um_so_entra_na_sua_tela(): void
     {
         $p = $this->personal();
         [$s] = $this->student($p);
-        $this->assertNotSame(200, $this->actingAs($s)->get(route('personal.financial.wallet'))->status());
+        $this->assertNotSame(200, $this->actingAs($s)->get(route('personal.apexpay.index'))->status());
         $this->assertNotSame(200, $this->actingAs($p)->get(route('student.financial'))->status());
     }
 

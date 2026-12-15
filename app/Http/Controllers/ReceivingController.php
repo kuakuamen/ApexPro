@@ -19,7 +19,7 @@ class ReceivingController extends Controller
     {
         $this->available($gateway);
 
-        return view('personal.financial.receiving', [
+        return view('personal.apexpay.receiving', [
             'user' => $request->user(),
             'account' => GatewayAccount::where('personal_id', $request->user()->id)->first(),
             'isTest' => $gateway->isTest(),
@@ -81,7 +81,7 @@ class ReceivingController extends Controller
             $lock->release();
         }
 
-        return redirect()->route('personal.financial.receiving')->with('success', 'Cadastro enviado! Agora falta o Asaas aprovar sua conta.');
+        return redirect()->route('personal.apexpay.receiving')->with('success', 'Cadastro enviado! Agora falta o Asaas aprovar sua conta.');
     }
 
     /** "Atualizar situação": busca a situação da conta na hora. */

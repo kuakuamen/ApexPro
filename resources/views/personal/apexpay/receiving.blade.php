@@ -49,7 +49,7 @@
 </style>
 
 <div class="rc">
-    @include('personal.financial._nav', ['activeTab' => 'wallet', 'light' => true])
+    @include('personal.apexpay._nav', ['current' => 'receiving'])
 
     @if($isTest)
         <div class="rc-test"><b>Ambiente de testes do Asaas.</b> Nenhum dinheiro de verdade é movimentado aqui.</div>
@@ -62,8 +62,8 @@
         <div class="rc-card">
             @if($account->status === 'approved')
                 <h2>Sua conta está aprovada ✅</h2>
-                <p class="rc-mute">Seus alunos já podem pagar pelo app, em Perfil › Financeiro. Você acompanha tudo na carteira.</p>
-                <a href="{{ route('personal.financial.wallet') }}" class="rc-btn">Ver minha carteira</a>
+                <p class="rc-mute">Seus alunos já podem pagar pelo app, em Perfil › Financeiro. Você acompanha tudo em Visão geral.</p>
+                <a href="{{ route('personal.apexpay.index') }}" class="rc-btn">Ir para a visão geral</a>
             @elseif($account->status === 'rejected')
                 <h2>O Asaas não aprovou sua conta</h2>
                 <p class="rc-mute">Entre na sua conta no Asaas para ver o motivo e o que precisa ser corrigido.</p>
@@ -72,7 +72,7 @@
                 <p class="rc-mute">O Asaas mandou um e-mail para você criar sua senha e enviar seus documentos. Depois da aprovação, seus alunos já podem pagar pelo app.</p>
             @endif
             @if($account->status !== 'approved')
-                <form method="POST" action="{{ route('personal.financial.receiving.refresh') }}">@csrf
+                <form method="POST" action="{{ route('personal.apexpay.receiving.refresh') }}">@csrf
                     <button type="submit" class="rc-btn">Atualizar situação</button>
                 </form>
             @endif
@@ -90,7 +90,7 @@
     </div>
 
     @unless($account?->account_id)
-    <form method="POST" action="{{ route('personal.financial.receiving.store') }}" class="rc-card" x-data="{ doc: @js($doc) }">
+    <form method="POST" action="{{ route('personal.apexpay.receiving.store') }}" class="rc-card" x-data="{ doc: @js($doc) }">
         @csrf
         <h2>Seus dados</h2>
         <p class="rc-mute">O Asaas é a empresa que processa os pagamentos. Ele vai abrir uma conta no seu nome.</p>

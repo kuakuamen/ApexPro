@@ -179,16 +179,23 @@ Route::patch('/alunos/{student}/reset-password', [PersonalController::class, 're
         Route::post('/lembrete', [\App\Http\Controllers\BillingReminderController::class, 'settings'])->name('billing-settings');
         Route::post('/treino-travado', [\App\Http\Controllers\BillingReminderController::class, 'blockSettings'])->name('block-settings');
     });
+    // Apex Pay: recorrência, carteira e antecipação
+    Route::prefix('apex-pay')->name('apexpay.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\WalletController::class, 'index'])->name('index');
+        Route::get('/recorrencias', [\App\Http\Controllers\WalletController::class, 'recurring'])->name('recurring');
+        Route::get('/antecipacoes', [\App\Http\Controllers\WalletController::class, 'anticipation'])->name('anticipation');
+        Route::post('/antecipacoes', [\App\Http\Controllers\WalletController::class, 'anticipate'])->middleware('throttle:6,1')->name('anticipate');
+        Route::get('/conta', [\App\Http\Controllers\ReceivingController::class, 'show'])->name('receiving');
+        Route::post('/conta', [\App\Http\Controllers\ReceivingController::class, 'store'])->middleware('throttle:6,1')->name('receiving.store');
+        Route::post('/conta/atualizar', [\App\Http\Controllers\ReceivingController::class, 'refresh'])->middleware('throttle:6,1')->name('receiving.refresh');
+    });
+    // Endereços antigos do Apex Pay
+    Route::redirect('/financeiro/carteira', '/personal/apex-pay');
+    Route::redirect('/financeiro/receber', '/personal/apex-pay/conta');
     Route::get('/ranking', [\App\Http\Controllers\RankingController::class, 'personal'])->name('ranking');
     Route::post('/resumo-treinos', [\App\Http\Controllers\BillingReminderController::class, 'workoutSummary'])->name('workout-summary');
     Route::post('/aviso-sem-treinar', [\App\Http\Controllers\BillingReminderController::class, 'inactivityAlert'])->name('inactivity-alert');
     Route::prefix('financeiro')->name('financial.')->group(function () {
-        // Apex Pay: saldo e simulação de antecipação
-        Route::get('/carteira',                      [\App\Http\Controllers\WalletController::class, 'index'])      ->name('wallet');
-        Route::post('/carteira/antecipar',           [\App\Http\Controllers\WalletController::class, 'anticipate']) ->middleware('throttle:6,1')->name('wallet.anticipate');
-        Route::get('/receber',                       [\App\Http\Controllers\ReceivingController::class, 'show'])    ->name('receiving');
-        Route::post('/receber',                      [\App\Http\Controllers\ReceivingController::class, 'store'])   ->middleware('throttle:6,1')->name('receiving.store');
-        Route::post('/receber/atualizar',            [\App\Http\Controllers\ReceivingController::class, 'refresh']) ->middleware('throttle:6,1')->name('receiving.refresh');
         Route::get('/planos',                        [FinancialController::class, 'plans'])                 ->name('plans');
         Route::get('/planos/novo',                   [FinancialController::class, 'createPlan'])            ->name('plans.create');
         Route::post('/planos',                       [FinancialController::class, 'storePlan'])             ->name('plans.store');

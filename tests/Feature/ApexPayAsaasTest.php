@@ -116,9 +116,9 @@ class ApexPayAsaasTest extends TestCase
     public function test_personal_ativa_o_recebimento(): void
     {
         Http::fake(['*/v3/accounts' => Http::response(['id' => 'acc_9', 'walletId' => 'w_9', 'apiKey' => 'segredo-da-subconta'])]);
-        $this->actingAs($this->personal)->get(route('personal.financial.receiving'))->assertOk()
+        $this->actingAs($this->personal)->get(route('personal.apexpay.receiving'))->assertOk()
             ->assertSee('R$ 192,02')->assertSee('R$ 196,02')->assertSee('até R$ 49,00 no cartão ou R$ 100,00 no Pix');
-        $this->post(route('personal.financial.receiving.store'), $this->form())->assertRedirect(route('personal.financial.receiving'))->assertSessionHasNoErrors();
+        $this->post(route('personal.apexpay.receiving.store'), $this->form())->assertRedirect(route('personal.apexpay.receiving'))->assertSessionHasNoErrors();
 
         $a = GatewayAccount::sole();
         $this->assertSame(['acc_9', 'w_9', 'segredo-da-subconta', 'pending'], [$a->account_id, $a->wallet_id, $a->api_key, $a->status]);
@@ -131,23 +131,23 @@ class ApexPayAsaasTest extends TestCase
             && $r['cpfCnpj'] === '52998224725' && $r['mobilePhone'] === '45999990000' && (float) $r['incomeValue'] === 5000.0 && $r['birthDate'] === '1990-05-10'
             && ! isset($r['companyType'])
             && $r['webhooks'][0]['url'] === 'https://apex.test/webhooks/apex-pay/' . $a->uuid && strlen($r['webhooks'][0]['authToken']) >= 32);
-        $this->get(route('personal.financial.receiving'))->assertOk()->assertSee('Falta o Asaas aprovar')->assertDontSee('Ativar recebimento');
+        $this->get(route('personal.apexpay.receiving'))->assertOk()->assertSee('Falta o Asaas aprovar')->assertDontSee('Ativar recebimento');
 
         // Enviar de novo não abre outra conta
-        $this->post(route('personal.financial.receiving.store'), $this->form());
+        $this->post(route('personal.apexpay.receiving.store'), $this->form());
         Http::assertSentCount(1);
     }
 
     public function test_cadastro_confere_os_dados_e_nao_perde_o_que_foi_digitado(): void
     {
         Http::fake(['*/v3/accounts' => Http::response(['errors' => [['description' => 'Este e-mail já está em uso.']]], 400)]);
-        $this->actingAs($this->personal)->from(route('personal.financial.receiving'));
-        $this->post(route('personal.financial.receiving.store'), $this->form(['cpf_cnpj' => '111.111.111-11', 'birth_date' => '2015-01-01', 'phone' => '123', 'income' => 'abc', 'consent' => null]))
+        $this->actingAs($this->personal)->from(route('personal.apexpay.receiving'));
+        $this->post(route('personal.apexpay.receiving.store'), $this->form(['cpf_cnpj' => '111.111.111-11', 'birth_date' => '2015-01-01', 'phone' => '123', 'income' => 'abc', 'consent' => null]))
             ->assertSessionHasErrors(['cpf_cnpj', 'birth_date', 'phone', 'income', 'consent']);
-        $this->post(route('personal.financial.receiving.store'), $this->form(['cpf_cnpj' => '12.345.678/0001-95', 'birth_date' => '']))->assertSessionHasErrors(['company_type']);
+        $this->post(route('personal.apexpay.receiving.store'), $this->form(['cpf_cnpj' => '12.345.678/0001-95', 'birth_date' => '']))->assertSessionHasErrors(['company_type']);
         Http::assertNothingSent();
 
-        $this->post(route('personal.financial.receiving.store'), $this->form())->assertSessionHas('error', 'O Asaas respondeu: Este e-mail já está em uso.');
+        $this->post(route('personal.apexpay.receiving.store'), $this->form())->assertSessionHas('error', 'O Asaas respondeu: Este e-mail já está em uso.');
         $this->assertSame('5.000,00', session()->getOldInput('income'));
         $this->assertSame(0, GatewayAccount::count());
     }
@@ -156,7 +156,7 @@ class ApexPayAsaasTest extends TestCase
     {
         $this->account();
         config(['apexpay.asaas.wallet_id' => null]);
-        $this->actingAs($this->personal)->get(route('personal.financial.receiving'))->assertNotFound();
+        $this->actingAs($this->personal)->get(route('personal.apexpay.receiving'))->assertNotFound();
         $this->actingAs($this->student)->get(route('student.financial'))->assertOk()->assertDontSee('Assinar com cartão');
         $this->post(route('student.financial.subscribe', $this->plan->id))->assertSessionHas('error');
         $this->assertSame(0, AppCharge::count());
@@ -247,10 +247,10 @@ class ApexPayAsaasTest extends TestCase
         Http::fake(['*/finance/balance' => Http::response(['balance' => 0]), '*/anticipations/limits' => Http::response(['creditCard' => ['total' => 500, 'available' => 300]]),
             '*/anticipations/simulate' => Http::response(['fee' => 2.58, 'netValue' => 190.95, 'isDocumentationRequired' => false]),
             '*/v3/anticipations' => Http::response(['id' => 'ant_1', 'payment' => 'pay_1', 'status' => 'PENDING', 'fee' => 2.58])]);
-        $this->actingAs($this->personal)->get(route('personal.financial.wallet', ['valor' => '200']))->assertOk()
+        $this->actingAs($this->personal)->get(route('personal.apexpay.anticipation', ['valor' => '200']))->assertOk()
             ->assertSee('R$ 300,00')->assertSee('1,25%')->assertSee('R$ 189,44')->assertSee('Pedir antecipação')->assertDontSee('estimativa');
 
-        $ask = fn ($o = []) => $this->post(route('personal.financial.wallet.anticipate'), $o + ['ids' => ['pay_1'], 'fee' => 258, 'agree' => 1]);
+        $ask = fn ($o = []) => $this->post(route('personal.apexpay.anticipate'), $o + ['ids' => ['pay_1'], 'fee' => 258, 'agree' => 1]);
         $sent = fn () => Http::recorded(fn ($r) => str_ends_with($r->url(), '/v3/anticipations') && $r->method() === 'POST')->count();
         $ask(['agree' => null])->assertSessionHasErrors('agree');
         $ask(['fee' => 100])->assertSessionHas('error');                  // taxa maior que a mostrada
@@ -262,7 +262,8 @@ class ApexPayAsaasTest extends TestCase
         $ask()->assertSessionHas('error'); // já pedida
         $this->assertSame(1, $sent());
         $this->assertEquals(192.02, $p->fresh()->net_amount); // em análise ainda não muda nada
-        $this->get(route('personal.financial.wallet'))->assertOk()->assertSee('Em análise')->assertSee('antecipação em análise');
+        $this->get(route('personal.apexpay.anticipation'))->assertOk()->assertSee('Em análise');
+        $this->get(route('personal.apexpay.index'))->assertOk()->assertSee('antecipação em análise');
 
         $a = ['anticipation' => ['id' => 'ant_1', 'payment' => 'pay_1', 'status' => 'CREDITED', 'fee' => 2.58]];
         $this->hook('RECEIVABLE_ANTICIPATION_CREDITED', $a)->assertOk();
@@ -280,7 +281,7 @@ class ApexPayAsaasTest extends TestCase
         $p = $this->paid();
         $this->hook('RECEIVABLE_ANTICIPATION_DENIED', ['anticipation' => ['id' => 'ant_1', 'payment' => 'pay_1', 'status' => 'DENIED', 'fee' => 2.58, 'denialObservation' => 'Sem limite de crédito']])->assertOk();
         Http::fake(['*/finance/balance' => Http::response(['balance' => 0]), '*/anticipations/limits' => Http::response(['creditCard' => ['available' => 300]])]);
-        $this->actingAs($this->personal)->get(route('personal.financial.wallet', ['valor' => '192,02']))->assertOk()
+        $this->actingAs($this->personal)->get(route('personal.apexpay.anticipation', ['valor' => '192,02']))->assertOk()
             ->assertSee('Negado')->assertSee('Sem limite de crédito')->assertSee('Pedir antecipação')->assertSee('estimativa'); // sandbox não simula
         $this->assertEquals(192.02, $p->fresh()->net_amount);
     }
@@ -293,9 +294,9 @@ class ApexPayAsaasTest extends TestCase
         Http::fake(['*/finance/balance' => Http::response(['balance' => 0]),
             '*/anticipations/limits' => Http::sequence()->push(['creditCard' => ['available' => 0]])->push([], 500)->push(['creditCard' => ['available' => 300]]),
             '*/anticipations/simulate' => Http::response(['fee' => 2.58, 'isDocumentationRequired' => true])]);
-        $this->actingAs($this->personal)->get(route('personal.financial.wallet'))->assertOk()->assertSee('Você não tem limite para antecipar agora');
-        $this->get(route('personal.financial.wallet'))->assertOk()->assertSee('Não conseguimos consultar seu limite');
-        $this->get(route('personal.financial.wallet', ['valor' => '192,02']))->assertOk()->assertSee('pede nota fiscal ou contrato')->assertDontSee('Pedir antecipação');
+        $this->actingAs($this->personal)->get(route('personal.apexpay.anticipation'))->assertOk()->assertSee('Você não tem limite para antecipar agora');
+        $this->get(route('personal.apexpay.anticipation'))->assertOk()->assertSee('Não conseguimos consultar seu limite');
+        $this->get(route('personal.apexpay.anticipation', ['valor' => '192,02']))->assertOk()->assertSee('pede nota fiscal ou contrato')->assertDontSee('Pedir antecipação');
     }
 
     public function test_primeira_cobranca_do_atrasado_e_hoje(): void
@@ -369,7 +370,7 @@ class ApexPayAsaasTest extends TestCase
         $this->assertSame(2, Payment::count()); // a paga e a próxima
 
         Http::fake(['*/v3/finance/balance' => Http::response(['balance' => 55.5]), '*/anticipations/limits' => Http::response(['creditCard' => ['available' => 0]])]);
-        $this->actingAs($this->personal)->get(route('personal.financial.wallet'))->assertOk()
+        $this->actingAs($this->personal)->get(route('personal.apexpay.index'))->assertOk()
             ->assertSee('R$ 55,50')->assertSee('R$ 192,02')->assertSee('Ana Paula')->assertDontSee('inventados');
         // Pagamento do app não é estornado na mão
         $this->patch(route('personal.financial.payments.reverse', $p->id));
@@ -380,7 +381,7 @@ class ApexPayAsaasTest extends TestCase
     {
         $this->account();
         Http::fake(['*' => Http::response([], 503)]);
-        $this->actingAs($this->personal)->get(route('personal.financial.wallet'))->assertOk()->assertSee('O Asaas não respondeu agora');
+        $this->actingAs($this->personal)->get(route('personal.apexpay.index'))->assertOk()->assertSee('O Asaas não respondeu agora');
     }
 
     public function test_confirmacao_antes_do_checkout_nao_se_perde(): void
@@ -483,7 +484,7 @@ class ApexPayAsaasTest extends TestCase
         $this->plan->update(['price' => 250]);
         $this->assertSame(['cancelled', 'plan_changed'], [$c->fresh()->status, $c->fresh()->cancel_reason]);
         $this->actingAs($this->student)->get(route('student.financial'))->assertOk()->assertSee('Seu plano mudou')->assertSee('R$ 250,00');
-        $this->actingAs($this->personal)->get(route('personal.financial.wallet'))->assertOk()->assertSee('Cartão parado depois de mudança no plano');
+        $this->actingAs($this->personal)->get(route('personal.apexpay.index'))->assertOk()->assertSee('Cartão parado depois de mudança no plano');
     }
 
     public function test_se_o_asaas_nao_cancelar_o_plano_nao_muda_nem_o_aluno_e_apagado(): void
@@ -526,6 +527,56 @@ class ApexPayAsaasTest extends TestCase
         Http::assertSent(fn ($r) => $r->method() === 'DELETE' && str_ends_with($r->url(), 'sub_1'));
         $this->assertSame('cancelled', $c->fresh()->status);
         $this->assertSame(1, Payment::where('status', 'paid')->count()); // o que entrou fica registrado
+    }
+
+    // ── Aba Apex Pay ──
+
+    public function test_aba_apex_pay_fica_acima_do_financeiro_e_so_para_quem_participa(): void
+    {
+        $this->actingAs($this->personal)->get(route('personal.financial.dashboard'))->assertOk()
+            ->assertSeeInOrder(['<p class="apx-sec">Apex Pay</p>', 'Visão geral', 'Recorrências', 'Antecipações', 'Conta', '<p class="apx-sec">Financeiro</p>'], false);
+        $this->get('/personal/financeiro/carteira')->assertRedirect('/personal/apex-pay');
+        $this->get('/personal/financeiro/receber')->assertRedirect('/personal/apex-pay/conta');
+
+        config(['apexpay.only_personals' => ['outro@apex.test']]);
+        $this->get(route('personal.financial.dashboard'))->assertOk()->assertDontSee('Apex Pay');
+        foreach (['index', 'recurring', 'anticipation', 'receiving'] as $tela) {
+            $this->get(route('personal.apexpay.' . $tela))->assertNotFound();
+        }
+    }
+
+    public function test_recorrencias_mostra_quem_assinou_e_quem_convidar(): void
+    {
+        $this->student->update(['phone' => '45999990000']);
+        $tela = fn () => $this->actingAs($this->personal)->get(route('personal.apexpay.recurring'))->assertOk();
+
+        $tela()->assertSee('Ative sua conta para começar')->assertSee('Ana Paula')->assertDontSee('>Convidar<', false);
+
+        $this->account();
+        $tela()->assertDontSee('Ative sua conta')->assertSee('>Convidar<', false)->assertSee('https://wa.me/5545999990000?text=Oi', false)
+            ->assertSee(rawurlencode(route('student.financial')), false);
+
+        $c = $this->charge();
+        $tela()->assertSee('final 4242')->assertSee('próxima em 20/12/2026')->assertSee('Ativa')->assertDontSee('>Convidar<', false);
+        $c->update(['status' => 'past_due']);
+        $tela()->assertSee('Cartão recusado')->assertDontSee('próxima em');
+
+        Http::fake(['*/v3/subscriptions/*' => Http::response(['deleted' => true])]);
+        $this->plan->update(['price' => 250]);
+        $tela()->assertSee('precisa assinar de novo')->assertSee('Canceladas nos últimos 90 dias')->assertSee('>Convidar<', false);
+
+        // Outro personal não vê nada disso
+        $outro = User::factory()->create(['role' => 'personal', 'name' => 'Outro', 'is_active' => true, 'max_students' => 0]);
+        ProfessionalSubscription::create(['user_id' => $outro->id, 'plan_id' => 'plan_mensal', 'plan_name' => 'Mensal', 'max_students' => 0,
+            'price' => 97, 'status' => 'active', 'starts_at' => now()->subMonth(), 'expires_at' => now()->addMonth()]);
+        $this->actingAs($outro)->get(route('personal.apexpay.recurring'))->assertOk()->assertDontSee('Ana Paula');
+    }
+
+    public function test_plano_por_dias_fica_fora_do_convite(): void
+    {
+        $this->account();
+        $this->plan->financialPlan->update(['price' => 2]);
+        $this->actingAs($this->personal)->get(route('personal.apexpay.recurring'))->assertOk()->assertSee('1 aluno não aparece')->assertDontSee('>Convidar<', false);
     }
 
     // ── Treino, avisos e conciliação ──
