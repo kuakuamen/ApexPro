@@ -63,9 +63,8 @@ class CheckSubscription
         }
 
         if ($user->role === 'aluno') {
-            $isSuspended = StudentPlan::where('student_id', $user->id)
-                ->where('status', 'suspended')
-                ->exists();
+            // Travado desde o dia do bloqueio (calculado pela data, não espera a rotina da meia-noite).
+            $isSuspended = StudentPlan::studentLocked($user->id);
 
             // Mensalidade em aberto e bloqueada: o aluno continua entrando no app (vê evolução,
             // dieta, perfil), mas o treino fica trancado até o personal dar baixa no pagamento.

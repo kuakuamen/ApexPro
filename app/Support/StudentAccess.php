@@ -11,7 +11,8 @@ use Illuminate\Support\Carbon;
  * - locked: treino travado (plano bloqueado por falta de pagamento);
  * - today:  vence hoje;
  * - soon:   vence em até SOON_DAYS dias;
- * - late:   venceu, mas o personal ainda não travou (tolerância ou "nunca travar").
+ * - late:   venceu, mas ainda está na tolerância do personal (ou "nunca travar").
+ * O "locked" é calculado pela data (StudentPlan::locksTraining), então trava no dia do bloqueio.
  * O aluno nunca vê "já paguei": ele paga e o personal libera ao dar baixa.
  */
 class StudentAccess
@@ -30,7 +31,7 @@ class StudentAccess
         if ($personal) {
             $q->where('personal_id', $personal->id);
         }
-        $plan = $q->with('financialPlan')->orderByRaw("status = 'suspended' desc")->latest('id')->first();
+        $plan = $q->with('financialPlan', 'personal:id,block_students,block_after_days')->orderByRaw("status = 'suspended' desc")->latest('id')->first();
         if (! $plan || ! $plan->due_date) {
             return null;
         }
@@ -40,7 +41,7 @@ class StudentAccess
         $days = (int) $today->diffInDays($due, false); // >0 faltam dias, <0 atrasado
 
         $state = match (true) {
-            $plan->status === 'suspended' => 'locked',
+            $plan->locksTraining($today) => 'locked',
             $days === 0 => 'today',
             $days > 0 && $days <= self::SOON_DAYS => 'soon',
             $days < 0 => 'late', // venceu, ainda na tolerância do personal

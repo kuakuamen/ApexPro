@@ -14,6 +14,7 @@ use Illuminate\Support\Collection;
  *
  * Entra no lembrete:
  *  - só quem vence HOJE (o personal pediu: nada de "vence amanhã" nem aviso de atraso, para não ficar chato).
+ *    Aluno desativado nunca entra; bloqueado e inativo também não (já venceram, não vencem hoje).
  *    Para voltar a avisar atrasos, basta pôr os dias em LATE_MILESTONES (ex.: [3, 7]); para avisar antes, DAYS_AHEAD = 1.
  * Também entram os alunos ATIVOS sem treinar há 5 e 10 dias (InactiveStudents), se o personal deixou ligado.
  * Uma mensagem só por dia, e só quando tem alguém para avisar.
@@ -61,6 +62,7 @@ class BillingDigest
         $plans = StudentPlan::with('student', 'financialPlan')
             ->where('personal_id', $personal->id)
             ->where('status', 'active')
+            ->whereHas('student', fn ($q) => $q->where('is_active', true)) // aluno desativado não entra
             ->whereDate('due_date', '>=', $today->toDateString())->whereDate('due_date', '<=', $tomorrow->toDateString())
             ->get();
         foreach ($plans as $sp) {
@@ -78,6 +80,7 @@ class BillingDigest
         $loose = Payment::with('student')
             ->where('personal_id', $personal->id)
             ->where('status', 'pending')
+            ->whereHas('student', fn ($q) => $q->where('is_active', true))
             ->whereDate('due_date', '>=', $today->toDateString())->whereDate('due_date', '<=', $tomorrow->toDateString())
             ->get();
         foreach ($loose as $p) {

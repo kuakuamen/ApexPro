@@ -8,6 +8,7 @@ use App\Models\FinancialPlan;
 use App\Models\Payment;
 use App\Models\StudentPlan;
 use App\Support\BrazilPhone;
+use App\Support\StudentStatus;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -222,34 +223,59 @@ class FinanceController extends FinancialController
         ]);
     }
 
-    /** Inadimplentes agrupados por aluno, com dias de atraso e WhatsApp para cobrança. */
-    public function overdue()
+    /**
+     * Inadimplentes por aluno, com dias de atraso e WhatsApp para cobrança.
+     * Por padrão só os BLOQUEADOS (venceu e ainda não chegou no 5º dia). Inativos (5º dia sem pagar ou
+     * desativados pelo personal) ficam de fora para a lista não virar um textão de quem já parou de treinar;
+     * só a contagem vai em inactive_count. ?include_inactive=1 traz todos (quando o personal pedir os inativos).
+     */
+    public function overdue(Request $request)
     {
         $today = today();
-        $rows = Payment::with('student:id,name,phone')
+        $withInactive = $request->boolean('include_inactive');
+        $rows = Payment::with('student:id,name,phone,is_active')
             ->where('personal_id', Auth::id())
             ->where(fn ($w) => $w->where('status', 'overdue')
                 ->orWhere(fn ($w2) => $w2->where('status', 'pending')->whereDate('due_date', '<', $today)))
             ->orderBy('due_date')
             ->get()
-            ->groupBy('student_id')
-            ->map(function ($payments) use ($today) {
-                $first = $payments->first();
+            ->groupBy('student_id');
 
-                return [
-                    'student_id' => $first->student_id,
-                    'student' => $first->student?->name,
-                    'whatsapp' => BrazilPhone::whatsapp($first->student?->phone),
-                    'open_payments' => $payments->count(),
-                    'total_due' => (float) $payments->sum('amount'),
-                    'oldest_due_date' => $first->due_date?->format('Y-m-d'),
-                    'days_late' => $first->due_date ? $first->due_date->diffInDays($today) : null,
-                    'payment_ids' => $payments->pluck('id')->values(),
-                ];
-            })
-            ->values();
+        $students = $rows->map(fn ($payments) => $payments->first()->student)->filter()->values();
+        $status = StudentStatus::forStudents(Auth::user(), $students);
 
-        return $this->ok(['count' => $rows->count(), 'total_due' => (float) $rows->sum('total_due'), 'students' => $rows]);
+        $all = $rows->map(function ($payments, $studentId) use ($today, $status) {
+            $first = $payments->first();
+            $daysLate = $first->due_date ? (int) $first->due_date->copy()->startOfDay()->diffInDays($today) : 0;
+            $st = $status[$studentId]['status'] ?? null;
+            // Sem plano (cobrança avulsa): inativo se o aluno foi desativado ou passou do 5º dia
+            $inactive = $st === StudentStatus::INACTIVE
+                || ! $first->student
+                || ($st === StudentStatus::ACTIVE && $daysLate >= StudentPlan::INACTIVE_FROM_DAY);
+
+            return [
+                'student_id' => $first->student_id,
+                'student' => $first->student?->name,
+                'situation' => $inactive ? 'inativo' : 'bloqueado',
+                'whatsapp' => BrazilPhone::whatsapp($first->student?->phone),
+                'open_payments' => $payments->count(),
+                'total_due' => (float) $payments->sum('amount'),
+                'oldest_due_date' => $first->due_date?->format('Y-m-d'),
+                'days_late' => $daysLate,
+                'payment_ids' => $payments->pluck('id')->values(),
+            ];
+        })->values();
+
+        $inactive = $all->where('situation', 'inativo');
+        $list = $withInactive ? $all : $all->where('situation', 'bloqueado')->values();
+
+        return $this->ok([
+            'count' => $list->count(),
+            'total_due' => (float) $list->sum('total_due'),
+            'students' => $list->values(),
+            'inactive_count' => $inactive->count(),
+            'inactive_included' => $withInactive,
+        ]);
     }
 
     /** Dá baixa: payment_method pix|cartao|dinheiro|outro; desconto opcional (value|percent). */

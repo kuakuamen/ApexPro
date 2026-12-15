@@ -46,9 +46,17 @@ class StudentsController extends Controller
             ],
             'ai' => app(\App\Services\AiQuotaService::class)->status($me),
             'pending_assessments' => $overdueAssessments,
-            'overdue_payments' => Payment::where('personal_id', $me->id)
-                ->where(fn ($q) => $q->where('status', 'overdue')
-                    ->orWhere(fn ($q2) => $q2->where('status', 'pending')->whereDate('due_date', '<', today())))
+            // Bloqueados = venceu e ainda não é inativo (não conta quem já parou de treinar)
+            'overdue_payments' => StudentPlan::where('personal_id', $me->id)
+                ->whereIn('status', ['active', 'overdue', 'suspended'])
+                ->whereHas('student', fn ($q) => $q->where('is_active', true))
+                ->whereDate('due_date', '<', today())
+                ->whereDate('due_date', '>', StudentPlan::inactiveCutoff())
+                ->count(),
+            'due_today' => StudentPlan::where('personal_id', $me->id)
+                ->where('status', 'active')
+                ->whereHas('student', fn ($q) => $q->where('is_active', true))
+                ->whereDate('due_date', today())
                 ->count(),
             'due_next_7_days' => StudentPlan::where('personal_id', $me->id)
                 ->where('status', 'active')

@@ -45,6 +45,40 @@ class StudentPlan extends Model
         return $q->whereIn('status', ['active', 'overdue', 'suspended'])->whereDate('due_date', '<=', self::inactiveCutoff());
     }
 
+    /**
+     * Treino travado AGORA: plano suspenso, ou venceu e já passou da tolerância do personal
+     * (Financeiro › Treino de quem não pagou; padrão 0 = trava no dia seguinte ao vencimento).
+     * Calculado pela data, então o treino some no dia do bloqueio mesmo antes da rotina da meia-noite rodar.
+     * Continua travado depois que o aluno vira inativo (5º dia), até o personal dar baixa no pagamento.
+     */
+    public function locksTraining(?\Illuminate\Support\Carbon $today = null): bool
+    {
+        if ($this->status === 'suspended') {
+            return true;
+        }
+        if (! in_array($this->status, ['active', 'overdue'], true) || $this->never_block || ! $this->due_date) {
+            return false;
+        }
+        $p = $this->personal;
+        if (! $p || ! $p->block_students) {
+            return false;
+        }
+        $today = ($today ?? \Illuminate\Support\Carbon::today())->copy()->startOfDay();
+        $due = $this->due_date->copy()->startOfDay();
+
+        return $due->lt($today) && (int) $due->diffInDays($today) > (int) $p->block_after_days;
+    }
+
+    /** O aluno tem algum plano que trava o treino agora. */
+    public static function studentLocked(int $studentId): bool
+    {
+        return static::with('personal:id,block_students,block_after_days')
+            ->where('student_id', $studentId)
+            ->whereIn('status', ['active', 'overdue', 'suspended'])
+            ->get()
+            ->contains(fn (self $sp) => $sp->locksTraining());
+    }
+
     protected function casts(): array
     {
         return [
