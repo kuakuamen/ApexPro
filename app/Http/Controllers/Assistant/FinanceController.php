@@ -7,6 +7,8 @@ use App\Http\Controllers\FinancialController;
 use App\Models\FinancialPlan;
 use App\Models\Payment;
 use App\Models\StudentPlan;
+use App\Models\User;
+use App\Support\BillingDigest;
 use App\Support\BrazilPhone;
 use App\Support\StudentStatus;
 use Carbon\Carbon;
@@ -26,16 +28,17 @@ class FinanceController extends FinancialController
     {
         $pid = Auth::id();
         $now = Carbon::now();
+        $out = $this->inactiveStudentIds(); // quem parou de treinar não entra em nada que está em aberto
 
         $recebido = (float) Payment::where('personal_id', $pid)->where('status', 'paid')
             ->whereYear('paid_at', $now->year)->whereMonth('paid_at', $now->month)->sum('amount');
-        $pendente = (float) Payment::where('personal_id', $pid)->where('status', 'pending')
+        $pendente = (float) Payment::where('personal_id', $pid)->where('status', 'pending')->whereNotIn('student_id', $out)
             ->whereYear('due_date', $now->year)->whereMonth('due_date', $now->month)->sum('amount');
-        $vencido = (float) Payment::where('personal_id', $pid)->where('status', 'overdue')
+        $vencido = (float) Payment::where('personal_id', $pid)->where('status', 'overdue')->whereNotIn('student_id', $out)
             ->whereYear('due_date', $now->year)->whereMonth('due_date', $now->month)->sum('amount');
 
         $upcoming = StudentPlan::with('student:id,name', 'financialPlan:id,name,price')
-            ->where('personal_id', $pid)->where('status', 'active')
+            ->where('personal_id', $pid)->where('status', 'active')->whereNotIn('student_id', $out)
             ->whereBetween('due_date', [$now->copy()->startOfDay(), $now->copy()->addDays(7)->endOfDay()])
             ->orderBy('due_date')->get();
 
@@ -45,9 +48,9 @@ class FinanceController extends FinancialController
             'pending' => $pendente,
             'overdue' => $vencido,
             'expected_total' => $recebido + $pendente + $vencido,
-            'active_students' => StudentPlan::where('personal_id', $pid)->where('status', 'active')->count(),
-            'defaulting_students' => StudentPlan::where('personal_id', $pid)->whereIn('status', ['overdue', 'suspended'])->count(),
-            'inactive_students'   => StudentPlan::where('personal_id', $pid)->inactiveByPayment()->count(), // 5º dia sem pagamento
+            'active_students' => StudentPlan::where('personal_id', $pid)->where('status', 'active')->whereNotIn('student_id', $out)->count(),
+            'defaulting_students' => StudentPlan::where('personal_id', $pid)->whereIn('status', ['overdue', 'suspended'])->whereNotIn('student_id', $out)->count(),
+            'inactive_students'   => count($out), // desativados pelo personal ou 5º dia sem pagamento
             'due_next_7_days' => $upcoming->map(fn (StudentPlan $sp) => [
                 'student_plan_id' => $sp->id,
                 'student' => $sp->student?->name,
@@ -55,6 +58,40 @@ class FinanceController extends FinancialController
                 'amount' => $sp->amount(),
                 'due_date' => $sp->due_date?->format('Y-m-d'),
             ])->values(),
+        ]);
+    }
+
+    /**
+     * Quem vence HOJE e ainda não pagou. Mesma regra do aviso das 8h (BillingDigest): só aluno ativo.
+     * Quem já pagou não aparece (a baixa avança o vencimento do plano).
+     */
+    public function dueToday()
+    {
+        $out = $this->inactiveStudentIds();
+        $open = Payment::where('personal_id', Auth::id())->where('status', 'pending')
+            ->whereDate('due_date', today())->get();
+        $paidPlans = Payment::where('personal_id', Auth::id())->where('status', 'paid')
+            ->whereDate('due_date', today())->whereNotNull('student_plan_id')->pluck('student_plan_id')->all();
+
+        $items = BillingDigest::items(Auth::user())
+            ->filter(fn ($i) => $i['when'] === 'hoje'
+                && ! in_array($i['student']->id, $out, true)
+                && ! ($i['kind'] === 's' && in_array($i['id'], $paidPlans, true)))
+            ->map(fn ($i) => [
+                'student_id' => $i['student']->id,
+                'student' => $i['student']->name,
+                'whatsapp' => BrazilPhone::whatsapp($i['student']->phone),
+                'amount' => $i['amount'],
+                'due_date' => $i['due']->format('Y-m-d'),
+                // id para dar baixa em payments/<id>/paid
+                'payment_id' => $i['kind'] === 'p' ? $i['id'] : $open->firstWhere('student_plan_id', $i['id'])?->id,
+            ])->values();
+
+        return $this->ok([
+            'date' => today()->format('Y-m-d'),
+            'count' => $items->count(),
+            'total' => (float) $items->sum('amount'),
+            'students' => $items,
         ]);
     }
 
@@ -101,6 +138,7 @@ class FinanceController extends FinancialController
 
     // ─── Vínculos aluno ↔ plano ─────────────────────────────────────────────
 
+    /** Inativos ficam de fora; ?include_inactive=1 traz todos. */
     public function listStudentPlans(Request $request)
     {
         $q = StudentPlan::with('student:id,name,phone', 'financialPlan:id,name,price')->where('personal_id', Auth::id());
@@ -108,6 +146,9 @@ class FinanceController extends FinancialController
             $q->whereIn('status', ['overdue', 'suspended']);
         } elseif ($request->filled('status')) {
             $q->where('status', $request->query('status'));
+        }
+        if (! $request->boolean('include_inactive')) {
+            $q->whereNotIn('student_id', $this->inactiveStudentIds());
         }
 
         return $this->ok([
@@ -185,18 +226,27 @@ class FinanceController extends FinancialController
 
     // ─── Pagamentos ─────────────────────────────────────────────────────────
 
-    /** status: overdue (inclui pendente vencido) | pending | paid | all ; student_id e month (YYYY-MM) opcionais. */
+    /**
+     * status: open (tudo que falta pagar) | overdue (inclui pendente vencido) | pending | paid | all.
+     * Opcionais: student_id, month (YYYY-MM), due_date (YYYY-MM-DD). Sem status: só o que está em aberto,
+     * ou o histórico completo quando vem student_id.
+     * Cobrança em aberto de aluno inativo fica de fora (o que ele já pagou continua), a não ser que
+     * venha o student_id dele ou include_inactive=1.
+     */
     public function listPayments(Request $request)
     {
         $v = $request->validate([
-            'status' => 'nullable|in:overdue,pending,paid,all',
+            'status' => 'nullable|in:open,overdue,pending,paid,all',
             'student_id' => 'nullable|integer',
             'month' => ['nullable', 'regex:/^\d{4}-\d{2}$/'],
+            'due_date' => 'nullable|date_format:Y-m-d',
         ]);
+        $status = $v['status'] ?? (empty($v['student_id']) ? 'open' : 'all');
         $today = today();
         $q = Payment::with('student:id,name,phone', 'studentPlan.financialPlan:id,name')->where('personal_id', Auth::id());
 
-        match ($v['status'] ?? 'all') {
+        match ($status) {
+            'open' => $q->whereIn('status', ['pending', 'overdue'])->orderBy('due_date'),
             'overdue' => $q->where(fn ($w) => $w->where('status', 'overdue')
                 ->orWhere(fn ($w2) => $w2->where('status', 'pending')->whereDate('due_date', '<', $today)))->orderBy('due_date'),
             'pending' => $q->where('status', 'pending')->whereDate('due_date', '>=', $today)->orderBy('due_date'),
@@ -208,9 +258,16 @@ class FinanceController extends FinancialController
             $this->ownStudent($v['student_id']);
             $q->where('student_id', $v['student_id']);
         }
+        if (empty($v['student_id']) && ! $request->boolean('include_inactive')) {
+            $out = $this->inactiveStudentIds();
+            $q->where(fn ($w) => $w->where('status', 'paid')->orWhereNotIn('student_id', $out));
+        }
+        if (!empty($v['due_date'])) {
+            $q->whereDate('due_date', $v['due_date']);
+        }
         if (!empty($v['month'])) {
             [$y, $m] = explode('-', $v['month']);
-            $col = ($v['status'] ?? null) === 'paid' ? 'paid_at' : 'due_date';
+            $col = $status === 'paid' ? 'paid_at' : 'due_date';
             $q->whereYear($col, (int) $y)->whereMonth($col, (int) $m);
         }
 
@@ -393,6 +450,21 @@ class FinanceController extends FinancialController
     }
 
     // ─── Auxiliares ─────────────────────────────────────────────────────────
+
+    /**
+     * Alunos inativos deste personal (desativados ou no 5º dia sem pagamento), pela mesma regra da tela "Meus alunos".
+     *
+     * @return array<int, int>
+     */
+    private function inactiveStudentIds(): array
+    {
+        $ids = StudentPlan::where('personal_id', Auth::id())->pluck('student_id')
+            ->merge(Payment::where('personal_id', Auth::id())->distinct()->pluck('student_id'))->unique();
+        $students = User::whereIn('id', $ids)->get(['id', 'is_active']);
+
+        return StudentStatus::forStudents(Auth::user(), $students)
+            ->filter(fn ($s) => $s['status'] === StudentStatus::INACTIVE)->keys()->all();
+    }
 
     private function ownPlan(int $id): FinancialPlan
     {

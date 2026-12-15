@@ -115,6 +115,7 @@ Route::prefix('assistant')
             Route::patch('payments/{payment}/paid', [FinanceController::class, 'pay'])->whereNumber('payment');
             Route::patch('payments/{payment}/reverse', [FinanceController::class, 'reverse'])->whereNumber('payment');
             Route::get('overdue', [FinanceController::class, 'overdue']);
+            Route::get('due-today', [FinanceController::class, 'dueToday']);
             Route::post('generate', [FinanceController::class, 'generate']);
             Route::post('suspend-check', [FinanceController::class, 'suspendCheck']);
             Route::get('report', [FinanceController::class, 'report']);

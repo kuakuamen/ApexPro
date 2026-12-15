@@ -60,6 +60,7 @@ class StudentsController extends Controller
                 ->count(),
             'due_next_7_days' => StudentPlan::where('personal_id', $me->id)
                 ->where('status', 'active')
+                ->whereHas('student', fn ($q) => $q->where('is_active', true))
                 ->whereBetween('due_date', [today(), today()->addDays(7)])
                 ->count(),
             'now' => now()->format('Y-m-d H:i'),
