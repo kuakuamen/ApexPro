@@ -345,6 +345,9 @@ class FinanceController extends FinancialController
 
         $this->markPaid($request, $p);
         $p->refresh();
+        if ($p->status !== 'paid') {
+            return $this->fail('card_subscription', 'Este aluno paga no cartão automático: a baixa entra sozinha. Para receber de outro jeito, ele precisa cancelar a cobrança automática no app.', 409);
+        }
         $next = Payment::where('student_plan_id', $p->student_plan_id)->where('status', 'pending')
             ->whereDate('due_date', '>', $p->due_date)->orderBy('due_date')->first();
 
@@ -361,6 +364,9 @@ class FinanceController extends FinancialController
             return $this->fail('not_paid', 'Só pagamentos com status pago podem ser estornados.', 409);
         }
 
+        if ($p->gateway_payment_id) {
+            return $this->fail('paid_in_app', 'Este pagamento foi feito pelo app. O dinheiro precisa ser devolvido na conta Asaas, e o estorno entra sozinho.', 409);
+        }
         $this->reversePayment($p);
 
         return $this->ok(['payment' => $this->paymentPayload($p->fresh())]);

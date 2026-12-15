@@ -89,6 +89,17 @@
         {!! StIcon::svg('chevron-right', 'st-chev') !!}
     </a>
 
+    @if(\App\Support\CardSubscriptions::visibleTo(auth()->user()))
+    <a href="{{ route('student.financial') }}" class="st-card st-row">
+        <div class="st-ic g">{!! StIcon::svg('wallet') !!}</div>
+        <div style="flex:1;">
+            <div class="st-row-title">Financeiro</div>
+            <div class="st-row-sub">Seu plano, vencimento e pagamentos</div>
+        </div>
+        {!! StIcon::svg('chevron-right', 'st-chev') !!}
+    </a>
+    @endif
+
     <form method="POST" action="{{ route('logout') }}">
         @csrf
         <button type="submit" class="st-btn st-btn-line" style="color:var(--st-r);">{!! StIcon::svg('logout') !!} Sair da conta</button>

@@ -6,6 +6,7 @@ namespace App\Support;
 class StIcon
 {
     private const PATHS = [
+        'wallet' => 'M4 7a2 2 0 012-2h11v4M4 7v10a2 2 0 002 2h13a1 1 0 001-1V10a1 1 0 00-1-1H6a2 2 0 01-2-2zM16 14h.01',
         'home' => 'M3 10.5L12 3l9 7.5M5 9v11h5v-6h4v6h5V9',
         'barbell' => 'M2 12h2M20 12h2M6 7v10M18 7v10M4 9v6M20 9v6M6 12h12',
         'salad' => 'M4 11h16a8 8 0 01-16 0zM12 11V6M9 7l3-1 3 1M7 11c0-2 1-3 2-4M17 11c0-2-1-3-2-4',

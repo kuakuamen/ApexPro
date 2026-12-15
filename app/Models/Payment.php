@@ -19,6 +19,11 @@ class Payment extends Model
         'payment_method',
         'status',
         'notes',
+        'gateway_payment_id',
+        'gateway_fee',
+        'apex_fee',
+        'net_amount',
+        'available_at',
     ];
 
     protected function casts(): array
@@ -27,6 +32,7 @@ class Payment extends Model
             'amount'   => 'decimal:2',
             'due_date' => 'date',
             'paid_at'  => 'date',
+            'available_at' => 'date',
         ];
     }
 

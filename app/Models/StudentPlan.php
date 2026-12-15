@@ -26,6 +26,17 @@ class StudentPlan extends Model
      */
     public const INACTIVE_FROM_DAY = 5;
 
+    /** Cartão automático (Apex Pay): plano que acaba ou muda de valor/período não pode continuar sendo cobrado. */
+    protected static function booted(): void
+    {
+        static::updating(function (self $sp) {
+            if ($sp->isDirty(['price', 'financial_plan_id', 'periodicity', 'custom_days'])) {
+                \App\Support\CardSubscriptions::stopPlan($sp, 'plan_changed');
+            }
+        });
+        static::deleting(fn (self $sp) => \App\Support\CardSubscriptions::stopPlan($sp, 'ended'));
+    }
+
     /** Vencimento até esta data = aluno inativo (já no 5º dia sem pagamento). */
     public static function inactiveCutoff(): \Illuminate\Support\Carbon
     {
@@ -66,7 +77,8 @@ class StudentPlan extends Model
         $today = ($today ?? \Illuminate\Support\Carbon::today())->copy()->startOfDay();
         $due = $this->due_date->copy()->startOfDay();
 
-        return $due->lt($today) && (int) $due->diffInDays($today) > (int) $p->block_after_days;
+        return $due->lt($today) && (int) $due->diffInDays($today) > (int) $p->block_after_days
+            && ! \App\Support\CardSubscriptions::covers($this, $today);
     }
 
     /** O aluno tem algum plano que trava o treino agora. */
@@ -159,7 +171,8 @@ class StudentPlan extends Model
             if (! $p || ! $p->block_students) {
                 continue;
             }
-            if ($sp->due_date->copy()->startOfDay()->diffInDays($today) > (int) $p->block_after_days) {
+            if ($sp->due_date->copy()->startOfDay()->diffInDays($today) > (int) $p->block_after_days
+                && ! \App\Support\CardSubscriptions::covers($sp, $today)) {
                 $sp->update(['status' => 'suspended']);
                 $blocked++;
             }

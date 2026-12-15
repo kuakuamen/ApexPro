@@ -25,6 +25,14 @@
             'icon'  => 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z',
         ],
     ];
+    if (\App\Support\CardSubscriptions::visibleTo(auth()->user()) && ! (config('apexpay.driver') === 'fake' && app()->environment('production'))) {
+        $financialTabs[] = [
+            'key'   => 'wallet',
+            'label' => 'Carteira',
+            'route' => 'personal.financial.wallet',
+            'icon'  => 'M4 7a2 2 0 012-2h11v4M4 7v10a2 2 0 002 2h13a1 1 0 001-1V10a1 1 0 00-1-1H6a2 2 0 01-2-2zM16 14h.01',
+        ];
+    }
     $currentTab = $activeTab ?? 'dashboard';
     $navLight = $light ?? false;
 @endphp

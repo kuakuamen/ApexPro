@@ -66,7 +66,7 @@ class BillingDigest
             ->whereDate('due_date', '>=', $today->toDateString())->whereDate('due_date', '<=', $tomorrow->toDateString())
             ->get();
         foreach ($plans as $sp) {
-            if (! $sp->student || $sp->amount() <= 0) {
+            if (! $sp->student || $sp->amount() <= 0 || CardSubscriptions::covers($sp, $today)) {
                 continue;
             }
             $items->push([
@@ -77,13 +77,16 @@ class BillingDigest
         }
 
         // Cobranças avulsas em aberto que vencem hoje/amanhã (sem plano por trás)
-        $loose = Payment::with('student')
+        $loose = Payment::with('student', 'studentPlan')
             ->where('personal_id', $personal->id)
             ->where('status', 'pending')
             ->whereHas('student', fn ($q) => $q->where('is_active', true))
             ->whereDate('due_date', '>=', $today->toDateString())->whereDate('due_date', '<=', $tomorrow->toDateString())
             ->get();
         foreach ($loose as $p) {
+            if ($p->studentPlan && CardSubscriptions::covers($p->studentPlan, $today)) {
+                continue;
+            }
             if (! $p->student || $items->contains(fn ($i) => $i['student']->id === $p->student_id && $i['due']->isSameDay($p->due_date))) {
                 continue;
             }

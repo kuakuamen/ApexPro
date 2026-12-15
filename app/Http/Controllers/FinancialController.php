@@ -538,6 +538,10 @@ class FinancialController extends Controller
         if ($p->status === 'paid') {
             return back()->with('error', 'Este pagamento já foi registrado.');
         }
+        $sp = $p->studentPlan;
+        if ($sp && $sp->due_date && $p->due_date->gte($sp->due_date) && \App\Support\CardSubscriptions::covers($sp)) {
+            return back()->with('error', 'Este aluno paga no cartão automático e a baixa entra sozinha. Para receber de outro jeito, peça para ele cancelar a cobrança automática no app.');
+        }
         $dv = trim((string) $request->input('discount_value'));
         if (str_contains($dv, ',')) {
             $request->merge(['discount_value' => str_replace(['.', ','], ['', '.'], $dv)]);
@@ -578,7 +582,7 @@ class FinancialController extends Controller
         ]);
 
         // Mensalidade: avança o plano para o próximo vencimento e lança a próxima cobrança.
-        $voltou = $this->advancePlanAfter($p);
+        $voltou = \App\Support\StudentBilling::advanceAfter($p);
 
         if ($voltou) {
             return back()->with('success', 'Pagamento confirmado e aluno ativo de novo! Novo ciclo a partir de hoje, próximo vencimento em '
@@ -586,46 +590,6 @@ class FinancialController extends Controller
         }
 
         return back()->with('success', 'Pagamento confirmado com sucesso!');
-    }
-
-    /**
-     * Depois que a cobrança do ciclo atual é paga, o plano avança: novo vencimento + próxima cobrança pendente.
-     * Se o próximo vencimento já passou (aluno parado vários ciclos), o ciclo recomeça a partir de hoje e a
-     * data é devolvida; senão devolve null. Cobrança antiga (o plano já está num ciclo mais novo) não mexe no plano.
-     */
-    protected function advancePlanAfter(Payment $p): ?Carbon
-    {
-        $sp = $p->studentPlan;
-        if (! $sp || ! $sp->financialPlan || ($sp->due_date && $p->due_date->lt($sp->due_date))) {
-            return null;
-        }
-
-        $voltou = null;
-        $nextDue = $sp->financialPlan->nextDueDate($p->due_date);
-        if ($nextDue->lt(Carbon::today())) {
-            $nextDue = $sp->financialPlan->nextDueDate(Carbon::today());
-            $voltou = $nextDue;
-        }
-
-        $sp->update(['due_date' => $nextDue, 'status' => 'active']);
-
-        $exists = Payment::where('student_plan_id', $sp->id)
-            ->whereDate('due_date', $nextDue)
-            ->whereIn('status', ['pending', 'overdue'])
-            ->exists();
-
-        if (! $exists) {
-            Payment::create([
-                'student_plan_id' => $sp->id,
-                'student_id'      => $sp->student_id,
-                'personal_id'     => $sp->personal_id,
-                'amount'          => $sp->amount(),
-                'due_date'        => $nextDue,
-                'status'          => 'pending',
-            ]);
-        }
-
-        return $voltou;
     }
 
     /**
@@ -641,27 +605,11 @@ class FinancialController extends Controller
             return back()->with('error', 'Apenas pagamentos com status "Pago" podem ser estornados.');
         }
 
-        $late = $p->due_date->lt(Carbon::today());
-        $p->update([
-            'status'          => $late ? 'overdue' : 'pending',
-            'paid_at'         => null,
-            'payment_method'  => null,
-            'amount'          => $p->original_amount ?? $p->amount,
-            'original_amount' => null,
-            'discount_type'   => null,
-            'discount_value'  => null,
-        ]);
-
-        $sp = $p->studentPlan;
-        $newerPaid = $sp && Payment::where('student_plan_id', $sp->id)->where('id', '!=', $p->id)
-            ->where('status', 'paid')->whereDate('due_date', '>', $p->due_date)->exists();
-        if ($sp && ! $newerPaid) {
-            Payment::where('student_plan_id', $sp->id)->where('id', '!=', $p->id)
-                ->whereIn('status', ['pending', 'overdue'])
-                ->whereDate('due_date', '>', $p->due_date)
-                ->delete();
-            $sp->update(['due_date' => $p->due_date, 'status' => $late ? 'overdue' : 'active']);
+        if ($p->gateway_payment_id) {
+            return back()->with('error', 'Este pagamento foi feito pelo app. Devolva o dinheiro na sua conta Asaas e o estorno entra aqui sozinho.');
         }
+
+        $late = \App\Support\StudentBilling::reverse($p);
 
         return back()->with('success', 'Pagamento estornado. Voltou a ficar ' . ($late ? 'vencido' : 'em aberto') . ' e saiu do caixa.');
     }

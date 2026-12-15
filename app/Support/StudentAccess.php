@@ -50,6 +50,10 @@ class StudentAccess
         if (! $state || ($state !== 'locked' && $plan->amount() <= 0)) {
             return null;
         }
+        // Cartão automático em dia: não pede para pagar o que já vai ser cobrado sozinho.
+        if ($state !== 'locked' && CardSubscriptions::covers($plan, $today)) {
+            return null;
+        }
 
         return [
             'state' => $state,

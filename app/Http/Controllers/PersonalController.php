@@ -1175,6 +1175,9 @@ class PersonalController extends Controller
         $name = $student->name;
         $otherLinks = ProfessionalStudent::where('student_id', $student->id)->where('professional_id', '!=', Auth::id())->exists();
 
+        // Antes de mexer no cadastro: se o Asaas não confirmar o cancelamento do cartão, nada muda.
+        \App\Support\CardSubscriptions::stopStudent($student, 'ended', $otherLinks ? (int) Auth::id() : null);
+
         if ($otherLinks) {
             ProfessionalStudent::where('student_id', $student->id)->where('professional_id', Auth::id())->delete();
             Log::info('Aluno desvinculado (tem outro profissional)', ['personal_id' => Auth::id(), 'student_id' => $student->id]);

@@ -11,6 +11,7 @@
     $dueTxt = $a['due']->format('d/m');
     $askPix = \App\Support\StudentContext::whatsappUrl($a['personal'] ?? null, 'Oi! Me passa a chave Pix para pagar a mensalidade?');
     $banner = $banner ?? true;
+    $appPay = $a['personal'] && \App\Support\CardSubscriptions::visibleTo($a['personal']) && app(\App\Services\ApexPay\PaymentGateway::class)->accepts($a['personal']->id);
     [$tone, $title, $sub] = match ($a['state']) {
         'soon'   => ['v', 'Sua mensalidade vence dia ' . $dueTxt, 'Pague até lá para seu treino continuar liberado 💪'],
         'today'  => ['o', 'Sua mensalidade vence hoje', 'Pague hoje para seu treino continuar liberado amanhã.'],
@@ -59,6 +60,10 @@
             </div>
             <div class="pay-amt">{{ $brl }}</div>
 
+            @if($appPay)
+                <a href="{{ route('student.financial') }}#pagar" @click="open = false" class="st-btn" style="margin:12px 0;background:#7c3aed;color:#fff;">Pagar pelo app (cartão ou Pix)</a>
+                <div style="font-size:13px;color:#77728a;">Ou pague direto:</div>
+            @endif
             @if($pix)
                 <div style="font-size:13.5px;color:#55556a;margin-top:6px;">Pague no Pix com a chave de {{ $pName }}:</div>
                 <div class="pay-key">

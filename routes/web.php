@@ -24,6 +24,9 @@ use Illuminate\Support\Facades\Auth;
 // Webhook Mercado Pago (sem CSRF, sem auth)
 Route::post('/webhooks/mercadopago', [WebhookController::class, 'handle'])->name('webhook.mercadopago');
 
+// Apex Pay: avisos das cobranças dos alunos (token próprio de cada personal)
+Route::post('/webhooks/apex-pay/{uuid}', [\App\Http\Controllers\ApexPayWebhookController::class, 'handle'])->whereUuid('uuid')->name('webhook.apexpay');
+
 // Webhook Asaas (sem CSRF, sem auth)
 Route::post('/webhooks/asaas', [AsaasWebhookController::class, 'handle'])->name('webhook.asaas');
 
@@ -180,6 +183,12 @@ Route::patch('/alunos/{student}/reset-password', [PersonalController::class, 're
     Route::post('/resumo-treinos', [\App\Http\Controllers\BillingReminderController::class, 'workoutSummary'])->name('workout-summary');
     Route::post('/aviso-sem-treinar', [\App\Http\Controllers\BillingReminderController::class, 'inactivityAlert'])->name('inactivity-alert');
     Route::prefix('financeiro')->name('financial.')->group(function () {
+        // Apex Pay: saldo e simulação de antecipação
+        Route::get('/carteira',                      [\App\Http\Controllers\WalletController::class, 'index'])      ->name('wallet');
+        Route::post('/carteira/antecipar',           [\App\Http\Controllers\WalletController::class, 'anticipate']) ->middleware('throttle:6,1')->name('wallet.anticipate');
+        Route::get('/receber',                       [\App\Http\Controllers\ReceivingController::class, 'show'])    ->name('receiving');
+        Route::post('/receber',                      [\App\Http\Controllers\ReceivingController::class, 'store'])   ->middleware('throttle:6,1')->name('receiving.store');
+        Route::post('/receber/atualizar',            [\App\Http\Controllers\ReceivingController::class, 'refresh']) ->middleware('throttle:6,1')->name('receiving.refresh');
         Route::get('/planos',                        [FinancialController::class, 'plans'])                 ->name('plans');
         Route::get('/planos/novo',                   [FinancialController::class, 'createPlan'])            ->name('plans.create');
         Route::post('/planos',                       [FinancialController::class, 'storePlan'])             ->name('plans.store');
@@ -311,6 +320,10 @@ Route::middleware(['auth', 'subscription'])->group(function () {
         Route::get('/aluno/progresso', [StudentController::class, 'progress'])->name('student.progress');
         Route::get('/aluno/avaliacao/{measurement}/pdf', [StudentController::class, 'measurementPdf'])->whereNumber('measurement')->name('student.measurements.pdf');
         Route::get('/aluno/perfil', [StudentController::class, 'profile'])->name('student.profile');
+        Route::get('/aluno/financeiro', [\App\Http\Controllers\StudentFinancialController::class, 'index'])->name('student.financial');
+        Route::post('/aluno/financeiro/cartao/{plan}', [\App\Http\Controllers\StudentFinancialController::class, 'subscribe'])->whereNumber('plan')->middleware('throttle:10,1')->name('student.financial.subscribe');
+        Route::post('/aluno/financeiro/pix/{payment}', [\App\Http\Controllers\StudentFinancialController::class, 'pix'])->whereNumber('payment')->middleware('throttle:10,1')->name('student.financial.pix');
+        Route::post('/aluno/financeiro/cancelar/{charge}', [\App\Http\Controllers\StudentFinancialController::class, 'cancel'])->whereNumber('charge')->middleware('throttle:10,1')->name('student.financial.cancel');
         Route::post('/aluno/perfil/foto', [StudentController::class, 'updatePhoto'])->name('student.profile.photo');
         Route::get('/aluno/treino/{workout}/dia/{day}', [StudentController::class, 'activeWorkout'])->name('student.workout.active');
         // Ranking do mês (pontos por treino finalizado e dieta do dia)

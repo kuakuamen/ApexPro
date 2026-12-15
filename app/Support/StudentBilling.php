@@ -197,6 +197,82 @@ class StudentBilling
         });
     }
 
+    /**
+     * Depois que a cobrança do ciclo atual é paga, o plano avança: novo vencimento + próxima cobrança pendente.
+     * Se o próximo vencimento já passou (aluno parado vários ciclos), o ciclo recomeça a partir de hoje e a
+     * data é devolvida; senão devolve null. Cobrança antiga (o plano já está num ciclo mais novo) não mexe no plano.
+     */
+    public static function advanceAfter(Payment $p): ?Carbon
+    {
+        $sp = $p->studentPlan;
+        if (! $sp || ! $sp->financialPlan || ($sp->due_date && $p->due_date->lt($sp->due_date))) {
+            return null;
+        }
+
+        $voltou = null;
+        $nextDue = $sp->financialPlan->nextDueDate($p->due_date);
+        if ($nextDue->lt(Carbon::today())) {
+            $nextDue = $sp->financialPlan->nextDueDate(Carbon::today());
+            $voltou = $nextDue;
+        }
+
+        $sp->update(['due_date' => $nextDue, 'status' => 'active']);
+
+        $exists = Payment::where('student_plan_id', $sp->id)
+            ->whereDate('due_date', $nextDue)
+            ->whereIn('status', ['pending', 'overdue'])
+            ->exists();
+
+        if (! $exists) {
+            Payment::create([
+                'student_plan_id' => $sp->id,
+                'student_id'      => $sp->student_id,
+                'personal_id'     => $sp->personal_id,
+                'amount'          => $sp->amount(),
+                'due_date'        => $nextDue,
+                'status'          => 'pending',
+            ]);
+        }
+
+        return $voltou;
+    }
+
+    /**
+     * Desfaz uma baixa: o pagamento volta a ficar em aberto e o plano volta o vencimento, se era a última mensalidade paga.
+     * Devolve se o pagamento ficou vencido.
+     */
+    public static function reverse(Payment $p): bool
+    {
+        $late = $p->due_date->lt(Carbon::today());
+        $p->update([
+            'status'          => $late ? 'overdue' : 'pending',
+            'paid_at'         => null,
+            'payment_method'  => null,
+            'amount'          => $p->original_amount ?? $p->amount,
+            'original_amount' => null,
+            'discount_type'   => null,
+            'discount_value'  => null,
+            'gateway_payment_id' => null,
+            'gateway_fee'     => null,
+            'apex_fee'        => null,
+            'net_amount'      => null,
+            'available_at'    => null,
+        ]);
+
+        $sp = $p->studentPlan;
+        $newerPaid = $sp && Payment::where('student_plan_id', $sp->id)->where('id', '!=', $p->id)
+            ->where('status', 'paid')->whereDate('due_date', '>', $p->due_date)->exists();
+        if ($sp && ! $newerPaid) {
+            Payment::where('student_plan_id', $sp->id)->where('id', '!=', $p->id)
+                ->whereIn('status', ['pending', 'overdue'])
+                ->whereDate('due_date', '>', $p->due_date)
+                ->delete();
+            $sp->update(['due_date' => $p->due_date, 'status' => $late ? 'overdue' : 'active']);
+        }
+
+        return $late;
+    }
+
     private static function recordSale(StudentPlan $sp, FinancialPlan $plan, Carbon $soldAt): Sale
     {
         return Sale::create([

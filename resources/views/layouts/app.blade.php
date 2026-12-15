@@ -293,7 +293,7 @@
                 ['diets.index', 'Dieta', 'salad', ['diets.*']],
                 ['student.ranking', 'Ranking', 'trophy', ['student.ranking']],
                 ['student.progress', 'Evolução', 'chart', ['student.progress', 'student.evolution']],
-                ['student.profile', 'Perfil', 'user', ['student.profile']],
+                ['student.profile', 'Perfil', 'user', ['student.profile', 'student.financial']],
             ] as [$navRoute, $navLabel, $navIcon, $navMatch])
                 @php $navOn = request()->routeIs(...$navMatch); @endphp
                 <a href="{{ route($navRoute) }}" class="{{ $navOn ? 'on' : '' }}" @if($navOn) aria-current="page" @endif>

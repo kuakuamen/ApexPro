@@ -1,0 +1,572 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AppCharge;
+use App\Models\FinancialPlan;
+use App\Models\GatewayAccount;
+use App\Models\Payment;
+use App\Models\ProfessionalStudent;
+use App\Models\ProfessionalSubscription;
+use App\Models\StudentPlan;
+use App\Models\User;
+use App\Services\ApexPay\AsaasGateway;
+use App\Support\BillingDigest;
+use App\Support\StudentAccess;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+/** Apex Pay com o Asaas simulado: nenhuma chamada sai de verdade. */
+class ApexPayAsaasTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const TOKEN = 'token-do-webhook-de-teste-com-mais-de-32-letras';
+
+    private const FEES = ['card_fixed' => 0.49, 'card_percent' => 2.99, 'card_days' => 32, 'pix_fixed' => 1.99, 'pix_percent' => 0.0, 'pix_min' => 0.0,
+        'pix_max' => null, 'pix_promo' => null, 'pix_promo_until' => null, 'anticipation_rate' => 1.25];
+
+    private User $personal;
+
+    private User $student;
+
+    private StudentPlan $plan;
+
+    private ?GatewayAccount $account = null;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        Http::preventStrayRequests();
+        Carbon::setTestNow('2026-12-15 10:00:00');
+        config(['apexpay.enabled' => true, 'apexpay.driver' => 'asaas', 'apexpay.card_fee' => 3.99, 'apexpay.pix_fee' => 1.99,
+            'apexpay.asaas.api_key' => 'chave-do-apex', 'apexpay.asaas.env' => 'sandbox', 'apexpay.asaas.wallet_id' => 'carteira-apex',
+            'apexpay.asaas.webhook_base' => 'https://apex.test', 'apexpay.asaas.alert_email' => 'aviso@apex.test',
+            'apexpay.asaas.card_cost_fixed' => 0.49, 'apexpay.asaas.card_cost_percent' => 2.99,
+            'apexpay.asaas.pix_cost_fixed' => 1.99, 'apexpay.asaas.pix_cost_percent' => 0]);
+
+        $this->personal = User::factory()->create(['role' => 'personal', 'name' => 'Eduardo Luiz', 'is_active' => true, 'max_students' => 0, 'block_students' => true, 'block_after_days' => 0]);
+        ProfessionalSubscription::create(['user_id' => $this->personal->id, 'plan_id' => 'plan_mensal', 'plan_name' => 'Mensal', 'max_students' => 0,
+            'price' => 97, 'status' => 'active', 'starts_at' => now()->subMonth(), 'expires_at' => now()->addMonth()]);
+        $this->student = User::factory()->create(['role' => 'aluno', 'name' => 'Ana Paula', 'is_active' => true]);
+        ProfessionalStudent::create(['professional_id' => $this->personal->id, 'student_id' => $this->student->id, 'type' => 'personal']);
+        $fp = FinancialPlan::create(['personal_id' => $this->personal->id, 'name' => 'Consultoria', 'price' => 200, 'periodicity' => 'monthly', 'active' => true]);
+        $this->plan = StudentPlan::create(['student_id' => $this->student->id, 'personal_id' => $this->personal->id, 'financial_plan_id' => $fp->id,
+            'start_date' => '2026-11-20', 'due_date' => '2026-12-20', 'periodicity' => 'monthly', 'status' => 'active']);
+        $this->open('2026-12-20');
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function open(string $due, float $amount = 200): Payment
+    {
+        return Payment::create(['student_plan_id' => $this->plan->id, 'student_id' => $this->student->id, 'personal_id' => $this->personal->id,
+            'amount' => $amount, 'due_date' => $due, 'status' => $due < '2026-12-15' ? 'overdue' : 'pending']);
+    }
+
+    private function account(string $status = 'approved'): GatewayAccount
+    {
+        $this->account = GatewayAccount::create(['uuid' => (string) Str::uuid(), 'personal_id' => $this->personal->id, 'account_id' => 'acc_1',
+            'wallet_id' => 'w_1', 'api_key' => 'chave-do-personal', 'webhook_token' => self::TOKEN, 'status' => $status]);
+        Cache::put(AsaasGateway::feesCacheKey($this->account), self::FEES); // taxas já consultadas
+
+        return $this->account;
+    }
+
+    private function charge(array $extra = []): AppCharge
+    {
+        return AppCharge::create($extra + ['gateway_account_id' => ($this->account ?? $this->account())->id, 'student_id' => $this->student->id,
+            'student_plan_id' => $this->plan->id, 'method' => 'card', 'amount' => 200, 'status' => 'active', 'provider_subscription_id' => 'sub_1',
+            'checkout_id' => 'chk_1', 'card_brand' => 'VISA', 'card_last4' => '4242']);
+    }
+
+    private function asaasPayment(array $extra = []): array
+    {
+        return $extra + ['id' => 'pay_1', 'subscription' => 'sub_1', 'checkoutSession' => 'chk_1', 'dueDate' => '2026-12-20', 'value' => 200, 'netValue' => 193.53,
+            'billingType' => 'CREDIT_CARD', 'status' => 'CONFIRMED', 'confirmedDate' => '2026-12-20', 'estimatedCreditDate' => '2027-01-21',
+            'invoiceUrl' => 'https://sandbox.asaas.com/i/1', 'creditCard' => ['creditCardNumber' => '4242', 'creditCardBrand' => 'VISA'],
+            'split' => [['walletId' => 'carteira-apex', 'fixedValue' => 1.51, 'status' => 'PENDING']]];
+    }
+
+    private int $seq = 0;
+
+    private function hook(string $event, array $body, ?string $id = null, string $token = self::TOKEN)
+    {
+        return $this->postJson(route('webhook.apexpay', $this->account->uuid), ['id' => $id ?? 'evt_' . ++$this->seq, 'event' => $event] + $body, ['asaas-access-token' => $token]);
+    }
+
+    private function form(array $extra = []): array
+    {
+        return $extra + ['name' => 'Eduardo Luiz', 'email' => 'edu@example.com', 'cpf_cnpj' => '529.982.247-25', 'birth_date' => '1990-05-10', 'phone' => '(45) 99999-0000',
+            'income' => '5.000,00', 'postal_code' => '85800-000', 'address' => 'Rua A', 'address_number' => '10', 'province' => 'Centro', 'consent' => '1'];
+    }
+
+    // ── Conta do personal ──
+
+    public function test_personal_ativa_o_recebimento(): void
+    {
+        Http::fake(['*/v3/accounts' => Http::response(['id' => 'acc_9', 'walletId' => 'w_9', 'apiKey' => 'segredo-da-subconta'])]);
+        $this->actingAs($this->personal)->get(route('personal.financial.receiving'))->assertOk()
+            ->assertSee('R$ 192,02')->assertSee('R$ 196,02')->assertSee('até R$ 49,00 no cartão ou R$ 100,00 no Pix');
+        $this->post(route('personal.financial.receiving.store'), $this->form())->assertRedirect(route('personal.financial.receiving'))->assertSessionHasNoErrors();
+
+        $a = GatewayAccount::sole();
+        $this->assertSame(['acc_9', 'w_9', 'segredo-da-subconta', 'pending'], [$a->account_id, $a->wallet_id, $a->api_key, $a->status]);
+        $raw = DB::table('gateway_accounts')->first();
+        $this->assertStringNotContainsString('segredo-da-subconta', $raw->api_key); // gravada criptografada
+        $this->assertStringNotContainsString($a->webhook_token, $raw->webhook_token);
+        $this->assertArrayNotHasKey('api_key', $a->toArray());
+
+        Http::assertSent(fn ($r) => $r->url() === 'https://api-sandbox.asaas.com/v3/accounts' && $r->hasHeader('access_token', 'chave-do-apex')
+            && $r['cpfCnpj'] === '52998224725' && $r['mobilePhone'] === '45999990000' && (float) $r['incomeValue'] === 5000.0 && $r['birthDate'] === '1990-05-10'
+            && ! isset($r['companyType'])
+            && $r['webhooks'][0]['url'] === 'https://apex.test/webhooks/apex-pay/' . $a->uuid && strlen($r['webhooks'][0]['authToken']) >= 32);
+        $this->get(route('personal.financial.receiving'))->assertOk()->assertSee('Falta o Asaas aprovar')->assertDontSee('Ativar recebimento');
+
+        // Enviar de novo não abre outra conta
+        $this->post(route('personal.financial.receiving.store'), $this->form());
+        Http::assertSentCount(1);
+    }
+
+    public function test_cadastro_confere_os_dados_e_nao_perde_o_que_foi_digitado(): void
+    {
+        Http::fake(['*/v3/accounts' => Http::response(['errors' => [['description' => 'Este e-mail já está em uso.']]], 400)]);
+        $this->actingAs($this->personal)->from(route('personal.financial.receiving'));
+        $this->post(route('personal.financial.receiving.store'), $this->form(['cpf_cnpj' => '111.111.111-11', 'birth_date' => '2015-01-01', 'phone' => '123', 'income' => 'abc', 'consent' => null]))
+            ->assertSessionHasErrors(['cpf_cnpj', 'birth_date', 'phone', 'income', 'consent']);
+        $this->post(route('personal.financial.receiving.store'), $this->form(['cpf_cnpj' => '12.345.678/0001-95', 'birth_date' => '']))->assertSessionHasErrors(['company_type']);
+        Http::assertNothingSent();
+
+        $this->post(route('personal.financial.receiving.store'), $this->form())->assertSessionHas('error', 'O Asaas respondeu: Este e-mail já está em uso.');
+        $this->assertSame('5.000,00', session()->getOldInput('income'));
+        $this->assertSame(0, GatewayAccount::count());
+    }
+
+    public function test_sem_chave_ou_sem_carteira_do_apex_ninguem_cobra(): void
+    {
+        $this->account();
+        config(['apexpay.asaas.wallet_id' => null]);
+        $this->actingAs($this->personal)->get(route('personal.financial.receiving'))->assertNotFound();
+        $this->actingAs($this->student)->get(route('student.financial'))->assertOk()->assertDontSee('Assinar com cartão');
+        $this->post(route('student.financial.subscribe', $this->plan->id))->assertSessionHas('error');
+        $this->assertSame(0, AppCharge::count());
+    }
+
+    // ── Aluno ──
+
+    public function test_aluno_assina_com_cartao_e_reaproveita_o_link(): void
+    {
+        $this->account();
+        Http::fake(['*/v3/checkouts' => Http::response(['id' => 'chk_9', 'link' => 'https://sandbox.asaas.com/checkoutSession/show?id=chk_9'])]);
+        $this->actingAs($this->student)->get(route('student.financial'))->assertOk()
+            ->assertSee('Assinar com cartão')->assertSee('Primeira cobrança: 20/12/2026')->assertSee('Pagar R$ 200,00 no Pix', false);
+
+        $this->post(route('student.financial.subscribe', $this->plan->id))->assertRedirect('https://sandbox.asaas.com/checkoutSession/show?id=chk_9');
+        $this->post(route('student.financial.subscribe', $this->plan->id))->assertRedirect('https://sandbox.asaas.com/checkoutSession/show?id=chk_9');
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($r) => $r->hasHeader('access_token', 'chave-do-personal') && $r['billingTypes'] === ['CREDIT_CARD'] && $r['chargeTypes'] === ['RECURRENT']
+            && $r['subscription'] === ['cycle' => 'MONTHLY', 'nextDueDate' => '2026-12-20 00:00:00'] && (float) $r['items'][0]['value'] === 200.0
+            && $r['splits'] === [['walletId' => 'carteira-apex', 'fixedValue' => 1.51]]);
+    }
+
+    public function test_parte_do_apex(): void
+    {
+        $share = fn ($v, $m, $f = []) => AsaasGateway::apexShare($v, $m, $f + self::FEES);
+        $this->assertSame(151, $share(20000, 'card')); // 7,98 - (0,49 + 5,98)
+        $this->assertSame(199, $share(20000, 'pix'));  // 3,98 - 1,99
+        $this->assertSame(0, $share(4000, 'card'));    // mensalidade baixa: a taxa do Asaas come tudo
+        $this->assertSame(0, $share(10000, 'pix'));
+        // Pix com promoção até uma data, e Pix por porcentagem com mínimo e máximo
+        $this->assertSame(299, $share(20000, 'pix', ['pix_promo' => 0.99, 'pix_promo_until' => '2027-03-01']));
+        $this->assertSame(199, $share(20000, 'pix', ['pix_promo' => 0.99, 'pix_promo_until' => '2026-12-15']));
+        $this->assertSame(298, $share(20000, 'pix', ['pix_fixed' => 0.0, 'pix_percent' => 0.5]));
+        $this->assertSame(198, $share(20000, 'pix', ['pix_fixed' => 0.0, 'pix_percent' => 0.5, 'pix_min' => 2.0]));
+    }
+
+    public function test_usa_a_taxa_real_da_conta_e_ignora_a_promocao_na_assinatura(): void
+    {
+        $this->account();
+        Cache::forget(AsaasGateway::feesCacheKey($this->account));
+        Http::fake([
+            '*/v3/myAccount/fees' => Http::response(['payment' => [
+                'creditCard' => ['operationValue' => 0.49, 'oneInstallmentPercentage' => 2.89, 'discountOneInstallmentPercentage' => 1.99, 'discountExpiration' => '2027-03-01', 'daysToReceive' => 32],
+                'pix' => ['fixedFeeValue' => 1.99, 'fixedFeeValueWithDiscount' => 0.99, 'discountExpiration' => '2027-03-01']],
+                'anticipation' => ['creditCard' => ['detachedMonthlyFeeValue' => 1.25]]]),
+            '*/v3/checkouts' => Http::response(['id' => 'chk_9', 'link' => 'https://sandbox.asaas.com/x']),
+        ]);
+        $this->actingAs($this->student)->post(route('student.financial.subscribe', $this->plan->id))->assertRedirect();
+        $this->post(route('student.financial.pix', Payment::first()->id))->assertRedirect();
+        Http::assertSent(fn ($r) => isset($r['splits']) && $r['billingTypes'] === ['CREDIT_CARD'] && $r['splits'][0]['fixedValue'] === 1.71); // 7,98 - (0,49 + 5,78)
+        Http::assertSent(fn ($r) => isset($r['splits']) && $r['billingTypes'] === ['PIX'] && $r['splits'][0]['fixedValue'] === 2.99);
+        Http::assertSentCount(3); // a taxa foi consultada uma vez só
+    }
+
+    public function test_no_piloto_so_o_personal_da_lista_e_os_alunos_dele_veem(): void
+    {
+        $this->account();
+        $outro = User::factory()->create(['role' => $this->personal->role, 'email' => 'outro@x.test']);
+        $fora = User::factory()->create(['role' => $this->student->role, 'email' => 'fora@x.test']);
+        config(['apexpay.only_personals' => [strtolower($this->personal->email)]]);
+        foreach ([[$this->personal, true], [$this->student, true], [$outro, false], [$fora, false]] as [$u, $ok]) {
+            $this->assertSame($ok, \App\Support\CardSubscriptions::visibleTo($u), $u->email);
+        }
+        $this->actingAs($this->student)->get(route('student.financial'))->assertOk();
+        $this->actingAs($fora)->get(route('student.financial'))->assertNotFound();
+
+        config(['apexpay.only_personals' => []]);
+        $this->assertTrue(\App\Support\CardSubscriptions::visibleTo($outro));
+        config(['apexpay.enabled' => false]);
+        $this->assertFalse(\App\Support\CardSubscriptions::visibleTo($this->personal));
+    }
+
+    // ── Antecipação ──
+
+    private function paid(string $id = 'pay_1', string $status = 'paid'): Payment
+    {
+        return Payment::create(['student_plan_id' => $this->plan->id, 'student_id' => $this->student->id, 'personal_id' => $this->personal->id, 'amount' => 200,
+            'due_date' => '2026-12-15', 'paid_at' => '2026-12-15', 'status' => $status, 'payment_method' => 'cartao', 'gateway_payment_id' => $id,
+            'gateway_fee' => 6.47, 'apex_fee' => 1.51, 'net_amount' => 192.02, 'available_at' => '2027-01-16']);
+    }
+
+    public function test_antecipacao_do_pedido_ate_o_dinheiro_cair(): void
+    {
+        $this->account();
+        $p = $this->paid();
+        $outro = $this->paid('pay_2');
+        config(['apexpay.asaas.env' => 'production']);
+        Http::fake(['*/finance/balance' => Http::response(['balance' => 0]), '*/anticipations/limits' => Http::response(['creditCard' => ['total' => 500, 'available' => 300]]),
+            '*/anticipations/simulate' => Http::response(['fee' => 2.58, 'netValue' => 190.95, 'isDocumentationRequired' => false]),
+            '*/v3/anticipations' => Http::response(['id' => 'ant_1', 'payment' => 'pay_1', 'status' => 'PENDING', 'fee' => 2.58])]);
+        $this->actingAs($this->personal)->get(route('personal.financial.wallet', ['valor' => '200']))->assertOk()
+            ->assertSee('R$ 300,00')->assertSee('1,25%')->assertSee('R$ 189,44')->assertSee('Pedir antecipação')->assertDontSee('estimativa');
+
+        $ask = fn ($o = []) => $this->post(route('personal.financial.wallet.anticipate'), $o + ['ids' => ['pay_1'], 'fee' => 258, 'agree' => 1]);
+        $sent = fn () => Http::recorded(fn ($r) => str_ends_with($r->url(), '/v3/anticipations') && $r->method() === 'POST')->count();
+        $ask(['agree' => null])->assertSessionHasErrors('agree');
+        $ask(['fee' => 100])->assertSessionHas('error');                  // taxa maior que a mostrada
+        $ask(['ids' => ['pay_de_outro']])->assertSessionHas('error');
+        $ask(['ids' => ['pay_1', 'pay_2'], 'fee' => 9999])->assertSessionHas('error'); // passa do limite da conta
+        $this->assertSame(0, $sent());
+
+        $ask()->assertSessionHas('success');
+        $ask()->assertSessionHas('error'); // já pedida
+        $this->assertSame(1, $sent());
+        $this->assertEquals(192.02, $p->fresh()->net_amount); // em análise ainda não muda nada
+        $this->get(route('personal.financial.wallet'))->assertOk()->assertSee('Em análise')->assertSee('antecipação em análise');
+
+        $a = ['anticipation' => ['id' => 'ant_1', 'payment' => 'pay_1', 'status' => 'CREDITED', 'fee' => 2.58]];
+        $this->hook('RECEIVABLE_ANTICIPATION_CREDITED', $a)->assertOk();
+        $this->hook('RECEIVABLE_ANTICIPATION_DEBITED', ['anticipation' => ['status' => 'DEBITED'] + $a['anticipation']])->assertOk();
+        $this->hook('PAYMENT_RECEIVED', ['payment' => $this->asaasPayment(['status' => 'RECEIVED', 'creditDate' => '2027-01-16'])])->assertOk();
+        $p->refresh();
+        $this->assertEquals([189.44, 9.05], [$p->net_amount, $p->gateway_fee]); // taxa descontada uma vez só
+        $this->assertSame('2026-12-15', $p->available_at->toDateString());
+        $this->assertEquals(192.02, $outro->fresh()->net_amount);
+    }
+
+    public function test_antecipacao_negada_mostra_o_motivo_e_pode_pedir_de_novo(): void
+    {
+        $this->account();
+        $p = $this->paid();
+        $this->hook('RECEIVABLE_ANTICIPATION_DENIED', ['anticipation' => ['id' => 'ant_1', 'payment' => 'pay_1', 'status' => 'DENIED', 'fee' => 2.58, 'denialObservation' => 'Sem limite de crédito']])->assertOk();
+        Http::fake(['*/finance/balance' => Http::response(['balance' => 0]), '*/anticipations/limits' => Http::response(['creditCard' => ['available' => 300]])]);
+        $this->actingAs($this->personal)->get(route('personal.financial.wallet', ['valor' => '192,02']))->assertOk()
+            ->assertSee('Negado')->assertSee('Sem limite de crédito')->assertSee('Pedir antecipação')->assertSee('estimativa'); // sandbox não simula
+        $this->assertEquals(192.02, $p->fresh()->net_amount);
+    }
+
+    public function test_antecipacao_sem_limite_sem_resposta_ou_com_documento(): void
+    {
+        $this->account();
+        $this->paid();
+        config(['apexpay.asaas.env' => 'production']);
+        Http::fake(['*/finance/balance' => Http::response(['balance' => 0]),
+            '*/anticipations/limits' => Http::sequence()->push(['creditCard' => ['available' => 0]])->push([], 500)->push(['creditCard' => ['available' => 300]]),
+            '*/anticipations/simulate' => Http::response(['fee' => 2.58, 'isDocumentationRequired' => true])]);
+        $this->actingAs($this->personal)->get(route('personal.financial.wallet'))->assertOk()->assertSee('Você não tem limite para antecipar agora');
+        $this->get(route('personal.financial.wallet'))->assertOk()->assertSee('Não conseguimos consultar seu limite');
+        $this->get(route('personal.financial.wallet', ['valor' => '192,02']))->assertOk()->assertSee('pede nota fiscal ou contrato')->assertDontSee('Pedir antecipação');
+    }
+
+    public function test_primeira_cobranca_do_atrasado_e_hoje(): void
+    {
+        $this->assertSame('2026-12-20', AsaasGateway::firstCharge($this->plan)->toDateString());
+        $this->open('2026-12-01');
+        $this->assertSame('2026-12-15', AsaasGateway::firstCharge($this->plan)->toDateString());
+    }
+
+    public function test_aluno_nao_mexe_no_que_e_de_outro_nem_assina_duas_vezes(): void
+    {
+        $c = $this->charge();
+        $pay = Payment::first();
+        $outro = User::factory()->create(['role' => 'aluno']);
+        $this->actingAs($outro)->post(route('student.financial.subscribe', $this->plan->id))->assertNotFound();
+        $this->post(route('student.financial.pix', $pay->id))->assertNotFound();
+        $this->post(route('student.financial.cancel', $c->id))->assertNotFound();
+
+        $this->actingAs($this->student)->post(route('student.financial.subscribe', $this->plan->id))->assertSessionHas('error');
+        $this->post(route('student.financial.pix', $pay->id))->assertSessionHas('error');
+        $this->assertSame(1, AppCharge::count());
+    }
+
+    public function test_plano_por_dias_fica_so_no_pix(): void
+    {
+        $this->account();
+        $this->plan->financialPlan->update(['periodicity' => 'custom', 'custom_days' => 15]);
+        $this->plan->update(['periodicity' => 'custom', 'custom_days' => 15]);
+        $this->actingAs($this->student)->get(route('student.financial'))->assertOk()->assertDontSee('Assinar com cartão')->assertSee('no Pix');
+    }
+
+    public function test_aluno_cancela_e_se_o_asaas_falhar_continua_ligado(): void
+    {
+        $c = $this->charge();
+        $this->actingAs($this->student)->get(route('student.financial'))->assertOk()->assertSee('Pagamento automático ligado')->assertSee('Visa final 4242');
+        Http::fakeSequence('*/v3/subscriptions/sub_1')->push([], 500)->push(['deleted' => true]);
+
+        $this->post(route('student.financial.cancel', $c->id))->assertSessionHas('error');
+        $this->assertSame('active', $c->fresh()->status);
+
+        config(['apexpay.enabled' => false]); // telas desligadas não impedem de cancelar
+        $this->post(route('student.financial.cancel', $c->id))->assertSessionHas('success');
+        $this->assertSame(['cancelled', 'student'], [$c->fresh()->status, $c->fresh()->cancel_reason]);
+        Http::assertSent(fn ($r) => $r->method() === 'DELETE');
+    }
+
+    // ── Avisos do Asaas ──
+
+    public function test_aviso_sem_token_certo_e_recusado(): void
+    {
+        $this->charge();
+        $this->hook('PAYMENT_CONFIRMED', ['payment' => $this->asaasPayment()], null, 'errado')->assertUnauthorized();
+        $this->postJson(route('webhook.apexpay', $this->account->uuid), ['id' => 'x', 'event' => 'PAYMENT_CONFIRMED'])->assertUnauthorized();
+        $this->postJson(route('webhook.apexpay', (string) Str::uuid()), [], ['asaas-access-token' => self::TOKEN])->assertUnauthorized();
+        $this->assertSame(0, Payment::where('status', 'paid')->count());
+    }
+
+    public function test_cartao_aprovado_da_baixa_avanca_o_plano_uma_vez_e_aparece_na_carteira(): void
+    {
+        Carbon::setTestNow('2026-12-20 12:00:00');
+        $this->charge();
+        $this->hook('PAYMENT_CONFIRMED', ['payment' => $this->asaasPayment()], 'evt_a')->assertOk();
+        $this->hook('PAYMENT_CONFIRMED', ['payment' => $this->asaasPayment()], 'evt_a')->assertOk(); // repetido
+        $this->hook('PAYMENT_RECEIVED', ['payment' => $this->asaasPayment(['status' => 'RECEIVED', 'creditDate' => '2027-01-20'])])->assertOk();
+
+        $p = Payment::where('status', 'paid')->sole();
+        $this->assertSame(['2026-12-20', 'cartao', 'pay_1'], [$p->due_date->toDateString(), $p->payment_method, $p->gateway_payment_id]);
+        $this->assertEquals([6.47, 1.51, 192.02], [$p->gateway_fee, $p->apex_fee, $p->net_amount]);
+        $this->assertSame('2027-01-20', $p->available_at->toDateString());
+        $this->assertSame('2027-01-20', $this->plan->fresh()->due_date->toDateString());
+        $this->assertSame(2, Payment::count()); // a paga e a próxima
+
+        Http::fake(['*/v3/finance/balance' => Http::response(['balance' => 55.5]), '*/anticipations/limits' => Http::response(['creditCard' => ['available' => 0]])]);
+        $this->actingAs($this->personal)->get(route('personal.financial.wallet'))->assertOk()
+            ->assertSee('R$ 55,50')->assertSee('R$ 192,02')->assertSee('Ana Paula')->assertDontSee('inventados');
+        // Pagamento do app não é estornado na mão
+        $this->patch(route('personal.financial.payments.reverse', $p->id));
+        $this->assertSame('paid', $p->fresh()->status);
+    }
+
+    public function test_carteira_abre_mesmo_com_o_asaas_fora_do_ar(): void
+    {
+        $this->account();
+        Http::fake(['*' => Http::response([], 503)]);
+        $this->actingAs($this->personal)->get(route('personal.financial.wallet'))->assertOk()->assertSee('O Asaas não respondeu agora');
+    }
+
+    public function test_confirmacao_antes_do_checkout_nao_se_perde(): void
+    {
+        $c = $this->charge(['status' => 'checkout', 'provider_subscription_id' => null, 'card_last4' => null]);
+        Http::fake(['*/v3/payments*' => Http::response(['data' => [$this->asaasPayment(['dueDate' => '2026-12-15', 'confirmedDate' => '2026-12-15'])]])]);
+
+        $this->hook('PAYMENT_CONFIRMED', ['payment' => $this->asaasPayment(['checkoutSession' => null])])->assertOk();
+        $this->assertSame(0, Payment::where('status', 'paid')->count()); // ainda não sabe de quem é
+        $this->hook('CHECKOUT_PAID', ['checkout' => ['id' => 'chk_1']])->assertOk();
+
+        $c->refresh();
+        $this->assertSame(['active', 'sub_1', '4242'], [$c->status, $c->provider_subscription_id, $c->card_last4]);
+        $this->assertSame(1, Payment::where('status', 'paid')->count());
+    }
+
+    public function test_pagamento_com_o_codigo_da_pagina_da_baixa_sem_esperar_o_checkout(): void
+    {
+        $c = $this->charge(['status' => 'checkout', 'provider_subscription_id' => null]);
+        Http::fake(['*/v3/payments*' => Http::response(['data' => [$this->asaasPayment(['id' => 'pay_outro', 'checkoutSession' => 'outra']), $this->asaasPayment()]])]);
+        $this->hook('PAYMENT_CONFIRMED', ['payment' => $this->asaasPayment()])->assertOk();
+        $this->hook('CHECKOUT_PAID', ['checkout' => ['id' => 'chk_1']])->assertOk();
+
+        $this->assertSame(['active', 'sub_1'], [$c->fresh()->status, $c->fresh()->provider_subscription_id]);
+        $this->assertSame(['pay_1'], Payment::where('status', 'paid')->pluck('gateway_payment_id')->all());
+    }
+
+    public function test_atrasado_assina_hoje_e_o_vencimento_passa_a_seguir_o_cartao(): void
+    {
+        Payment::query()->delete();
+        $this->plan->update(['due_date' => '2026-12-10', 'status' => 'suspended']);
+        $this->open('2026-12-10');
+        $this->charge();
+        $this->hook('PAYMENT_CONFIRMED', ['payment' => $this->asaasPayment(['dueDate' => '2026-12-15', 'confirmedDate' => '2026-12-15'])])->assertOk();
+
+        $sp = $this->plan->fresh();
+        $this->assertSame(['active', '2027-01-15'], [$sp->status, $sp->due_date->toDateString()]);
+        $this->assertFalse($sp->locksTraining());
+        $this->assertSame(0, Payment::where('status', 'overdue')->count());
+    }
+
+    public function test_cartao_recusado_avisa_o_aluno_e_depois_volta_ao_normal(): void
+    {
+        $c = $this->charge();
+        $this->hook('PAYMENT_CREDIT_CARD_CAPTURE_REFUSED', ['payment' => $this->asaasPayment(['status' => 'PENDING'])])->assertOk();
+        $this->assertSame('past_due', $c->fresh()->status);
+        $this->actingAs($this->student)->get(route('student.financial'))->assertOk()->assertSee('Seu cartão não passou')->assertSee('https://sandbox.asaas.com/i/1');
+
+        $this->hook('PAYMENT_CONFIRMED', ['payment' => $this->asaasPayment()])->assertOk();
+        $this->assertSame(['active', null], [$c->fresh()->status, $c->fresh()->invoice_url]);
+    }
+
+    public function test_estorno_no_asaas_desfaz_a_baixa(): void
+    {
+        $this->charge();
+        $this->hook('PAYMENT_CONFIRMED', ['payment' => $this->asaasPayment()])->assertOk();
+        $this->hook('PAYMENT_REFUNDED', ['payment' => $this->asaasPayment(['status' => 'REFUNDED'])])->assertOk();
+
+        $this->assertSame(0, Payment::where('status', 'paid')->count());
+        $this->assertSame('2026-12-20', $this->plan->fresh()->due_date->toDateString());
+        $this->assertNull(Payment::first()->net_amount);
+    }
+
+    public function test_pix_de_uma_mensalidade(): void
+    {
+        $this->account();
+        $row = Payment::first();
+        Http::fake(['*/v3/checkouts' => Http::response(['id' => 'chk_p', 'link' => 'https://sandbox.asaas.com/p']),
+            '*/v3/payments*' => Http::response(['data' => [$this->asaasPayment(['id' => 'pay_p', 'checkoutSession' => 'chk_p', 'subscription' => null, 'billingType' => 'PIX', 'status' => 'RECEIVED',
+                'dueDate' => '2026-12-15', 'netValue' => 198.01, 'split' => [['fixedValue' => 1.99]], 'paymentDate' => '2026-12-15', 'confirmedDate' => null, 'estimatedCreditDate' => null])]])]);
+        $this->actingAs($this->student)->post(route('student.financial.pix', $row->id))->assertRedirect('https://sandbox.asaas.com/p');
+        $this->hook('CHECKOUT_PAID', ['checkout' => ['id' => 'chk_p']])->assertOk();
+
+        $row->refresh();
+        $this->assertSame(['paid', 'pix', '2026-12-20'], [$row->status, $row->payment_method, $row->due_date->toDateString()]);
+        $this->assertEquals(196.02, $row->net_amount);
+        $this->assertSame('2027-01-20', $this->plan->fresh()->due_date->toDateString());
+        $this->assertSame('paid', AppCharge::sole()->status);
+    }
+
+    public function test_erro_no_meio_nao_grava_nada_e_o_asaas_pode_reenviar(): void
+    {
+        $this->charge(['status' => 'checkout', 'provider_subscription_id' => null]);
+        Http::fakeSequence('*/v3/payments*')->push([], 500)->push(['data' => [$this->asaasPayment()]]);
+        $this->hook('CHECKOUT_PAID', ['checkout' => ['id' => 'chk_1']], 'evt_x')->assertStatus(500);
+        $this->assertSame(0, DB::table('gateway_events')->count());
+        $this->hook('CHECKOUT_PAID', ['checkout' => ['id' => 'chk_1']], 'evt_x')->assertOk();
+        $this->assertSame('active', AppCharge::sole()->status);
+    }
+
+    // ── Parar de cobrar ──
+
+    public function test_mudar_o_plano_cancela_o_cartao_e_mudar_so_a_data_nao(): void
+    {
+        $c = $this->charge();
+        Http::fake(['*/v3/subscriptions/sub_1' => Http::response(['deleted' => true]), '*/v3/finance/balance' => Http::response(['balance' => 0])]);
+        $this->plan->update(['due_date' => '2026-12-22', 'never_block' => true]);
+        $this->assertSame('active', $c->fresh()->status);
+
+        $this->plan->update(['price' => 250]);
+        $this->assertSame(['cancelled', 'plan_changed'], [$c->fresh()->status, $c->fresh()->cancel_reason]);
+        $this->actingAs($this->student)->get(route('student.financial'))->assertOk()->assertSee('Seu plano mudou')->assertSee('R$ 250,00');
+        $this->actingAs($this->personal)->get(route('personal.financial.wallet'))->assertOk()->assertSee('Cartão parado depois de mudança no plano');
+    }
+
+    public function test_se_o_asaas_nao_cancelar_o_plano_nao_muda_nem_o_aluno_e_apagado(): void
+    {
+        $c = $this->charge();
+        Http::fake(['*' => Http::response([], 500)]);
+        $this->actingAs($this->personal)->delete(route('personal.students.destroy', $this->student->id), ['confirm' => 'APAGAR'])->assertSessionHas('error');
+        $this->assertNotNull($this->student->fresh());
+        $this->assertSame('active', $c->fresh()->status);
+    }
+
+    public function test_apagar_desativar_ou_encerrar_para_de_cobrar(): void
+    {
+        Http::fake(['*/v3/subscriptions/*' => Http::response(['deleted' => true])]);
+        $c = $this->charge();
+        $this->actingAs($this->personal)->patch(route('personal.students.toggle-status', $this->student->id));
+        $this->assertFalse($this->student->fresh()->is_active);
+        $this->assertSame('cancelled', $c->fresh()->status);
+
+        $c2 = $this->charge(['provider_subscription_id' => 'sub_2', 'checkout_id' => 'chk_2']);
+        \App\Support\StudentBilling::end($this->plan);
+        $this->assertSame('cancelled', $c2->fresh()->status);
+
+        $c3 = $this->charge(['provider_subscription_id' => 'sub_3', 'checkout_id' => 'chk_3', 'student_plan_id' => null]);
+        $this->student->delete();
+        $this->assertSame('cancelled', $c3->fresh()->status);
+        foreach (['sub_1', 'sub_2', 'sub_3'] as $id) {
+            Http::assertSent(fn ($r) => $r->method() === 'DELETE' && str_ends_with($r->url(), $id));
+        }
+    }
+
+    public function test_pagou_numa_pagina_de_plano_que_ja_mudou_cancela_a_assinatura(): void
+    {
+        $c = $this->charge(['status' => 'checkout', 'provider_subscription_id' => null]);
+        Http::fake(['*/v3/payments*' => Http::response(['data' => [$this->asaasPayment()]]), '*/v3/subscriptions/*' => Http::response(['deleted' => true])]);
+        $this->plan->update(['price' => 250]);
+        $this->assertSame('cancelled', $c->fresh()->status);
+
+        $this->hook('CHECKOUT_PAID', ['checkout' => ['id' => 'chk_1']])->assertOk();
+        Http::assertSent(fn ($r) => $r->method() === 'DELETE' && str_ends_with($r->url(), 'sub_1'));
+        $this->assertSame('cancelled', $c->fresh()->status);
+        $this->assertSame(1, Payment::where('status', 'paid')->count()); // o que entrou fica registrado
+    }
+
+    // ── Treino, avisos e conciliação ──
+
+    public function test_cartao_automatico_nao_trava_nem_cobra_de_novo_mas_so_por_5_dias(): void
+    {
+        $c = $this->charge();
+        Carbon::setTestNow('2026-12-20 09:00:00');
+        $this->assertCount(0, BillingDigest::items($this->personal));
+        Carbon::setTestNow('2026-12-23 09:00:00');
+        $this->assertNull(StudentAccess::for($this->student));
+        StudentPlan::applyOverdueRules();
+        $this->assertSame('active', $this->plan->fresh()->status);
+
+        $c->update(['status' => 'past_due']);
+        $this->assertTrue($this->plan->fresh()->locksTraining());
+        $c->update(['status' => 'active']);
+        Carbon::setTestNow('2026-12-26 09:00:00');
+        $this->assertTrue($this->plan->fresh()->locksTraining());
+    }
+
+    public function test_baixa_na_mao_e_bloqueada_com_cartao_em_dia(): void
+    {
+        $this->charge();
+        $this->actingAs($this->personal)->patch(route('personal.financial.payments.mark-paid', Payment::first()->id), ['payment_method' => 'pix'])->assertSessionHas('error');
+        $this->assertSame('pending', Payment::first()->status);
+    }
+
+    public function test_conciliacao_aprova_a_conta_e_traz_pagamento_perdido(): void
+    {
+        $this->account('pending');
+        $this->charge();
+        Http::fake(['*/v3/myAccount/status*' => Http::response(['general' => 'APPROVED']), '*/v3/payments*' => Http::response(['data' => [$this->asaasPayment()]]),
+            '*/v3/anticipations*' => Http::response(['data' => [['id' => 'ant_1', 'payment' => 'pay_1', 'status' => 'CREDITED', 'fee' => 2.0]]])]);
+        $this->artisan('apexpay:sync')->assertSuccessful();
+        $this->artisan('apexpay:sync')->assertSuccessful();
+        $this->assertSame('approved', $this->account->fresh()->status);
+        $this->assertSame(1, Payment::where('status', 'paid')->count());
+        $this->assertEquals(190.02, Payment::where('status', 'paid')->sole()->net_amount);
+
+        config(['apexpay.driver' => 'fake']);
+        $this->artisan('apexpay:sync')->assertSuccessful();
+    }
+}
