@@ -22,6 +22,8 @@ class AsaasSubscriptionSyncTest extends TestCase
 
     private array $payments = [];
 
+    private ?string $checkout = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -38,7 +40,7 @@ class AsaasSubscriptionSyncTest extends TestCase
                 return Http::response($r->method() === 'PUT' ? $this->hook : ['data' => [['id' => 'outro', 'url' => 'https://apex.test/webhooks/apex-pay/x', 'interrupted' => true], $this->hook]]);
             }
             if (str_contains($path, '/subscriptions')) {
-                return Http::response(['data' => [['id' => 'sub_1', 'dateCreated' => '2026-12-16', 'nextDueDate' => '2026-12-23']]]);
+                return Http::response(['data' => [['id' => 'sub_1', 'dateCreated' => '2026-12-16', 'nextDueDate' => '2026-12-23', 'customer' => 'cus_1', 'checkoutSession' => $this->checkout], ['id' => 'sub_academia', 'dateCreated' => '2026-12-20', 'nextDueDate' => '2026-12-20']]]);
             }
 
             return Http::response(['data' => collect($this->payments)->when($r->data()['status'] ?? null, fn ($c, $s) => $c->where('status', $s))->values()]);
@@ -94,6 +96,7 @@ class AsaasSubscriptionSyncTest extends TestCase
         SubscriptionTransaction::create(['subscription_id' => $s->id, 'user_id' => $s->user_id, 'plan_id' => $s->plan_id, 'amount' => 97, 'payment_method' => 'credit_card', 'status' => 'pending', 'asaas_checkout_id' => 'chk', 'mp_external_reference' => 'r1']);
         $this->artisan('subscription:sync-asaas')->assertSuccessful();
         $this->assertSame('pending', $s->fresh()->status); // não concluiu a compra
+        $this->checkout = 'chk';
         $this->payments = [$this->pay('p1', '2026-12-23', 'PENDING')];
         $this->artisan('subscription:sync-asaas')->assertSuccessful();
         $s->refresh();
@@ -131,6 +134,50 @@ class AsaasSubscriptionSyncTest extends TestCase
             $this->assertNull(User::find($s->user_id));
         }
         Http::assertSentCount(5); // falha e já cancelada consultam depois; quem não tem assinatura não chama o Asaas
+    }
+
+    public function test_suspender_ou_cancelar_so_vale_com_a_cobranca_parada_no_asaas(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $ativa = ['status' => 'active', 'expires_at' => '2027-01-10'];
+        [$suspende, $cancela, $semNumero] = [$this->sub($ativa), $this->sub($ativa + ['asaas_subscription_id' => 'sub_2']), $this->sub($ativa + ['asaas_subscription_id' => null, 'asaas_customer_id' => 'cus_3'])];
+        User::whereIn('id', [$cancela->user_id, $semNumero->user_id, $suspende->user_id])->update(['is_active' => true]);
+        SubscriptionTransaction::create(['subscription_id' => $semNumero->id, 'user_id' => $semNumero->user_id, 'plan_id' => $semNumero->plan_id, 'amount' => 97, 'payment_method' => 'credit_card', 'status' => 'approved', 'asaas_checkout_id' => 'chk3', 'mp_external_reference' => 'r3']);
+        $online = false;
+        $canceladas = [];
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::preventStrayRequests();
+        Http::fake(function ($r) use (&$online, &$canceladas) {
+            if ($r->method() === 'DELETE' && $online) {
+                $canceladas[] = basename($r->url());
+            }
+
+            return match (true) {
+                ! $online => Http::response(['errors' => []], 500),
+                $r->method() === 'DELETE' => Http::response(['deleted' => true]),
+                default => Http::response(['data' => [['id' => 'sub_3', 'checkoutSession' => 'chk3'], ['id' => 'sub_academia', 'checkoutSession' => 'outro']]]),
+            };
+        });
+        $suspender = fn () => $this->actingAs($admin)->patch(route('admin.users.subscription.suspend', $suspende->user_id))->assertRedirect();
+        $cancelar = fn ($s) => $this->actingAs(User::find($s->user_id))->post(route('subscription.cancel'))->assertRedirect();
+
+        // Asaas fora do ar: nada muda e a tela avisa
+        $suspender()->assertSessionHas('error');
+        $this->get(route('admin.personals.index'))->assertOk()->assertSee('A assinatura não foi suspensa');
+        $cancelar($cancela)->assertSessionHas('error');
+        $cancelar($semNumero)->assertSessionHas('error');
+        foreach ([$suspende, $cancela, $semNumero] as $s) {
+            $this->assertSame(['active', $s->asaas_subscription_id], [$s->fresh()->status, $s->fresh()->asaas_subscription_id]);
+        }
+
+        $online = true;
+        $suspender()->assertSessionHas('success');
+        $cancelar($cancela)->assertSessionHas('info');
+        $cancelar($semNumero)->assertSessionHas('info');
+        $this->assertSame(['sub_1', 'sub_2', 'sub_3'], $canceladas); // a da academia continua
+        $this->assertSame(['suspended', false], [$suspende->fresh()->status, (bool) $suspende->user->fresh()->is_active]);
+        $this->assertSame('cancelled', $cancela->fresh()->status);
+        $this->assertTrue($cancela->fresh()->canAccessPlatform()); // usa até o fim do que pagou
     }
 
     public function test_cobranca_nao_encurta_acesso_cortesia(): void

@@ -424,6 +424,34 @@ class AsaasService
         return $current->status() === 404 || $current->json('deleted') === true;
     }
 
+    /** Assinatura criada por uma compra no cartão. O mesmo cliente pode ter outras, então vale só a deste checkout. */
+    public function findSubscriptionByCheckout(string $customerId, string $checkoutId): ?array
+    {
+        return collect($this->listSubscriptions(['customer' => $customerId, 'limit' => 100]))->firstWhere('checkoutSession', $checkoutId);
+    }
+
+    /**
+     * Para todas as cobranças no cartão da assinatura do Apex deste personal, inclusive a de uma compra
+     * cujo número ainda não chegou aqui. false = o Asaas não confirmou, o cartão pode continuar sendo cobrado.
+     */
+    public function stopProfessional(\App\Models\ProfessionalSubscription $subscription): bool
+    {
+        try {
+            $ids = collect([$subscription->asaas_subscription_id]);
+            $checkouts = $subscription->transactions()->where('payment_method', 'credit_card')->whereNotNull('asaas_checkout_id')->pluck('asaas_checkout_id');
+            if ($subscription->asaas_customer_id && $checkouts->isNotEmpty()) {
+                $ids = $ids->concat(collect($this->listSubscriptions(['customer' => $subscription->asaas_customer_id, 'limit' => 100]))
+                    ->whereIn('checkoutSession', $checkouts)->reject(fn ($s) => ! empty($s['deleted']))->pluck('id'));
+            }
+
+            return $ids->filter()->unique()->every(fn ($id) => $this->stopSubscription($id));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return false;
+        }
+    }
+
     /**
      * Lista cobranças de uma assinatura.
      */

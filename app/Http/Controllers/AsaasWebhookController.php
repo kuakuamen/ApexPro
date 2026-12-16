@@ -256,12 +256,15 @@ class AsaasWebhookController extends Controller
         $checkouts = $subscription->transactions()->whereNotNull('asaas_checkout_id')
             ->where('status', 'pending')->where('created_at', '>', Carbon::now()->subDays(30))->get();
         foreach ($checkouts as $transaction) {
-            $found = $asaas->listPayments(['checkoutSession' => $transaction->asaas_checkout_id, 'limit' => 100]);
-            if ($found && $transaction->payment_method === 'credit_card') {
-                $this->handleCheckoutPaid(['checkout' => ['id' => $transaction->asaas_checkout_id, 'customer' => $found[0]['customer'] ?? null]], $asaas);
-                $subscription->refresh();
+            if ($transaction->payment_method !== 'credit_card') {
+                $payments = $payments->concat($asaas->listPayments(['checkoutSession' => $transaction->asaas_checkout_id, 'limit' => 100]));
+                continue;
             }
-            $payments = $payments->concat($found);
+            $remote = $subscription->asaas_customer_id ? $asaas->findSubscriptionByCheckout($subscription->asaas_customer_id, $transaction->asaas_checkout_id) : null;
+            if ($remote && empty($remote['deleted'])) {
+                $this->handleCheckoutPaid(['checkout' => ['id' => $transaction->asaas_checkout_id, 'customer' => $remote['customer'] ?? null]], $asaas);
+                $subscription->refresh()->update(['asaas_subscription_id' => $remote['id']]);
+            }
         }
         if ($subscription->asaas_subscription_id) {
             $payments = $payments->concat($asaas->listPayments(['subscription' => $subscription->asaas_subscription_id, 'limit' => 100]));

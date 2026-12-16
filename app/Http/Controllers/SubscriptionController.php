@@ -901,16 +901,11 @@ class SubscriptionController extends Controller
         }
 
         // Cancela no Asaas se houver assinatura vinculada
-        if (!empty($subscription->asaas_subscription_id)) {
-            try {
-                $asaas->cancelSubscription($subscription->asaas_subscription_id);
-            } catch (\Throwable $e) {
-                Log::warning('Falha ao cancelar assinatura no Asaas', [
-                    'asaas_subscription_id' => $subscription->asaas_subscription_id,
-                    'user_id'               => $user->id,
-                    'error'                 => $e->getMessage(),
-                ]);
-            }
+        // Só diz "cancelada" com a confirmação: senão o cartão continuaria sendo cobrado sem ninguém saber
+        if (!$asaas->stopProfessional($subscription)) {
+            Log::error('Falha ao cancelar assinatura no Asaas', ['user_id' => $user->id, 'subscription_id' => $subscription->id]);
+
+            return back()->with('error', 'Não conseguimos cancelar agora, e sua assinatura continua ativa. Tente de novo em alguns minutos. Se continuar, fale com o suporte.');
         }
 
         $subscription->update([
@@ -926,8 +921,8 @@ class SubscriptionController extends Controller
             : null;
 
         $message = $expiresAt
-            ? "Assinatura cancelada. Seu acesso permanece ativo ate {$expiresAt}."
-            : 'Assinatura cancelada.';
+            ? "Assinatura cancelada. Você não será mais cobrado, e seu acesso continua até {$expiresAt}."
+            : 'Assinatura cancelada. Você não será mais cobrado.';
 
         return redirect()->route('personal.dashboard')->with('info', $message);
     }

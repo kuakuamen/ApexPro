@@ -221,16 +221,8 @@ class AdminController extends Controller
         $subscription = $user->professionalSubscription;
 
         // Asaas: sem a confirmação do cancelamento nada é apagado, senão o cartão continuaria sendo cobrado
-        if ($subscription && !empty($subscription->asaas_subscription_id)) {
-            try {
-                $stopped = $asaas->stopSubscription($subscription->asaas_subscription_id);
-            } catch (\Throwable $e) {
-                report($e);
-                $stopped = false;
-            }
-            if (!$stopped) {
-                return redirect()->back()->with('error', "{$name} não foi apagado: o Asaas não confirmou o cancelamento da assinatura. Tente de novo em alguns minutos.");
-            }
+        if ($subscription && !$asaas->stopProfessional($subscription)) {
+            return redirect()->back()->with('error', "{$name} não foi apagado: o Asaas não confirmou o cancelamento da assinatura. Tente de novo em alguns minutos.");
         }
 
         if ($subscription && !empty($subscription->mp_preapproval_id)) {
@@ -398,15 +390,20 @@ class AdminController extends Controller
     /**
      * Suspender assinatura do personal
      */
-    public function suspendSubscription(User $user, MercadoPagoService $mpService)
+    public function suspendSubscription(User $user, \App\Services\AsaasService $asaas)
     {
         $subscription = ProfessionalSubscription::where('user_id', $user->id)->first();
 
         if ($subscription) {
+            // Sem acesso não pode haver cobrança: se o Asaas não confirmar, nada muda
+            if (!$asaas->stopProfessional($subscription)) {
+                return redirect()->back()->with('error', 'A assinatura não foi suspensa: o Asaas não confirmou o cancelamento da cobrança. Tente de novo em alguns minutos.');
+            }
+
             // Cancelar preapproval no MP ao suspender
             if (!empty($subscription->mp_preapproval_id)) {
                 try {
-                    $mpService->cancelPreapproval($subscription->mp_preapproval_id);
+                    app(MercadoPagoService::class)->cancelPreapproval($subscription->mp_preapproval_id);
                 } catch (\Throwable $e) {
                     Log::warning('Admin: falha ao cancelar preapproval ao suspender', [
                         'user_id' => $user->id,
@@ -418,12 +415,14 @@ class AdminController extends Controller
             $subscription->update([
                 'status'                => 'suspended',
                 'mp_preapproval_status' => 'cancelled',
+                'asaas_subscription_id' => null,
+                'next_billing_at'       => null,
             ]);
 
             $user->update(['is_active' => false]);
         }
 
-        return redirect()->back()->with('success', 'Assinatura suspensa com sucesso!');
+        return redirect()->back()->with('success', 'Assinatura suspensa. O cartão não será mais cobrado.');
     }
 
     /**
