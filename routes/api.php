@@ -68,6 +68,7 @@ Route::prefix('assistant')
             ->whereNumber('student')->middleware(['throttle:assistant-ai', 'ai.quota:dieta']);
         Route::get('diets', [DietsController::class, 'index']);
         Route::get('diets/{diet}', [DietsController::class, 'showDiet'])->whereNumber('diet');
+        Route::patch('diets/{diet}', [DietsController::class, 'editDiet'])->whereNumber('diet'); // mudança pontual, sem IA
         Route::get('diets/{diet}/pdf', [DietsController::class, 'pdf'])->whereNumber('diet');
         Route::get('diets/{diet}/share-link', [DietsController::class, 'shareLink'])->whereNumber('diet');
 

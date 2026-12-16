@@ -5,11 +5,14 @@ namespace App\Http\Controllers\Assistant;
 use App\Http\Controllers\Assistant\Concerns\AssistantHelpers;
 use App\Http\Controllers\DietPlanController;
 use App\Models\AssistantDraft;
+use App\Models\DietFood;
 use App\Models\DietPlan;
+use App\Models\Meal;
 use App\Models\NutritionAnamnesisSubmission;
 use App\Models\User;
 use App\Services\DietAiService;
 use App\Support\BrazilPhone;
+use App\Support\Nutrition;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -98,6 +101,7 @@ class DietsController extends DietPlanController
             'draft_id' => $draft->id,
             'expires_at' => $draft->expires_at->toIso8601String(),
             'diet' => $result,
+            'total_kcal' => $this->draftKcal($result), // soma real: daily_kcal_target é só a meta
         ], 201);
     }
 
@@ -120,12 +124,16 @@ class DietsController extends DietPlanController
 
         $draft->update(['result' => $result, 'expires_at' => now()->addHours((int) config('services.assistant.draft_hours', 48))]);
 
-        return $this->ok(['draft_id' => $draft->id, 'diet' => $result]);
+        return $this->ok(['draft_id' => $draft->id, 'diet' => $result, 'total_kcal' => $this->draftKcal($result)]);
     }
 
     public function approveDraft(Request $request, AssistantDraft $draft)
     {
         $s = $this->ownStudent($draft->student_id);
+        $keepOthers = (bool) ($request->validate([
+            'name' => 'nullable|string|max:255',
+            'keep_others' => 'nullable|boolean',
+        ])['keep_others'] ?? false);
         $r = $draft->result;
         $input = $draft->input ?? [];
         $anamnesis = $this->normalizeAnamnesis($input['anamnesis'] ?? []);
@@ -136,7 +144,14 @@ class DietsController extends DietPlanController
             return $this->fail('empty_diet', 'O rascunho não tem refeições. Gere novamente.');
         }
 
-        $plan = DB::transaction(function () use ($s, $r, $anamnesis, $goal, $name, $draft) {
+        $plan = DB::transaction(function () use ($s, $r, $anamnesis, $goal, $name, $draft, $keepOthers) {
+            // A dieta nova substitui a atual (fica inativa, não é apagada), como no treino da IA e na biblioteca,
+            // a não ser que o personal peça para manter as duas (ex.: dia de inferiores e dia de superiores).
+            if (!$keepOthers) {
+                DietPlan::where('student_id', $s->id)->where('nutritionist_id', Auth::id())
+                    ->where('is_active', true)->update(['is_active' => false]);
+            }
+
             $plan = DietPlan::create([
                 'student_id' => $s->id,
                 'nutritionist_id' => Auth::id(),
@@ -158,7 +173,7 @@ class DietsController extends DietPlanController
                         'name' => $food['name'] ?? 'Alimento',
                         'quantity' => $food['quantity'] ?? '-',
                         'observation' => $food['observation'] ?? null,
-                    ], \App\Support\Nutrition::cleanFood($food)));
+                    ], Nutrition::cleanFood($food)));
                 }
             }
 
@@ -167,7 +182,7 @@ class DietsController extends DietPlanController
             return $plan;
         });
 
-        return $this->ok(['diet_id' => $plan->id, 'diet' => $this->dietPayload($plan->load('meals.foods'))], 201);
+        return $this->ok(['diet_id' => $plan->id, 'kept_others' => $keepOthers, 'diet' => $this->dietPayload($plan->load('meals.foods'))], 201);
     }
 
     public function index(Request $request)
@@ -195,6 +210,141 @@ class DietsController extends DietPlanController
     public function showDiet(int $diet)
     {
         return $this->ok(['diet' => $this->dietPayload($this->ownDiet($diet)->load('meals.foods'))]);
+    }
+
+    /**
+     * Mudança pontual na dieta que já existe, sem gerar outra e sem usar a IA. Tudo ou nada.
+     * changes: lista de {action: add_food|update_food|remove_food|add_meal|update_meal|remove_meal, ...}
+     */
+    public function editDiet(Request $request, int $diet)
+    {
+        $d = $this->ownDiet($diet);
+        $this->ownStudent($d->student_id); // aluno desvinculado não pode mais ser alterado
+
+        $v = $request->validate([
+            'name' => 'sometimes|required|string|max:255',
+            'goal' => 'sometimes|nullable|string|max:255',
+            'is_active' => 'sometimes|required|boolean',
+            'changes' => 'required_without_all:name,goal,is_active|array|min:1|max:40',
+            'changes.*.action' => 'required|in:add_food,update_food,remove_food,add_meal,update_meal,remove_meal',
+            'changes.*.meal_id' => 'required_if:changes.*.action,add_food,update_meal,remove_meal|integer',
+            'changes.*.food_id' => 'required_if:changes.*.action,update_food,remove_food|integer',
+            'changes.*.name' => 'required_if:changes.*.action,add_food,add_meal|string|max:120',
+            'changes.*.quantity' => 'required_if:changes.*.action,add_food|string|max:80',
+            'changes.*.calories' => 'required_if:changes.*.action,add_food|numeric|min:0|max:5000',
+            'changes.*.protein' => 'nullable|numeric|min:0|max:1000',
+            'changes.*.carbs' => 'nullable|numeric|min:0|max:1000',
+            'changes.*.fat' => 'nullable|numeric|min:0|max:1000',
+            'changes.*.observation' => 'nullable|string|max:1000',
+            'changes.*.time' => 'nullable|date_format:H:i',
+            'changes.*.foods' => 'required_if:changes.*.action,add_meal|array|min:1|max:30',
+            'changes.*.foods.*.name' => 'required|string|max:160',
+            'changes.*.foods.*.quantity' => 'required|string|max:80',
+            'changes.*.foods.*.calories' => 'required|numeric|min:0|max:5000',
+            'changes.*.foods.*.protein' => 'nullable|numeric|min:0|max:1000',
+            'changes.*.foods.*.carbs' => 'nullable|numeric|min:0|max:1000',
+            'changes.*.foods.*.fat' => 'nullable|numeric|min:0|max:1000',
+            'changes.*.foods.*.observation' => 'nullable|string|max:1000',
+        ]);
+
+        $before = (int) round(Nutrition::sumMeals($d->load('meals.foods')->meals)['kcal']);
+
+        DB::transaction(function () use ($d, $v) {
+            $d = DietPlan::lockForUpdate()->findOrFail($d->id);
+            $d->fill(array_intersect_key($v, array_flip(['name', 'goal', 'is_active'])));
+
+            foreach ($v['changes'] ?? [] as $c) {
+                match ($c['action']) {
+                    'add_food' => $this->createFood($this->dietMeal($d, $c['meal_id']), $c),
+                    'update_food' => $this->changeFood($this->dietFood($d, $c['food_id']), $c),
+                    'remove_food' => $this->dietFood($d, $c['food_id'])->delete(),
+                    'add_meal' => $this->createMeal($d, $c),
+                    'update_meal' => $this->dietMeal($d, $c['meal_id'])->update(array_intersect_key($c, array_flip(['name', 'time']))),
+                    'remove_meal' => $this->dietMeal($d, $c['meal_id'])->delete(),
+                };
+            }
+
+            $meals = $d->meals()->withCount('foods')->get();
+            if ($meals->isEmpty() || $meals->contains('foods_count', 0)) {
+                abort($this->fail('empty_meal', 'A mudança deixaria a dieta ou uma refeição sem alimentos. Para tirar a refeição inteira, use remove_meal.'));
+            }
+            $d->updated_at = now();
+            $d->save();
+        });
+
+        $d = $d->fresh('meals.foods');
+
+        return $this->ok([
+            'diet_id' => $d->id,
+            'total_kcal_before' => $before,
+            'total_kcal' => (int) round(Nutrition::sumMeals($d->meals)['kcal']),
+            'diet' => $this->dietPayload($d),
+        ]);
+    }
+
+    private function dietMeal(DietPlan $d, int $id): Meal
+    {
+        return $d->meals()->whereKey($id)->first()
+            ?? abort($this->fail('meal_not_found', 'Refeição não encontrada nesta dieta. Consulte a dieta de novo.', 404));
+    }
+
+    private function dietFood(DietPlan $d, int $id): DietFood
+    {
+        return DietFood::whereKey($id)->whereIn('meal_id', $d->meals()->reorder()->select('id'))->first()
+            ?? abort($this->fail('food_not_found', 'Alimento não encontrado nesta dieta. Consulte a dieta de novo.', 404));
+    }
+
+    private function createFood(Meal $meal, array $f): void
+    {
+        $meal->foods()->create(array_merge([
+            'name' => $f['name'],
+            'quantity' => $f['quantity'],
+            'observation' => $f['observation'] ?? null,
+        ], Nutrition::cleanFood($f)));
+    }
+
+    private function createMeal(DietPlan $d, array $c): void
+    {
+        $meal = $d->meals()->create([
+            'name' => $c['name'],
+            'time' => $c['time'] ?? null,
+            'order' => (int) $d->meals()->max('order') + 1,
+        ]);
+        foreach ($c['foods'] as $f) {
+            $this->createFood($meal, $f);
+        }
+    }
+
+    /** Muda só os campos enviados. Trocar alimento ou quantidade exige as kcal novas, senão o total ficaria errado. */
+    private function changeFood(DietFood $food, array $c): void
+    {
+        $changed = (isset($c['name']) && $c['name'] !== $food->name) || (isset($c['quantity']) && $c['quantity'] !== $food->quantity);
+        if ($changed && !isset($c['calories'])) {
+            abort($this->fail('missing_calories', "Informe as calorias novas de {$food->name} para a mudança pedida."));
+        }
+
+        $new = array_intersect_key($c, array_flip(['name', 'quantity', 'observation']));
+        if (isset($c['calories'])) {
+            $macros = array_intersect_key($c, array_flip(['protein', 'carbs', 'fat']));
+            // Alimento mudou e as macros não vieram: ficam vazias, em vez de guardar as do alimento antigo.
+            $base = $changed ? [] : $food->only(['protein', 'carbs', 'fat']);
+            $new += Nutrition::cleanFood(array_merge($base, $macros, ['calories' => $c['calories']]));
+        } else {
+            foreach (['protein', 'carbs', 'fat'] as $k) {
+                if (isset($c[$k])) {
+                    $new[$k] = Nutrition::nullableNumber($c[$k]);
+                }
+            }
+        }
+        $food->update($new);
+    }
+
+    private function draftKcal(array $result): int
+    {
+        return (int) round(array_sum(array_map(
+            fn ($m) => Nutrition::sumFoods($m['foods'] ?? [])['kcal'],
+            $result['meals'] ?? []
+        )));
     }
 
     public function pdf(int $diet)
@@ -254,10 +404,12 @@ class DietsController extends DietPlanController
             'name' => $d->name,
             'goal' => $d->goal,
             'is_active' => (bool) $d->is_active,
+            'total_kcal' => (int) round(Nutrition::sumMeals($d->meals)['kcal']),
             'meals' => $d->meals->sortBy('order')->values()->map(fn ($m) => [
+                'meal_id' => $m->id,
                 'name' => $m->name,
-                'time' => $m->time,
-                'foods' => $m->foods->map(fn ($f) => $f->only(['name', 'quantity', 'calories', 'protein', 'carbs', 'fat', 'observation']))->values(),
+                'time' => $m->time?->format('H:i'), // sem isto o JSON sai em UTC, 3 h adiantado
+                'foods' => $m->foods->map(fn ($f) => $f->only(['id', 'name', 'quantity', 'calories', 'protein', 'carbs', 'fat', 'observation']))->values(),
             ])->values(),
         ];
     }
