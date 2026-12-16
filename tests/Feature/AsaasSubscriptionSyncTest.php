@@ -1,0 +1,123 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\ProfessionalSubscription;
+use App\Models\SubscriptionTransaction;
+use App\Models\User;
+use App\Support\ApexPlans;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
+use Tests\TestCase;
+
+/** Assinatura do Apex paga no Asaas: a conferência diária cobre o aviso que não chegou. */
+class AsaasSubscriptionSyncTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private array $hook = ['id' => 'wh_1', 'url' => 'https://apex.test/webhooks/asaas', 'enabled' => true, 'interrupted' => false];
+
+    private array $payments = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['services.asaas.api_key' => 'k', 'services.asaas.webhook_token' => 'tok-teste']);
+        Carbon::setTestNow('2026-12-16 12:00');
+        Http::preventStrayRequests();
+        Http::fake(function ($r) {
+            $path = parse_url($r->url(), PHP_URL_PATH);
+            if (str_contains($path, '/webhooks')) {
+                if ($r->method() === 'PUT') {
+                    $this->hook = array_merge($this->hook, $r->data());
+                }
+
+                return Http::response($r->method() === 'PUT' ? $this->hook : ['data' => [['id' => 'outro', 'url' => 'https://apex.test/webhooks/apex-pay/x', 'interrupted' => true], $this->hook]]);
+            }
+            if (str_contains($path, '/subscriptions')) {
+                return Http::response(['data' => [['id' => 'sub_1', 'dateCreated' => '2026-12-16', 'nextDueDate' => '2026-12-23']]]);
+            }
+
+            return Http::response(['data' => collect($this->payments)->when($r->data()['status'] ?? null, fn ($c, $s) => $c->where('status', $s))->values()]);
+        });
+    }
+
+    private function sub(array $attrs = []): ProfessionalSubscription
+    {
+        $u = User::factory()->create(['role' => 'personal', 'is_active' => false]);
+
+        return ProfessionalSubscription::create($attrs + ['user_id' => $u->id, 'plan_id' => ApexPlans::MONTHLY, 'plan_name' => 'Mensal', 'max_students' => 0,
+            'price' => 97, 'status' => 'suspended', 'asaas_subscription_id' => 'sub_1', 'asaas_customer_id' => 'cus_1', 'expires_at' => '2026-12-10']);
+    }
+
+    private function pay(string $id, string $due, string $status = 'RECEIVED'): array
+    {
+        return ['id' => $id, 'subscription' => 'sub_1', 'customer' => 'cus_1', 'value' => 97, 'billingType' => 'CREDIT_CARD', 'dueDate' => $due, 'confirmedDate' => $status === 'RECEIVED' ? $due : null, 'status' => $status];
+    }
+
+    public function test_pagamento_sem_aviso_libera_o_acesso_uma_vez_so_e_sem_mandar_nada(): void
+    {
+        Mail::fake();
+        Notification::fake();
+        $s = $this->sub();
+        $this->payments = [$this->pay('p2', '2026-12-10'), $this->pay('p1', '2026-11-10'), $this->pay('p3', '2027-01-10', 'PENDING')];
+        $this->artisan('subscription:sync-asaas')->assertSuccessful();
+        $s->refresh();
+        $this->assertSame(['active', '2027-01-10', true], [$s->status, $s->expires_at->toDateString(), (bool) $s->user->is_active]);
+        $this->assertSame(2, SubscriptionTransaction::where('status', 'approved')->count());
+
+        // Já registrado: não mexe mais, nem se o admin suspender depois
+        $s->update(['status' => 'suspended']);
+        $this->artisan('subscription:sync-asaas')->assertSuccessful();
+        $this->assertSame('suspended', $s->fresh()->status);
+        $this->assertSame(2, SubscriptionTransaction::count());
+        Mail::assertNothingOutgoing();
+        Notification::assertNothingSent();
+    }
+
+    public function test_pagamento_antigo_so_entra_no_historico(): void
+    {
+        $s = $this->sub(['expires_at' => '2026-07-26']);
+        $this->payments = [$this->pay('p1', '2026-07-26'), $this->pay('p2', '2026-08-26'), $this->pay('p3', '2026-09-26', 'OVERDUE')];
+        $this->artisan('subscription:sync-asaas')->assertSuccessful();
+        $this->assertSame('suspended', $s->fresh()->status);
+        $this->assertFalse((bool) $s->user->fresh()->is_active);
+        $this->assertSame(2, SubscriptionTransaction::where('status', 'approved')->count());
+    }
+
+    public function test_compra_nova_no_cartao_com_teste_gratis_entra_mesmo_sem_aviso(): void
+    {
+        $s = $this->sub(['status' => 'pending', 'asaas_subscription_id' => null, 'trial_ends_at' => '2026-12-23', 'expires_at' => '2026-12-23']);
+        SubscriptionTransaction::create(['subscription_id' => $s->id, 'user_id' => $s->user_id, 'plan_id' => $s->plan_id, 'amount' => 97, 'payment_method' => 'credit_card', 'status' => 'pending', 'asaas_checkout_id' => 'chk', 'mp_external_reference' => 'r1']);
+        $this->artisan('subscription:sync-asaas')->assertSuccessful();
+        $this->assertSame('pending', $s->fresh()->status); // não concluiu a compra
+        $this->payments = [$this->pay('p1', '2026-12-23', 'PENDING')];
+        $this->artisan('subscription:sync-asaas')->assertSuccessful();
+        $s->refresh();
+        $this->assertSame(['active', 'sub_1', '2026-12-23', true], [$s->status, $s->asaas_subscription_id, $s->expires_at->toDateString(), (bool) $s->user->is_active]);
+    }
+
+    public function test_religa_o_aviso_que_o_asaas_parou_mas_respeita_o_desligado_a_mao(): void
+    {
+        $this->hook['enabled'] = false;
+        $this->artisan('subscription:sync-asaas')->assertSuccessful();
+        $this->assertFalse($this->hook['enabled']);
+        $this->hook['interrupted'] = true;
+        $this->artisan('subscription:sync-asaas')->assertSuccessful();
+        $this->assertSame([true, false, 'tok-teste'], [$this->hook['enabled'], $this->hook['interrupted'], $this->hook['authToken']]);
+        Http::assertNotSent(fn ($r) => $r->method() === 'PUT' && ! str_ends_with($r->url(), '/webhooks/wh_1'));
+    }
+
+    public function test_cobranca_nao_encurta_acesso_cortesia(): void
+    {
+        $s = $this->sub(['status' => 'active', 'expires_at' => '2027-02-16 23:59:59']);
+        $this->payments = [$this->pay('p9', '2027-01-26', 'PENDING')];
+        $this->postJson('/webhooks/asaas', ['event' => 'PAYMENT_CONFIRMED', 'payment' => $this->pay('p8', '2026-12-26')], ['asaas-access-token' => 'tok-teste'])->assertOk();
+        $this->assertSame('2027-02-16', $s->fresh()->expires_at->toDateString());
+        $this->postJson('/webhooks/asaas', ['event' => 'PAYMENT_OVERDUE', 'payment' => $this->pay('p9', '2027-01-26', 'OVERDUE')], ['asaas-access-token' => 'tok-teste'])->assertOk();
+        $this->assertSame('active', $s->fresh()->status);
+    }
+}

@@ -217,6 +217,10 @@ class AsaasWebhookController extends Controller
         }
 
         $expiresAt = $nextBillingAt ?: $confirmedAt->copy()->addDays(\App\Support\ApexPlans::periodDays($subscription->plan_id));
+        // Pagar nunca encurta um acesso já liberado (cortesia ou renovação antecipada)
+        if ($subscription->expires_at && $subscription->expires_at->gt($expiresAt)) {
+            $expiresAt = $subscription->expires_at->copy();
+        }
 
         $transaction->update([
             'asaas_payment_id' => $payment['id'] ?? $transaction->asaas_payment_id,
@@ -240,6 +244,60 @@ class AsaasWebhookController extends Controller
         ]);
 
         $this->syncUserAccess($subscription, $expiresAt, true);
+    }
+
+    /**
+     * Conferência diária: registra o que foi pago no Asaas e o aviso não contou ao Apex.
+     * Só age em pagamento ainda não registrado, e o acesso vale pelo período que ele cobre.
+     */
+    public function recoverPayments(ProfessionalSubscription $subscription, AsaasService $asaas): int
+    {
+        $payments = collect();
+        $checkouts = $subscription->transactions()->whereNotNull('asaas_checkout_id')
+            ->where('status', 'pending')->where('created_at', '>', Carbon::now()->subDays(30))->get();
+        foreach ($checkouts as $transaction) {
+            $found = $asaas->listPayments(['checkoutSession' => $transaction->asaas_checkout_id, 'limit' => 100]);
+            if ($found && $transaction->payment_method === 'credit_card') {
+                $this->handleCheckoutPaid(['checkout' => ['id' => $transaction->asaas_checkout_id, 'customer' => $found[0]['customer'] ?? null]], $asaas);
+                $subscription->refresh();
+            }
+            $payments = $payments->concat($found);
+        }
+        if ($subscription->asaas_subscription_id) {
+            $payments = $payments->concat($asaas->listPayments(['subscription' => $subscription->asaas_subscription_id, 'limit' => 100]));
+        }
+
+        $recovered = 0;
+        $paid = $payments->whereIn('status', ['RECEIVED', 'CONFIRMED'])->unique('id')->sortBy('dueDate');
+        foreach ($paid as $payment) {
+            if (SubscriptionTransaction::where('asaas_payment_id', $payment['id'])->whereIn('status', ['approved', 'refunded'])->exists()) {
+                continue;
+            }
+            $paidAt = Carbon::parse($payment['confirmedDate'] ?? $payment['clientPaymentDate'] ?? $payment['dueDate']);
+            $transaction = $this->findTransactionForPayment($payment) ?? $this->createFallbackTransaction($subscription, $payment);
+            $transaction->update([
+                'asaas_payment_id' => $payment['id'],
+                'amount' => (float) $payment['value'],
+                'payment_method' => $this->mapBillingType($payment['billingType'] ?? null),
+                'status' => 'approved',
+                'paid_at' => $paidAt,
+                'failure_reason' => null,
+                'asaas_raw_response' => $payment,
+            ]);
+            $recovered++;
+
+            $yearly = \App\Support\ApexPlans::isYearly($subscription->plan_id);
+            $until = empty($payment['subscription'])
+                ? $paidAt->copy()->addDays(\App\Support\ApexPlans::periodDays($subscription->plan_id))
+                : ($yearly ? Carbon::parse($payment['dueDate'])->addYearNoOverflow() : Carbon::parse($payment['dueDate'])->addMonthNoOverflow());
+            if ($until->isFuture()) {
+                $expiresAt = $subscription->expires_at?->gt($until) ? $subscription->expires_at : $until;
+                $this->grantAccessUntil($subscription, $transaction, $expiresAt);
+                $subscription->update(['next_billing_at' => $until]);
+            }
+        }
+
+        return $recovered;
     }
 
     protected function handlePaymentOverdue(array $payload): void

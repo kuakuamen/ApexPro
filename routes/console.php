@@ -11,6 +11,9 @@ Artisan::command('inspire', function () {
 // Verifica inadimplência e suspende alunos com +5 dias de atraso — roda diariamente à meia-noite
 Schedule::command('financial:suspend-overdue')->dailyAt('00:00');
 
+// Assinaturas do Apex: confere com o Asaas o que o aviso de pagamento possa ter perdido (antes do bloqueio das 6h)
+Schedule::command('subscription:sync-asaas')->dailyAt('05:30')->when(fn () => (bool) config('services.asaas.api_key'));
+
 // Verifica assinaturas de profissionais vencidas e suspende após grace period
 Schedule::command('subscription:check-overdue')->dailyAt('06:00');
 

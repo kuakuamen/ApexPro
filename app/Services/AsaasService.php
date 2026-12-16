@@ -544,6 +544,38 @@ class AsaasService
     // ── Webhook ────────────────────────────────────────────────────────────────
 
     /**
+     * O Asaas desliga o aviso sozinho depois de várias falhas seguidas. Religa só o das assinaturas do Apex.
+     * Devolve: ok, religado, desligado (alguém desligou no painel) ou ausente.
+     */
+    public function ensureWebhook(bool $force = false): string
+    {
+        $response = $this->http()->get('/webhooks', ['limit' => 100]);
+        if (! $response->successful()) {
+            throw new \RuntimeException('Nao foi possivel consultar os avisos no Asaas.');
+        }
+        $path = route('webhook.asaas', [], false);
+        $hook = collect($response->json()['data'] ?? [])->first(fn ($h) => str_ends_with((string) ($h['url'] ?? ''), $path));
+        if (! $hook) {
+            return 'ausente';
+        }
+        if (! $force) {
+            if (! empty($hook['enabled']) && empty($hook['interrupted'])) {
+                return 'ok';
+            }
+            if (empty($hook['interrupted'])) {
+                return 'desligado';
+            }
+        }
+        $token = config('services.asaas.webhook_token');
+        $saved = $this->http()->put('/webhooks/' . rawurlencode($hook['id']), ['enabled' => true, 'interrupted' => false] + ($token ? ['authToken' => $token] : []));
+        if (! $saved->successful()) {
+            throw new \RuntimeException('O Asaas nao religou o aviso: ' . ($saved->json('errors.0.description') ?? $saved->status()));
+        }
+
+        return 'religado';
+    }
+
+    /**
      * Valida token do webhook (se configurado).
      */
     public function validateWebhookToken(Request $request): bool
