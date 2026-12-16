@@ -44,7 +44,8 @@ class StudentBilling
      * - 1ª cobrança vence no início (start_date): paga agora ou fica pendente;
      * - a próxima fica agendada para due_date (padrão: início + periodicidade).
      *
-     * $o: start_date, due_date?, price?, paid_now (bool), payment_method?, discount_type? (none|fixed|percent), discount_value?
+     * $o: start_date, due_date?, price?, paid_now (bool), payment_method?, discount_type? (none|fixed|percent), discount_value?,
+     *     replaced? (snapshot() do contrato que esta venda substitui)
      */
     public static function assign(int $personalId, int $studentId, FinancialPlan $plan, array $o): StudentPlan
     {
@@ -73,7 +74,7 @@ class StudentBilling
             $amount = $sp->amount();
 
             // Contrato novo = venda nova (histórico do aluno, aba Vendas).
-            self::recordSale($sp, $plan, $start);
+            self::recordSale($sp, $plan, $start, $o['replaced'] ?? null);
 
             $paidNow = (bool) ($o['paid_now'] ?? false);
             $entry = $amount;
@@ -122,6 +123,7 @@ class StudentBilling
                 $price = null;
             }
             $planChanged = $sp->financial_plan_id !== $plan->id;
+            $previous = $planChanged ? self::snapshot($sp) : null;
             $oldDue = $sp->due_date?->toDateString();
 
             $sp->fill([
@@ -142,7 +144,7 @@ class StudentBilling
             // Trocou de plano: a venda do plano antigo é encerrada e entra a venda do plano novo.
             if ($planChanged) {
                 self::closeSales($sp, $reason ?: 'Mudança de contrato');
-                self::recordSale($sp, $plan, Carbon::today());
+                self::recordSale($sp, $plan, Carbon::today(), $previous);
             }
 
             $open = Payment::where('student_plan_id', $sp->id)
@@ -182,19 +184,59 @@ class StudentBilling
     /**
      * Excluir venda (lançada errado). Se for a venda do contrato em andamento, o contrato sai junto com as
      * cobranças em aberto; o que já foi recebido continua no caixa (só o estorno tira do caixa).
+     * Se ela tinha substituído outro contrato, ele é reaberto. Devolve true quando reabriu.
      */
-    public static function deleteSale(Sale $sale): void
+    public static function deleteSale(Sale $sale): bool
     {
-        DB::transaction(function () use ($sale) {
+        return DB::transaction(function () use ($sale) {
             $sp = $sale->isCurrent() ? StudentPlan::find($sale->student_plan_id) : null;
+            $reopen = $sale->canReopenPrevious();
             $sale->delete();
             if ($sp && ! Sale::where('student_plan_id', $sp->id)->whereNull('ended_at')->exists()) {
                 Payment::where('student_plan_id', $sp->id)->whereIn('status', ['pending', 'overdue'])->delete();
                 Payment::where('student_plan_id', $sp->id)->update(['student_plan_id' => null]);
                 Sale::where('student_plan_id', $sp->id)->update(['student_plan_id' => null]);
                 $sp->delete();
+
+                return $reopen ? self::restore($sale->replaced) : false;
             }
+
+            return false;
         });
+    }
+
+    /** Foto do contrato antes de ser substituído: o plano, as vendas, os pagamentos e as cobranças em aberto. */
+    public static function snapshot(StudentPlan $sp): array
+    {
+        return [
+            'plan' => (array) DB::table('student_plans')->find($sp->id),
+            'payments' => Payment::where('student_plan_id', $sp->id)->where('status', 'paid')->pluck('id')->all(),
+            'open' => DB::table('payments')->where('student_plan_id', $sp->id)->whereIn('status', ['pending', 'overdue'])->get()->map(fn ($r) => (array) $r)->all(),
+            'sales' => Sale::where('student_plan_id', $sp->id)->pluck('id')->all(),
+            'current_sale' => Sale::where('student_plan_id', $sp->id)->whereNull('ended_at')->max('id'),
+        ];
+    }
+
+    /** Reabre o contrato guardado em snapshot(). Não mexe em nada se ele já não puder voltar como era. */
+    private static function restore(array $old): bool
+    {
+        $id = $old['plan']['id'];
+        $open = array_column($old['open'], 'id');
+        if (StudentPlan::whereKey($id)->exists()
+            || ! FinancialPlan::whereKey($old['plan']['financial_plan_id'])->exists()
+            || Payment::whereIn('id', $open)->where('status', 'paid')->exists() // a cobrança antiga foi paga depois da troca
+            || self::current($old['plan']['personal_id'], $old['plan']['student_id'])) {
+            return false;
+        }
+
+        DB::table('student_plans')->insert($old['plan']);
+        Payment::whereIn('id', $old['payments'])->where('student_id', $old['plan']['student_id'])->update(['student_plan_id' => $id]);
+        Payment::whereIn('id', $open)->delete();
+        DB::table('payments')->insert($old['open']);
+        Sale::whereIn('id', $old['sales'])->update(['student_plan_id' => $id]);
+        Sale::whereKey($old['current_sale'])->update(['ended_at' => null, 'end_reason' => null]);
+
+        return true;
     }
 
     /**
@@ -273,7 +315,7 @@ class StudentBilling
         return $late;
     }
 
-    private static function recordSale(StudentPlan $sp, FinancialPlan $plan, Carbon $soldAt): Sale
+    private static function recordSale(StudentPlan $sp, FinancialPlan $plan, Carbon $soldAt, ?array $previous = null): Sale
     {
         return Sale::create([
             'personal_id'       => $sp->personal_id,
@@ -283,6 +325,7 @@ class StudentBilling
             'plan_name'         => $plan->name,
             'amount'            => $sp->amount(),
             'sold_at'           => $soldAt->toDateString(),
+            'replaced'          => $previous,
         ]);
     }
 

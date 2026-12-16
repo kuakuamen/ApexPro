@@ -64,7 +64,7 @@
         plans: @js($plansJs),
         planId: @js(old('sale_plan_id') ? (int) old('sale_plan_id') : null),
         price: @js(old('sale_price', '')),
-        paid: @js(old('sale_paid', '1')),
+        paid: @js(old('sale_paid') ?? ''),
         method: @js(old('sale_method') ?: 'pix'),
         reason: @js(old('sale_reason', '')),
         pickPlan() { const p = this.plans.find(x => x.id === this.planId); if (p) this.price = p.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 }); },
@@ -100,7 +100,7 @@
                             <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
                         </button>
                         <div class="sv-menu" x-show="open" x-cloak x-transition.opacity>
-                            <button type="button" @click="open = false; del = @js(['url' => route('personal.students.sales.destroy', [$student, $sale]), 'name' => $sale->plan_name . ' · ' . $sale->sold_at->format('d/m/Y'), 'current' => $sale->isCurrent()])">Excluir venda</button>
+                            <button type="button" @click="open = false; del = @js(['url' => route('personal.students.sales.destroy', [$student, $sale]), 'name' => $sale->plan_name . ' · ' . $sale->sold_at->format('d/m/Y'), 'current' => $sale->isCurrent(), 'back' => $sale->canReopenPrevious(), 'off' => $sale->isCurrent() && ! $sale->canReopenPrevious() && $curStatus && $curStatus['status'] === 'inativo'])">Excluir venda</button>
                         </div>
                     </div>
                 </div>
@@ -176,7 +176,7 @@
     
                 <div class="sv-foot">
                     <button type="button" class="sv-btn" @click="novo = false">Voltar</button>
-                    <button type="submit" class="sv-btn pri" @if($plans->isEmpty()) disabled @endif>Lançar venda</button>
+                    <button type="submit" class="sv-btn pri" :disabled="paid === '' || !plans.length" :style="paid === '' && 'opacity:.5'" x-text="paid === '' ? 'Diga se já recebeu' : 'Lançar venda'">Lançar venda</button>
                 </div>
             </form>
         </div>
@@ -190,6 +190,8 @@
                 <h3>Excluir venda?</h3>
                 <p class="sv-sub" x-text="del && del.name"></p>
                 <p style="font-size:13.5px;color:#3b3b4f;line-height:1.5" x-show="del && del.current">É o contrato atual: ele sai junto com as cobranças em aberto. O que já foi recebido <b>continua no caixa</b> — para tirar do caixa, estorne no Financeiro.</p>
+                <p style="font-size:13.5px;color:#3b3b4f;line-height:1.5;margin-top:8px" x-show="del && del.back">O contrato anterior é <b>reaberto</b>, com o vencimento e a cobrança que ele tinha.</p>
+                <p style="font-size:13.5px;color:#3b3b4f;line-height:1.5;margin-top:8px" x-show="del && del.off">O aluno <b>continua inativo</b>. Se ele voltar, use Desbloquear Acesso.</p>
                 <p style="font-size:13.5px;color:#3b3b4f;line-height:1.5" x-show="del && !del.current">A venda sai do histórico. O que já foi recebido <b>continua no caixa</b>.</p>
                 <div class="sv-foot">
                     <button type="button" class="sv-btn" @click="del = null">Voltar</button>

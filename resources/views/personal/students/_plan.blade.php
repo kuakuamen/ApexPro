@@ -48,7 +48,7 @@
         price: @js((string) $initPrice),
         start: @js(old('plan_start', now()->toDateString())),
         nextDue: @js(old('plan_next_due', $currentPlan?->due_date?->toDateString())),
-        paid: @js(old('plan_paid', '1')),
+        paid: @js(old('plan_paid') ?? ''),
         method: @js(old('plan_method', 'pix')),
         get plan() { return this.plans.find(p => p.id === this.planId) || null; },
         pick(p) { this.planId = p ? p.id : null; if (p) this.price = p.price.toFixed(2).replace('.', ','); },
@@ -130,9 +130,10 @@
                     <button type="button" :class="method === 'dinheiro' && 'on'" @click="method = 'dinheiro'">Dinheiro</button>
                     <button type="button" :class="method === 'outro' && 'on'" @click="method = 'outro'">Outro</button>
                 </div>
+                @error('plan_paid') <span class="apx-err">{{ $message }}</span> @enderror
             </div>
             <div class="sp-sum" x-show="plan">
-                <b x-text="paid === '1' ? 'Mensalidade de hoje: paga' : 'Mensalidade de ' + fmt(start) + ': em aberto'"></b>
+                <b x-text="paid === '' ? 'Escolha se a primeira mensalidade já foi paga' : paid === '1' ? 'Mensalidade de hoje: paga' : 'Mensalidade de ' + fmt(start) + ': em aberto'"></b>
                 (<span x-text="brl(price)"></span>).
                 Próximo vencimento em <b x-text="due()"></b>.
             </div>

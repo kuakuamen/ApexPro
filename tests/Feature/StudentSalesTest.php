@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\StudentBilling;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -153,6 +154,94 @@ class StudentSalesTest extends TestCase
         $paid = Payment::where('student_id', $s->id)->where('status', 'paid')->sole();
         $this->actingAs($p)->patch(route('personal.financial.payments.reverse', $paid))->assertRedirect();
         $this->assertSame(0.0, $this->received($p));
+    }
+
+    public function test_excluir_venda_lancada_errado_reabre_o_contrato_anterior(): void
+    {
+        Carbon::setTestNow('2026-05-08 10:00');
+        $p = $this->personal();
+        $s = $this->student($p);
+        $sp = StudentBilling::assign($p->id, $s->id, $this->plan($p), ['start_date' => '2026-05-08', 'paid_now' => true, 'payment_method' => 'pix']);
+        $teste = $this->plan($p, 'teste', 5);
+        $foto = fn () => [
+            DB::table('student_plans')->where('student_id', $s->id)->get()->toArray(),
+            DB::table('payments')->where('student_id', $s->id)->orderBy('id')->get()->map(fn ($r) => collect($r)->except('updated_at'))->toArray(),
+            DB::table('sales')->where('student_id', $s->id)->get()->map(fn ($r) => collect($r)->except('updated_at'))->toArray(),
+        ];
+        $antes = $foto();
+        Carbon::setTestNow('2026-05-20 10:00');
+        $apagar = fn () => $this->actingAs($p)->delete(route('personal.students.sales.destroy', [$s, Sale::whereNull('ended_at')->sole()]));
+
+        // Nova venda por cima do contrato
+        $venda = ['sale_plan_id' => $teste->id, 'sale_start' => '2026-05-20', 'sale_reason' => 'Mudança de contrato'];
+        $this->actingAs($p)->post(route('personal.students.sales.store', $s), $venda + ['sale_paid' => ''])->assertSessionHasErrors('sale_paid');
+        $this->assertEquals($antes, $foto());
+        $this->post(route('personal.students.sales.store', $s), $venda + ['sale_paid' => '0'])->assertSessionHasNoErrors();
+        $this->assertSame('teste', StudentPlan::where('student_id', $s->id)->sole()->financialPlan->name);
+        $apagar()->assertSessionHas('success', fn ($m) => str_contains($m, 'contrato anterior reaberto'));
+        $this->assertEquals($antes, $foto());
+
+        // Troca pela aba Plano
+        $this->put(route('personal.students.plan.update', $s), ['plan_id' => $teste->id])->assertSessionHasNoErrors();
+        $apagar()->assertSessionHas('success', fn ($m) => str_contains($m, 'contrato anterior reaberto'));
+        $this->assertEquals($antes, $foto());
+
+        // A mensalidade foi paga depois da troca: não volta para não cobrar de novo
+        $this->put(route('personal.students.plan.update', $s), ['plan_id' => $teste->id]);
+        $aberta = Payment::where('student_id', $s->id)->where('status', 'pending')->sole();
+        $this->patch(route('personal.financial.payments.mark-paid', $aberta), ['payment_method' => 'pix']);
+        $apagar()->assertSessionHas('success', fn ($m) => ! str_contains($m, 'reaberto'));
+        $this->assertSame(0, StudentPlan::where('student_id', $s->id)->count());
+        $this->assertSame(205.0, $this->received($p));
+    }
+
+    public function test_excluir_venda_nao_reativa_aluno_inativo(): void
+    {
+        Carbon::setTestNow('2026-05-08 10:00');
+        $p = $this->personal();
+        $status = fn ($s) => \App\Support\StudentStatus::forStudents($p, collect([$s->fresh()]))[$s->id]['status'];
+        $apagar = fn ($s) => $this->actingAs($p)->delete(route('personal.students.sales.destroy', [$s, Sale::where('student_id', $s->id)->whereNull('ended_at')->sole()]))->assertRedirect();
+        $plan = $this->plan($p);
+        [$so, $volta, $antiga, $ativo] = [$this->student($p), $this->student($p), $this->student($p), $this->student($p)];
+        foreach ([$so, $volta, $antiga, $ativo] as $s) {
+            StudentBilling::assign($p->id, $s->id, $plan, ['start_date' => '2026-05-08', 'paid_now' => true, 'payment_method' => 'pix']);
+        }
+        $venda = ['sale_plan_id' => $plan->id, 'sale_paid' => '0', 'sale_reason' => 'x'];
+        $apagar($ativo);
+        $this->assertSame('ativo', $status($ativo));
+        $this->post(route('personal.students.sales.store', $antiga), $venda + ['sale_start' => '2026-05-08'])->assertSessionHasNoErrors();
+
+        Carbon::setTestNow('2026-08-20 10:00');
+        StudentPlan::applyOverdueRules();
+        $this->assertSame(['inativo', 'inativo', 'inativo'], [$status($so), $status($volta), $status($antiga)]);
+
+        // Única venda: o contrato sai e ele continua inativo
+        $apagar($so);
+        $this->assertSame('inativo', $status($so));
+        // Venda antiga por cima de outra: não ressuscita um contrato de meses atrás
+        $apagar($antiga);
+        $this->assertSame(0, StudentPlan::where('student_id', $antiga->id)->count());
+        $this->assertSame('inativo', $status($antiga));
+        // Venda de retorno lançada errado: volta ao contrato atrasado de antes, inativo
+        $this->post(route('personal.students.sales.store', $volta), $venda + ['sale_start' => '2026-08-20'])->assertSessionHasNoErrors();
+        $this->assertSame('ativo', $status($volta));
+        $apagar($volta);
+        $this->assertSame('inativo', $status($volta));
+        $this->assertTrue((bool) $volta->fresh()->is_active);
+        $this->assertSame(1, Payment::where('student_id', $volta->id)->where('status', 'overdue')->count());
+    }
+
+    public function test_vincular_plano_sem_dizer_se_pagou_nao_lanca_recebimento(): void
+    {
+        $p = $this->personal();
+        $s = $this->student($p);
+        $plan = $this->plan($p);
+        $this->actingAs($p)->put(route('personal.students.plan.update', $s), ['plan_id' => $plan->id, 'plan_paid' => ''])->assertSessionHasErrors('plan_paid');
+        $this->assertSame(0, Payment::count());
+        $this->put(route('personal.students.plan.update', $s), ['plan_id' => $plan->id, 'plan_paid' => '0'])->assertSessionHasNoErrors();
+        $this->assertSame(0.0, $this->received($p));
+        // Já tem plano: a pergunta não aparece e não é exigida
+        $this->put(route('personal.students.plan.update', $s), ['plan_id' => $plan->id, 'plan_paid' => '', 'plan_price' => '5,00'])->assertSessionHasNoErrors();
     }
 
     public function test_delete_old_sale_only_removes_history_line(): void

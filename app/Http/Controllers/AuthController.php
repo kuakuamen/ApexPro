@@ -107,9 +107,21 @@ class AuthController extends Controller
             'email' => ['required', 'email'],
         ]);
 
-        $status = Password::sendResetLink(
-            $request->only('email')
-        );
+        try {
+            $status = Password::sendResetLink(
+                $request->only('email')
+            );
+        } catch (\Symfony\Component\Mailer\Exception\TransportExceptionInterface $e) {
+            // O e-mail não saiu: registra o motivo e apaga o pedido, para a pessoa poder tentar de novo logo
+            report($e);
+            if ($user = Password::getUser($request->only('email'))) {
+                Password::deleteToken($user);
+            }
+
+            return back()->withInput($request->only('email'))->withErrors([
+                'email' => 'Não conseguimos enviar o e-mail agora. Se você é aluno, peça ao seu personal para criar uma senha nova. Se é personal, fale com o suporte do Apex.',
+            ]);
+        }
 
         return $status === Password::RESET_LINK_SENT
             ? back()->with('status', __($status))

@@ -55,4 +55,16 @@ class AuthScreensTest extends TestCase
             ->assertSee('value="abc"', false)
             ->assertSee('p@teste.com');
     }
+
+    public function test_esqueci_a_senha_avisa_quando_o_email_nao_sai(): void
+    {
+        $user = \App\Models\User::factory()->create(['email' => 'aluna@teste.com']);
+        // Servidor de e-mail que não responde
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => '127.0.0.1', 'mail.mailers.smtp.port' => 1, 'mail.mailers.smtp.timeout' => 2]);
+
+        $this->from(route('password.request'))->post(route('password.email'), ['email' => $user->email])
+            ->assertRedirect(route('password.request'))->assertSessionHasErrors('email');
+        $this->assertStringContainsString('peça ao seu personal', session('errors')->first('email'));
+        $this->assertDatabaseCount('password_reset_tokens', 0); // pode tentar de novo na hora
+    }
 }

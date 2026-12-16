@@ -12,7 +12,7 @@ class Sale extends Model
 {
     protected $fillable = [
         'personal_id', 'student_id', 'student_plan_id', 'financial_plan_id',
-        'plan_name', 'amount', 'sold_at', 'ended_at', 'end_reason',
+        'plan_name', 'amount', 'sold_at', 'ended_at', 'end_reason', 'replaced',
     ];
 
     protected function casts(): array
@@ -21,6 +21,7 @@ class Sale extends Model
             'amount'   => 'decimal:2',
             'sold_at'  => 'date',
             'ended_at' => 'date',
+            'replaced' => 'array',
         ];
     }
 
@@ -32,6 +33,12 @@ class Sale extends Model
     public function studentPlan()
     {
         return $this->belongsTo(StudentPlan::class);
+    }
+
+    /** Venda recente que substituiu outro contrato: excluir reabre o anterior. Depois de 7 dias não é mais engano de lançamento. */
+    public function canReopenPrevious(): bool
+    {
+        return $this->isCurrent() && $this->replaced !== null && $this->created_at->gt(now()->subDays(7));
     }
 
     /** Venda do contrato em andamento (não encerrada e com o contrato ainda existindo). */

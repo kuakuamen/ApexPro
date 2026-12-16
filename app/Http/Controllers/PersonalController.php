@@ -338,7 +338,7 @@ class PersonalController extends Controller
     }
 
     /** Campos do bloco "Plano e pagamento" do cadastro/edição do aluno. */
-    private function validatedPlanInput(Request $request, bool $editing): array
+    private function validatedPlanInput(Request $request, ?User $student = null): array
     {
         // Formulário sem o bloco de plano (ex.: outra tela): não mexe no plano.
         if (! $request->has("plan_id")) {
@@ -356,13 +356,20 @@ class PersonalController extends Controller
             'plan_id'       => $planRule,
             'plan_price'    => 'nullable|numeric|min:0',
             'plan_start'    => 'nullable|date',
-            'plan_paid'     => 'nullable|in:0,1',
+            // O formulário manda vazio quando o personal não escolheu: nunca presumir que já pagou
+            'plan_paid'     => [\Illuminate\Validation\Rule::requiredIf($request->filled('plan_id') && $request->has('plan_paid') && ! $this->hasPlan($student)), 'nullable', 'in:0,1'],
             'plan_method'   => 'nullable|in:pix,cartao,dinheiro,outro',
             'plan_next_due' => 'nullable|date',
         ], [
             'plan_id.exists' => 'Escolha um dos seus planos.',
             'plan_price.numeric' => 'Valor do plano inválido.',
+            'plan_paid.required' => 'Escolha se a primeira mensalidade já foi paga ou se ele vai pagar depois.',
         ]);
+    }
+
+    private function hasPlan(?User $student): bool
+    {
+        return $student && \App\Support\StudentBilling::current(Auth::id(), $student->id) !== null;
     }
 
     /** Aplica o plano escolhido: vincula, troca ou encerra. Devolve a mensagem para o personal. */
@@ -452,7 +459,7 @@ class PersonalController extends Controller
             'address_number' => 'required|string|max:30',
         ]);
 
-        $planInput = $this->validatedPlanInput($request, false);
+        $planInput = $this->validatedPlanInput($request);
 
         $validated['address_state'] = mb_strtoupper($validated['address_state']);
         $validated['address'] = "{$validated['address_street']}, {$validated['address_number']} - {$validated['address_neighborhood']}, {$validated['address_city']}/{$validated['address_state']} - CEP {$validated['address_cep']}";
@@ -539,7 +546,7 @@ class PersonalController extends Controller
         $validated['address_state'] = mb_strtoupper($validated['address_state']);
         $validated['address'] = "{$validated['address_street']}, {$validated['address_number']} - {$validated['address_neighborhood']}, {$validated['address_city']}/{$validated['address_state']} - CEP {$validated['address_cep']}";
 
-        $planInput = $this->validatedPlanInput($request, true);
+        $planInput = $this->validatedPlanInput($request, $student);
 
         $planMsg = DB::transaction(function () use ($student, $validated, $planInput) {
             $student->update($validated);
@@ -573,6 +580,7 @@ class PersonalController extends Controller
             'sale_reason'  => [$current ? 'required' : 'nullable', 'string', 'max:160'],
         ], [
             'sale_plan_id.required' => 'Escolha o plano vendido.',
+            'sale_paid.required' => 'Escolha se você já recebeu a 1ª mensalidade.',
             'sale_method.required_if' => 'Escolha a forma de pagamento.',
             'sale_reason.required' => 'Diga por que o contrato atual será cancelado.',
         ]);
@@ -583,6 +591,7 @@ class PersonalController extends Controller
                 'personal_id' => Auth::id(), 'student_id' => $student->id, 'action' => $action,
                 'from_plan' => $fromPlan, 'from_price' => $fromPrice, 'to_plan' => $toPlan, 'to_price' => $toPrice, 'reason' => $reason,
             ]);
+            $previous = $current ? \App\Support\StudentBilling::snapshot($current) : null;
             if ($current) {
                 $log('encerrou', $current->financialPlan?->name, $current->amount(), null, null, $data['sale_reason']);
                 \App\Support\StudentBilling::end($current, $data['sale_reason'], true);
@@ -594,6 +603,7 @@ class PersonalController extends Controller
                 'price'          => $price,
                 'paid_now'       => $data['sale_paid'] === '1',
                 'payment_method' => $data['sale_method'] ?? null,
+                'replaced'       => $previous,
             ]);
         });
 
@@ -607,17 +617,25 @@ class PersonalController extends Controller
         $this->validateStudentBelongsToPersonal($student);
         abort_unless((int) $sale->personal_id === (int) Auth::id() && (int) $sale->student_id === (int) $student->id, 404);
 
-        \App\Support\StudentBilling::deleteSale($sale);
+        $status = fn () => \App\Support\StudentStatus::forStudents(Auth::user(), collect([$student]))[$student->id];
+        $wasInactive = $status()['status'] === \App\Support\StudentStatus::INACTIVE;
+        $reopened = \App\Support\StudentBilling::deleteSale($sale);
+        // Sem contrato o aluno apareceria como ativo: quem estava inativo continua inativo
+        $keptInactive = $wasInactive && $student->is_active && ! $status()['has_plan'];
+        if ($keptInactive) {
+            $student->update(['is_active' => false]);
+        }
 
         return redirect()->route('personal.students.show', ['student' => $student, 'aba' => 'vendas'])
-            ->with('success', 'Venda excluída. O que já tinha sido recebido continua no caixa.');
+            ->with('success', ($reopened ? 'Venda excluída e contrato anterior reaberto.' : 'Venda excluída.') . ' O que já tinha sido recebido continua no caixa.'
+                . ($keptInactive ? ' O aluno continua inativo: se ele voltar, use Desbloquear Acesso.' : ''));
     }
 
     public function updateStudentPlan(Request $request, User $student)
     {
         $this->validateStudentBelongsToPersonal($student);
         $request->merge(['plan_id' => $request->input('plan_id', '')]);
-        $planInput = $this->validatedPlanInput($request, true);
+        $planInput = $this->validatedPlanInput($request, $student);
         $reason = $request->validate(['plan_reason' => 'nullable|string|max:1000'])['plan_reason'] ?? null;
 
         $msg = DB::transaction(fn () => $this->applyStudentPlan($student, $planInput, $reason));
