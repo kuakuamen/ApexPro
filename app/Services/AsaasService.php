@@ -413,6 +413,17 @@ class AsaasService
         return $response->successful();
     }
 
+    /** Cancela e só devolve true se a assinatura não vai mais cobrar (cancelada agora, antes ou inexistente). */
+    public function stopSubscription(string $id): bool
+    {
+        if ($this->cancelSubscription($id)) {
+            return true;
+        }
+        $current = $this->http()->get("/subscriptions/{$id}");
+
+        return $current->status() === 404 || $current->json('deleted') === true;
+    }
+
     /**
      * Lista cobranças de uma assinatura.
      */

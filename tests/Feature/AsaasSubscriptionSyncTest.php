@@ -111,6 +111,28 @@ class AsaasSubscriptionSyncTest extends TestCase
         Http::assertNotSent(fn ($r) => $r->method() === 'PUT' && ! str_ends_with($r->url(), '/webhooks/wh_1'));
     }
 
+    public function test_apagar_personal_cancela_a_assinatura_no_asaas_antes(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        [$falha, $ok, $ja, $sem] = [$this->sub(['asaas_subscription_id' => 'sub_falha']), $this->sub(['asaas_subscription_id' => 'sub_ok']), $this->sub(['asaas_subscription_id' => 'sub_ja']), $this->sub(['asaas_subscription_id' => null])];
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::preventStrayRequests();
+        Http::fake(fn ($r) => match (true) {
+            $r->method() === 'DELETE' && str_ends_with($r->url(), 'sub_ok') => Http::response(['deleted' => true]),
+            $r->method() === 'DELETE' => Http::response(['errors' => []], 400),
+            default => Http::response(['deleted' => str_ends_with($r->url(), 'sub_ja')]),
+        });
+        $apagar = fn ($s) => $this->actingAs($admin)->delete(route('admin.personals.delete', $s->user_id))->assertRedirect();
+
+        $apagar($falha)->assertSessionHas('error');
+        $this->assertNotNull(User::find($falha->user_id));
+        foreach ([$ok, $ja, $sem] as $s) {
+            $apagar($s)->assertSessionHas('success');
+            $this->assertNull(User::find($s->user_id));
+        }
+        Http::assertSentCount(5); // falha e já cancelada consultam depois; quem não tem assinatura não chama o Asaas
+    }
+
     public function test_cobranca_nao_encurta_acesso_cortesia(): void
     {
         $s = $this->sub(['status' => 'active', 'expires_at' => '2027-02-16 23:59:59']);

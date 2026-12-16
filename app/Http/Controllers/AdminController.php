@@ -209,7 +209,7 @@ class AdminController extends Controller
     /**
      * Deletar personal
      */
-    public function deletePersonal(User $user, MercadoPagoService $mpService)
+    public function deletePersonal(User $user, \App\Services\AsaasService $asaas)
     {
         if ($user->role !== 'personal') {
             abort(404);
@@ -219,9 +219,23 @@ class AdminController extends Controller
 
         // Cancelar preapproval no MP antes de deletar
         $subscription = $user->professionalSubscription;
+
+        // Asaas: sem a confirmação do cancelamento nada é apagado, senão o cartão continuaria sendo cobrado
+        if ($subscription && !empty($subscription->asaas_subscription_id)) {
+            try {
+                $stopped = $asaas->stopSubscription($subscription->asaas_subscription_id);
+            } catch (\Throwable $e) {
+                report($e);
+                $stopped = false;
+            }
+            if (!$stopped) {
+                return redirect()->back()->with('error', "{$name} não foi apagado: o Asaas não confirmou o cancelamento da assinatura. Tente de novo em alguns minutos.");
+            }
+        }
+
         if ($subscription && !empty($subscription->mp_preapproval_id)) {
             try {
-                $mpService->cancelPreapproval($subscription->mp_preapproval_id);
+                app(MercadoPagoService::class)->cancelPreapproval($subscription->mp_preapproval_id);
                 Log::info('Admin: preapproval cancelado ao deletar usuario', [
                     'user_id'        => $user->id,
                     'preapproval_id' => $subscription->mp_preapproval_id,
