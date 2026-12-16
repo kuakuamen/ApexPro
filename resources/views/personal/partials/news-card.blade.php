@@ -1,5 +1,6 @@
 {{-- Novidades do ApexPro (Tela Inicial do personal): banner com setinhas. Para lançar uma novidade, acrescente um item na lista.
-     title + hl: o pedaço "hl" do título sai em degradê. chips: cartõezinhos que flutuam em volta do celular. --}}
+     title + hl: o pedaço "hl" do título sai em degradê. chips: cartõezinhos que flutuam em volta do celular.
+     pay: tela do Apex Pay no celular, com notas e moedas em volta. --}}
 @php
     $news = [
         [
@@ -38,6 +39,27 @@
             ],
         ],
     ];
+    // Só para quem já tem a aba Apex Pay (durante o piloto, os personais escolhidos)
+    if (\App\Support\CardSubscriptions::menuFor(auth()->user())) {
+        array_unshift($news, [
+            'id' => 'apex-pay-2026-12',
+            'tag' => 'Novidade',
+            'title' => 'Não se preocupe',
+            'hl' => 'em cobrar seus alunos',
+            'text' => 'Você cuida dos treinos, o Apex Pay cuida da cobrança. O aluno paga pelo app, no cartão ou no Pix, a mensalidade dá baixa sozinha e você saca em um clique.',
+            'cta' => 'Conhecer o Apex Pay',
+            'url' => route('personal.apexpay.index'),
+            'pay' => [ // valores de exemplo
+                'balance' => '4.870,00',
+                'rows' => [['B', 'Bia', 'Cartão', '250,00'], ['R', 'Rafael', 'Pix', '180,00'], ['C', 'Camila', 'Cartão', '320,00']],
+            ],
+            'chips' => [
+                ['💳', 'Mensalidade paga', 'Bia · R$ 250,00'],
+                ['🔁', 'Cartão automático', 'Cobra sozinho todo mês'],
+                ['💸', 'Saque enviado', 'R$ 1.200,00 na sua conta'],
+            ],
+        ]);
+    }
 @endphp
 <style>
     .nw { position: relative; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); min-height: 300px; border-radius: 24px; overflow: hidden; color: #fff; isolation: isolate;
@@ -82,6 +104,28 @@
     .nw-b.me { align-self: flex-end; background: #d9fdd3; border-top-right-radius: 2px; }
     .nw-b.apex { align-self: flex-start; background: #fff; border-top-left-radius: 2px; }
 
+    .nw.pay { background: radial-gradient(70% 120% at 0% 0%, #4c1d95 0%, transparent 60%), radial-gradient(65% 100% at 100% 100%, #047857 0%, transparent 65%), linear-gradient(135deg, #1e0b3d 0%, #2e1065 45%, #06231c 100%); }
+    .nw.pay .nw-glow.b { background: rgba(52, 211, 153, .5); }
+    .nw.pay .nw-title em { background-image: linear-gradient(90deg, #6ee7b7, #a7f3d0 45%, #fde68a); }
+    .nw.pay .nw-tag i { background: #34d399; box-shadow: 0 0 0 4px rgba(52, 211, 153, .25); }
+    .nw-pay { background: #f6f7fb; color: #14141c; padding: 20px 9px 46px; }
+    .nw-pay-top { font-size: 11px; font-weight: 800; padding: 2px 2px 7px; }
+    .nw-pay-bal { border-radius: 14px; padding: 11px; color: #fff; background: linear-gradient(120deg, #111827, #312e81 55%, #6d28d9); }
+    .nw-pay-bal small { display: block; font-size: 9px; color: #c7d2fe; font-weight: 700; }
+    .nw-pay-bal b { display: block; font-size: 20px; font-weight: 900; letter-spacing: -.02em; margin: 1px 0 8px; }
+    .nw-pay-bal span { display: block; text-align: center; background: #fff; color: #4c1d95; border-radius: 9px; padding: 6px; font-size: 11px; font-weight: 900; }
+    .nw-pay-row { display: flex; align-items: center; gap: 7px; background: #fff; border-radius: 11px; padding: 7px 8px; margin-top: 6px; font-size: 10.5px; box-shadow: 0 1px 2px rgba(20, 20, 40, .06); }
+    .nw-pay-row i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 10px; font-weight: 800; color: #6d28d9; background: #ede9fe; }
+    .nw-pay-row span { flex: 1; font-weight: 700; } .nw-pay-row small { display: block; font-size: 8.5px; font-weight: 500; color: #6b6b80; }
+    .nw-pay-row b { color: #047857; font-weight: 800; white-space: nowrap; }
+    .nw-money { position: absolute; inset: 0; pointer-events: none; }
+    .nw-money svg { position: absolute; filter: drop-shadow(0 12px 16px rgba(0, 0, 0, .45)); transform: rotate(var(--r)); animation: nwMoney 6s ease-in-out infinite; }
+    .nw-money .n { width: 118px; height: 58px; } .nw-money .k { width: 44px; height: 44px; }
+    .nw-money .front { z-index: 4; }
+    @keyframes nwMoney { 0%, 100% { transform: translateY(0) rotate(var(--r)); } 50% { transform: translateY(-11px) rotate(calc(var(--r) + 5deg)); } }
+    @media (prefers-reduced-motion: reduce) { .nw-money svg { animation: none; } }
+    @media (max-width: 760px) { .nw-money .n { width: 92px; height: 45px; } .nw-money .k { width: 34px; height: 34px; } }
+
     .nw-chip { position: absolute; z-index: 3; display: flex; align-items: center; gap: 9px; padding: 9px 13px 9px 9px; border-radius: 16px; background: rgba(255, 255, 255, .96); color: #14141c; box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .55); white-space: nowrap; animation: nwFloat 5s ease-in-out infinite; }
     .nw-chip span { width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; font-size: 16px; background: #f3efff; }
     .nw-chip b { display: block; font-size: 12.5px; font-weight: 800; }
@@ -99,11 +143,32 @@
         .nw-art { min-height: 250px; }
         .nw-phone { width: 170px; margin-left: -85px; }
         .nw-chip.c0 { right: auto; left: 4%; top: 0; } .nw-chip.c2 { display: none; }
+        .nw.pay .nw-chip { display: none; } .nw.pay .nw-art { margin-top: 14px; }
     }
 </style>
+{{-- Nota e moeda desenhadas, usadas em volta do celular --}}
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+        <linearGradient id="nw-gn" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a7f3d0"/><stop offset=".5" stop-color="#34d399"/><stop offset="1" stop-color="#059669"/></linearGradient>
+        <linearGradient id="nw-gk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fef3c7"/><stop offset=".45" stop-color="#fbbf24"/><stop offset="1" stop-color="#d97706"/></linearGradient>
+        <symbol id="nw-n" viewBox="0 0 118 58">
+            <rect x="1" y="1" width="116" height="56" rx="7" fill="url(#nw-gn)"/>
+            <rect x="6" y="6" width="106" height="46" rx="4" fill="none" stroke="#065f46" stroke-opacity=".45" stroke-width="1.4"/>
+            <path d="M12 40c14-14 26 8 40-6M66 24c14-12 26 8 40-6" fill="none" stroke="#ecfdf5" stroke-opacity=".5" stroke-width="1.2"/>
+            <circle cx="59" cy="29" r="16" fill="#ecfdf5" fill-opacity=".85"/><circle cx="59" cy="29" r="16" fill="none" stroke="#065f46" stroke-opacity=".5" stroke-width="1.3"/>
+            <text x="59" y="35" text-anchor="middle" font-size="16" font-weight="900" fill="#065f46" font-family="inherit">R$</text>
+            <circle cx="17" cy="17" r="4" fill="#065f46" fill-opacity=".4"/><circle cx="101" cy="41" r="4" fill="#065f46" fill-opacity=".4"/>
+        </symbol>
+        <symbol id="nw-k" viewBox="0 0 44 44">
+            <circle cx="22" cy="23.5" r="20" fill="#92400e"/><circle cx="22" cy="21.5" r="20" fill="url(#nw-gk)"/>
+            <circle cx="22" cy="21.5" r="15" fill="none" stroke="#b45309" stroke-opacity=".6" stroke-width="1.5"/>
+            <text x="22" y="27" text-anchor="middle" font-size="14" font-weight="900" fill="#92400e" font-family="inherit">R$</text>
+        </symbol>
+    </defs>
+</svg>
 <div x-data="apxNews(@js($news))" x-show="list.length" x-cloak>
     <template x-if="cur()">
-        <div class="nw">
+        <div class="nw" :class="cur().pay && 'pay'">
             <span class="nw-glow a"></span><span class="nw-glow b"></span>
             <button type="button" class="nw-x" @click="hide()" title="Esconder esta novidade">
                 <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="2.2" d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -121,8 +186,28 @@
                 </div>
             </div>
             <div class="nw-art">
+                <template x-if="cur().pay">
+                    <div class="nw-money" aria-hidden="true">
+                        @foreach([
+                            ['n', 'left:calc(50% - 205px);top:4%', -18, 0], ['n', 'left:calc(50% + 70px);top:5%', 16, -2], ['n', 'left:calc(50% - 225px);top:50%', 14, -3.5],
+                            ['n', 'left:calc(50% + 92px);top:66%', -14, -1], ['n', 'left:calc(50% + 150px);top:34%', 34, -4.5],
+                            ['k', 'left:calc(50% - 122px);top:38%', -10, -1.5], ['k', 'left:calc(50% + 88px);top:43%', 12, -2.6], ['k', 'left:calc(50% + 8px);top:1%', 8, -4], ['k', 'left:calc(50% - 250px);top:32%', 14, -.8],
+                        ] as [$kind, $pos, $turn, $delay])
+                            <svg class="{{ $kind }}" viewBox="{{ $kind === 'n' ? '0 0 118 58' : '0 0 44 44' }}" style="{{ $pos }};--r:{{ $turn }}deg;animation-delay:{{ $delay }}s"><use href="#nw-{{ $kind }}"/></svg>
+                        @endforeach
+                    </div>
+                </template>
                 <div class="nw-phone">
                     <template x-if="cur().img"><img :src="cur().img" alt="Tela do app do ApexPro" loading="lazy"></template>
+                    <template x-if="cur().pay">
+                        <div class="nw-pay">
+                            <div class="nw-pay-top">Apex Pay</div>
+                            <div class="nw-pay-bal"><small>Saldo disponível</small><b x-text="'R$ ' + cur().pay.balance"></b><span>Sacar</span></div>
+                            <template x-for="(p, k) in cur().pay.rows" :key="k">
+                                <div class="nw-pay-row"><i x-text="p[0]"></i><span><span x-text="p[1]"></span><small x-text="p[2]"></small></span><b x-text="'+ R$ ' + p[3]"></b></div>
+                            </template>
+                        </div>
+                    </template>
                     <template x-if="cur().chat">
                         <div class="nw-chat">
                             <div class="nw-chat-top"><i>A</i><span>Assessor Apex<small>online</small></span></div>
