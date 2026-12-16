@@ -8,6 +8,7 @@ use App\Models\GatewayAccount;
 use App\Models\Payment;
 use App\Models\StudentPlan;
 use App\Models\User;
+use App\Models\Withdrawal;
 use App\Support\StudentBilling;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -33,6 +34,7 @@ class AsaasGateway implements PaymentGateway
         'SUBSCRIPTION_DELETED', 'SUBSCRIPTION_INACTIVATED',
         'RECEIVABLE_ANTICIPATION_PENDING', 'RECEIVABLE_ANTICIPATION_SCHEDULED', 'RECEIVABLE_ANTICIPATION_CREDITED', 'RECEIVABLE_ANTICIPATION_DEBITED',
         'RECEIVABLE_ANTICIPATION_DENIED', 'RECEIVABLE_ANTICIPATION_CANCELLED', 'RECEIVABLE_ANTICIPATION_OVERDUE',
+        'TRANSFER_PENDING', 'TRANSFER_IN_BANK_PROCESSING', 'TRANSFER_BLOCKED', 'TRANSFER_DONE', 'TRANSFER_FAILED', 'TRANSFER_CANCELLED',
         'ACCOUNT_STATUS_GENERAL_APPROVAL_APPROVED', 'ACCOUNT_STATUS_GENERAL_APPROVAL_PENDING',
         'ACCOUNT_STATUS_GENERAL_APPROVAL_AWAITING_APPROVAL', 'ACCOUNT_STATUS_GENERAL_APPROVAL_REJECTED',
     ];
@@ -110,15 +112,102 @@ class AsaasGateway implements PaymentGateway
         $api = new AsaasClient($account->api_key);
         $general = $api->get('/myAccount/status')['general'] ?? null;
         if ($public) {
-            $hook = self::webhook($account, $base, $personal->email);
-            // Só mexe no aviso do Apex Pay: os outros avisos desta conta ficam como estão
-            $old = collect($api->get('/webhooks', ['limit' => 100])['data'] ?? [])->firstWhere('url', $hook['url']);
-            $old ? $api->put('/webhooks/' . rawurlencode($old['id']), $hook) : $api->post('/webhooks', $hook);
+            self::putWebhook($api, self::webhook($account, $base, $personal->email));
         }
         $account->save();
         $this->applyAccountStatus($account, $general);
 
         return $account->refresh();
+    }
+
+    /** Nada é gravado se a conta não servir: chave inválida, de outro personal ou sem permissão para dividir com o Apex. */
+    public function linkAccount(User $personal, string $apiKey): GatewayAccount
+    {
+        if (! $this->canCharge()) {
+            throw new GatewayException('O recebimento pelo app ainda não está configurado.');
+        }
+        $account = GatewayAccount::firstOrNew(['personal_id' => $personal->id]);
+        if ($account->account_id && ! $account->isLinked()) {
+            throw new GatewayException('Você já tem uma conta de recebimento no Apex.');
+        }
+        $base = rtrim((string) config('apexpay.asaas.webhook_base'), '/');
+        $public = self::webhookReady($base);
+        $api = new AsaasClient($apiKey);
+
+        try {
+            $wallet = $api->get('/wallets/')['data'][0]['id'] ?? null;
+            $general = $api->get('/myAccount/status')['general'] ?? null;
+        } catch (GatewayException $e) {
+            throw match ($e->getCode()) {
+                401 => new GatewayException('O Asaas não reconheceu essa chave. Confira se copiou inteira e se ela está ativa.'),
+                403 => new GatewayException('Essa chave não tem permissão. Crie outra no Asaas com todas as permissões e sem limitar os IPs.'),
+                default => $e,
+            };
+        }
+        if (! $wallet) {
+            throw new GatewayException('O Asaas não informou a carteira dessa conta. Tente de novo em alguns minutos.');
+        }
+        if ($wallet === config('apexpay.asaas.wallet_id')) {
+            throw new GatewayException('Essa chave é da conta do Apex. Use a chave da sua conta.');
+        }
+        if (GatewayAccount::where('wallet_id', $wallet)->where('personal_id', '!=', $personal->id)->exists()) {
+            throw new GatewayException('Essa conta do Asaas já está ligada a outro personal.');
+        }
+        // As assinaturas dos alunos vivem na conta antiga: trocar de conta deixaria cartões cobrando sem controle
+        if ($account->wallet_id && $account->wallet_id !== $wallet) {
+            throw new GatewayException('Essa chave é de outra conta do Asaas. Para trocar de conta, fale com o suporte do Apex.');
+        }
+
+        $this->checkSplit($api);
+        $account->fill(['uuid' => $account->uuid ?? (string) Str::uuid(), 'provider' => 'asaas', 'webhook_token' => $account->webhook_token ?? Str::random(48),
+            'account_id' => GatewayAccount::LINKED, 'wallet_id' => $wallet, 'api_key' => $apiKey, 'status' => $account->status ?? 'pending']);
+        if ($public) {
+            self::putWebhook($api, self::webhook($account, $base, $personal->email));
+        }
+        $account->save();
+        $this->applyAccountStatus($account, $general);
+
+        return $account->refresh();
+    }
+
+    /**
+     * Abre e cancela na hora uma página de pagamento com divisão, que ninguém vê nem paga.
+     * O Asaas recusa já aqui quando a conta não pode dividir com o Apex, e não no dia em que o aluno for pagar.
+     */
+    private function checkSplit(AsaasClient $api): void
+    {
+        $back = route('student.financial');
+        $value = max(10, (float) config('apexpay.min_charge'));
+        try {
+            $r = $api->post('/checkouts', [
+                'billingTypes' => ['CREDIT_CARD'], 'chargeTypes' => ['DETACHED'], 'minutesToExpire' => 10,
+                'items' => [['name' => 'Teste da conta', 'description' => 'Teste automático do Apex, sem cobrança', 'quantity' => 1, 'value' => $value]],
+                'callback' => ['successUrl' => $back, 'cancelUrl' => $back, 'expiredUrl' => $back],
+                'splits' => [['walletId' => config('apexpay.asaas.wallet_id'), 'fixedValue' => 0.5]],
+            ]);
+        } catch (GatewayException $e) {
+            if ($e->getCode() === 403) {
+                throw new GatewayException('Essa chave não tem permissão para criar cobranças. Crie outra no Asaas com todas as permissões.');
+            }
+            if ($e->getCode() === 400 && preg_match('/habilitar split/iu', $e->getMessage())) {
+                throw new GatewayException('Falta habilitar a divisão de pagamento na sua conta. No Asaas, entre em Integrações > Segurança, clique em "Habilitar Split" e confirme com o código. Depois volte aqui e tente de novo.');
+            }
+            throw $e;
+        }
+        try {
+            if (! empty($r['id'])) {
+                $api->post('/checkouts/' . rawurlencode($r['id']) . '/cancel', []);
+            }
+        } catch (GatewayException) {
+            // Sem problema: a página vence sozinha em 10 minutos
+        }
+    }
+
+    /** Só mexe no aviso do Apex Pay: os outros avisos da conta ficam como estão. */
+    private static function putWebhook(AsaasClient $api, array $hook): void
+    {
+        $old = collect($api->get('/webhooks', ['limit' => 100])['data'] ?? [])->firstWhere('url', $hook['url']);
+        $old ? $api->put('/webhooks/' . rawurlencode($old['id']), $hook) : $api->post('/webhooks', $hook);
     }
 
     private static function webhookReady(string $base): bool
@@ -317,6 +406,8 @@ class AsaasGateway implements PaymentGateway
                     ->update(['status' => 'cancelled', 'invoice_url' => null]);
             } elseif (str_starts_with($event, 'RECEIVABLE_ANTICIPATION_')) {
                 $this->applyAnticipation($account, (array) ($payload['anticipation'] ?? []));
+            } elseif (str_starts_with($event, 'TRANSFER_')) {
+                $this->applyTransfer($account, (array) ($payload['transfer'] ?? []));
             } elseif (str_starts_with($event, 'ACCOUNT_STATUS_GENERAL_APPROVAL_')) {
                 $this->applyAccountStatus($account, $payload['accountStatus']['general'] ?? null);
             }
@@ -342,6 +433,7 @@ class AsaasGateway implements PaymentGateway
             }
         }
         $this->syncAnticipations($account, $api);
+        $this->syncWithdrawals($account);
     }
 
     private function syncAnticipations(GatewayAccount $account, AsaasClient $api): void
@@ -544,7 +636,21 @@ class AsaasGateway implements PaymentGateway
     {
         $account = GatewayAccount::where('personal_id', $personal->id)->first();
 
-        return $account?->api_key ? (int) round(100 * (float) ((new AsaasClient($account->api_key))->get('/finance/balance')['balance'] ?? 0)) : 0;
+        return $account?->api_key ? $this->available($account) : 0;
+    }
+
+    /** Em centavos. A conta principal tem dinheiro de outras origens: dela, só conta o que os alunos deste personal pagaram. */
+    private function available(GatewayAccount $account): int
+    {
+        $balance = (int) round(100 * (float) ((new AsaasClient($account->api_key))->get('/finance/balance')['balance'] ?? 0));
+        if (! $account->isMain()) {
+            return $balance;
+        }
+        $earned = (float) Payment::where('personal_id', $account->personal_id)->where('status', 'paid')->whereNotNull('net_amount')
+            ->whereDate('available_at', '<=', Carbon::today())->sum('net_amount');
+        $taken = (float) Withdrawal::where('gateway_account_id', $account->id)->whereNotIn('status', ['FAILED', 'CANCELLED'])->sum('amount');
+
+        return max(0, min($balance, (int) round(100 * ($earned - $taken))));
     }
 
     public function receivables(User $personal): Collection
@@ -566,6 +672,141 @@ class AsaasGateway implements PaymentGateway
                 $p->available_at,
                 $asked[$p->gateway_payment_id] ?? null,
             ));
+    }
+
+    // ── Saque ──────────────────────────────────────────────────────────────────
+
+    public function withdrawalInfo(GatewayAccount $account): array
+    {
+        $api = new AsaasClient($account->api_key);
+        $owner = $api->get('/myAccount/commercialInfo/');
+        $doc = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) ($owner['cpfCnpj'] ?? '')));
+        if (! in_array(strlen($doc), [11, 14], true)) {
+            throw new GatewayException('O Asaas não informou o titular da conta.');
+        }
+        $allowed = true;
+        try {
+            $api->get('/transfers', ['limit' => 1]);
+        } catch (GatewayException $e) {
+            if ($e->getCode() !== 403) {
+                throw $e;
+            }
+            $allowed = false;
+        }
+        $fees = [];
+        try {
+            $fees = $api->get('/myAccount/fees')['transfer'] ?? [];
+        } catch (GatewayException) {
+            // Sem a taxa a tela só deixa de mostrar o valor
+        }
+        $pix = $fees['pix'] ?? [];
+
+        return [
+            'allowed' => $allowed,
+            'name' => (string) (($owner['companyName'] ?? null) ?: ($owner['name'] ?? 'titular da conta')),
+            'doc' => $doc,
+            'doc_type' => strlen($doc) === 11 ? 'CPF' : 'CNPJ',
+            'doc_masked' => '***' . substr($doc, -5, 3) . '-' . substr($doc, -2),
+            'fee' => isset($pix['feeValue']) ? (float) ($pix['discountValue'] ?? $pix['feeValue']) : null,
+            'free' => ($pix['consideredInMonthlyTransfersWithoutFee'] ?? false) ? (int) ($fees['monthlyTransfersWithoutFee'] ?? 0) : 0,
+        ];
+    }
+
+    public function withdraw(GatewayAccount $account, int $cents, array $to, string $reference): Withdrawal
+    {
+        if (Withdrawal::where('reference', $reference)->exists()) {
+            throw new GatewayException('Este saque já foi pedido. Veja a situação na lista abaixo.');
+        }
+        if (Withdrawal::where('gateway_account_id', $account->id)->where('status', 'UNKNOWN')->exists()) {
+            throw new GatewayException('Ainda estamos conferindo seu último saque. Espere o resultado para pedir outro.');
+        }
+        $api = new AsaasClient($account->api_key);
+        $info = $this->withdrawalInfo($account);
+        if (! $info['allowed']) {
+            throw new GatewayException('O saque pelo app ainda não está liberado.');
+        }
+        if ($cents > $this->available($account)) {
+            throw new GatewayException('O valor é maior que o seu saldo disponível.');
+        }
+
+        // O destino é sempre do titular da conta, lido do Asaas: quem entrar no Apex de outra pessoa não desvia o dinheiro.
+        $bank = $to['to'] === 'bank';
+        $target = $bank ? ['bankAccount' => [
+            'bank' => ['code' => $to['bank']],
+            'ownerName' => $info['name'],
+            'cpfCnpj' => $info['doc'],
+            'agency' => $to['agency'],
+            'account' => $to['account'],
+            'accountDigit' => strtoupper($to['digit']),
+            'bankAccountType' => $to['type'],
+        ]] : ['pixAddressKey' => $info['doc'], 'pixAddressKeyType' => $info['doc_type']];
+
+        // Grava antes de enviar: se a resposta se perder, sabemos que pode ter um saque lá
+        $w = Withdrawal::create([
+            'gateway_account_id' => $account->id, 'reference' => $reference, 'amount' => $cents / 100, 'status' => 'UNKNOWN',
+            'destination' => $bank ? "Banco {$to['bank']}, conta final " . substr($to['account'], -3) . '-' . strtoupper($to['digit']) : "Pix {$info['doc_type']} {$info['doc_masked']}",
+        ]);
+        try {
+            $r = $api->post('/transfers', $target + [
+                'value' => $cents / 100, 'operationType' => 'PIX', 'description' => 'Saque Apex Pay', 'externalReference' => $reference,
+            ]);
+        } catch (GatewayException $e) {
+            if ($e->getCode() >= 400 && $e->getCode() < 500 && $e->getCode() !== 408) {
+                $w->delete(); // recusado na hora: nada saiu
+                throw $e;
+            }
+
+            return $w;
+        }
+        $this->applyTransfer($account, ['externalReference' => $reference] + $r);
+
+        return $w->refresh();
+    }
+
+    public function syncWithdrawals(GatewayAccount $account): void
+    {
+        $api = new AsaasClient($account->api_key);
+        foreach (Withdrawal::where('gateway_account_id', $account->id)->open()->oldest('id')->limit(10)->get() as $w) {
+            if ($w->gateway_id) {
+                $this->applyTransfer($account, $api->get('/transfers/' . rawurlencode($w->gateway_id)));
+
+                continue;
+            }
+            $r = $api->get('/transfers', ['dateCreated[ge]' => $w->created_at->copy()->subDay()->toDateString(), 'limit' => 100]);
+            $found = collect($r['data'] ?? [])->firstWhere('externalReference', $w->reference);
+            if ($found) {
+                $this->applyTransfer($account, $found);
+            } elseif (isset($r['data']) && empty($r['hasMore']) && $w->created_at->lt(now()->subMinutes(30))) {
+                $w->update(['status' => 'FAILED', 'fail_reason' => 'O pedido não chegou ao Asaas. Nada saiu da sua conta.']);
+            }
+        }
+    }
+
+    /** Transferências feitas direto no site do Asaas não têm linha aqui e são ignoradas. */
+    private function applyTransfer(GatewayAccount $account, array $t): void
+    {
+        $id = (string) ($t['id'] ?? '');
+        $ref = (string) ($t['externalReference'] ?? '');
+        $w = $id === '' ? null : Withdrawal::where('gateway_account_id', $account->id)
+            ->where(fn ($q) => $q->where('gateway_id', $id)->orWhere(fn ($n) => $n->whereNull('gateway_id')->where('reference', $ref)))->first();
+        $status = (string) ($t['status'] ?? 'PENDING');
+        // Os avisos podem chegar fora de ordem: um saque terminado não volta para "em andamento"
+        if (! $w || (in_array($w->status, Withdrawal::FINAL, true) && ! in_array($status, Withdrawal::FINAL, true))) {
+            return;
+        }
+        $authorized = (bool) ($t['authorized'] ?? true);
+        if (! $authorized && $w->authorized && ! in_array($status, Withdrawal::FINAL, true)) {
+            // O personal não confirma nada: quem cuida da conta no Asaas precisa liberar os saques da API para o IP do servidor
+            Log::critical('Apex Pay: saque parado esperando confirmação no Asaas', ['withdrawal' => $w->id]);
+        }
+        $receipt = (string) ($t['transactionReceiptUrl'] ?? '');
+        $w->update([
+            'gateway_id' => $id,
+            'status' => substr($status, 0, 20),
+            'authorized' => $authorized,
+            'fail_reason' => $t['failReason'] ?? null,
+            'receipt_url' => str_starts_with($receipt, 'https://') ? $receipt : $w->receipt_url,
+        ]);
     }
 
     // ── Taxas e antecipação ────────────────────────────────────────────────────

@@ -13,7 +13,7 @@
 
     @if($isTest)
         <div class="wl-test">
-            @if($real)<b>Ambiente de testes do Asaas.</b> Nenhum dinheiro de verdade é movimentado.
+            @if($real)<b>Ambiente de testes.</b> Nenhum dinheiro de verdade é movimentado.
             @else<b>Dados de teste.</b> Os alunos e valores desta tela são inventados. Nenhum dinheiro é movimentado.@endif
         </div>
     @endif
@@ -24,7 +24,7 @@
     @if($real && $canReceive && $account?->status !== 'approved')
         <div class="wl-card" style="margin-top:16px;">
             <h2>{{ $account ? 'Sua conta de recebimento ainda não está liberada' : 'Receba dos alunos pelo app' }}</h2>
-            <p class="wl-mute">{{ $account ? 'Falta o Asaas aprovar seu cadastro.' : 'Cartão e Pix, com baixa automática na mensalidade.' }}</p>
+            <p class="wl-mute">{{ $account ? 'Seu cadastro está em análise.' : 'Cartão e Pix, com baixa automática na mensalidade.' }}</p>
             <div class="wl-form"><a class="wl-btn" href="{{ route('personal.apexpay.receiving') }}">{{ $account ? 'Ver situação' : 'Ativar recebimento' }}</a></div>
         </div>
     @endif
@@ -46,7 +46,10 @@
         <div class="wl-card wl-hero">
             <div class="wl-l">Saldo disponível</div>
             <div class="wl-v">{{ $availableTotal === null ? '—' : $brl($availableTotal) }}</div>
-            <div class="wl-mute">{{ $availableTotal === null ? 'O Asaas não respondeu agora. Tente de novo em alguns minutos.' : ($account?->isMain() ? 'É o saldo da conta toda no Asaas, não só do que veio pelo Apex.' : ($real ? 'Para sacar, entre na sua conta no Asaas.' : 'Já pode ser sacado.')) }}</div>
+            <div class="wl-mute">{{ $availableTotal === null ? 'Não conseguimos ver seu saldo agora. Tente de novo em alguns minutos.' : 'Já pode ser sacado.' }}</div>
+            @if($real && $canReceive && $account?->canCharge())
+                <a href="{{ route('personal.apexpay.withdrawals') }}" style="display:inline-block;margin-top:14px;background:#fff;color:#4c1d95;font-weight:700;font-size:14px;border-radius:12px;padding:10px 22px;text-decoration:none;">Sacar</a>
+            @endif
         </div>
         <div class="wl-card">
             <div class="wl-l">Saldo futuro</div>

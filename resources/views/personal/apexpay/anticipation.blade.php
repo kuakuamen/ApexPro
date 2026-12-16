@@ -13,7 +13,7 @@
 
     @if($isTest)
         <div class="wl-test">
-            @if($real)<b>Ambiente de testes do Asaas.</b> Nenhum dinheiro de verdade é movimentado.
+            @if($real)<b>Ambiente de testes.</b> Nenhum dinheiro de verdade é movimentado.
             @else<b>Dados de teste.</b> Os alunos e valores desta tela são inventados. Nenhum dinheiro é movimentado.@endif
         </div>
     @endif
@@ -24,9 +24,9 @@
     <div class="wl-card" id="antecipar">
         <h2>{{ $real ? 'Antecipar' : 'Simular antecipação' }}</h2>
         @if($anticipableTotal > 0 && $allowed === null)
-            <p class="wl-mute">Não conseguimos consultar seu limite no Asaas agora. Tente de novo em alguns minutos.</p>
+            <p class="wl-mute">Não conseguimos consultar seu limite agora. Tente de novo em alguns minutos.</p>
         @elseif($anticipableTotal > 0 && $allowed <= 0)
-            <p class="wl-mute">Você não tem limite para antecipar agora. Quem libera o limite é o Asaas, depois de uma análise de crédito.</p>
+            <p class="wl-mute">Você não tem limite para antecipar agora. O limite é liberado depois de uma análise de crédito.</p>
         @elseif($max > 0)
             <p class="wl-mute">
                 Você tem {{ $brl($anticipableTotal) }} no cartão para receber e pode antecipar até <b>{{ $brl($max) }}</b> agora.
@@ -57,7 +57,7 @@
                 </div>
             @endforeach
             @if($quote->needDocuments > 0)
-                <p class="wl-mute" style="margin-top:10px;">{{ $quote->needDocuments === 1 ? '1 parcela ficou' : $quote->needDocuments . ' parcelas ficaram' }} de fora porque o Asaas pede nota fiscal ou contrato.</p>
+                <p class="wl-mute" style="margin-top:10px;">{{ $quote->needDocuments === 1 ? '1 parcela ficou' : $quote->needDocuments . ' parcelas ficaram' }} de fora porque precisam de nota fiscal ou contrato.</p>
             @endif
             @if($real)
                 <form method="POST" action="{{ route('personal.apexpay.anticipate') }}" x-data="{ go: false }" @submit="go = true" style="margin-top:14px;">
@@ -70,7 +70,7 @@
                     </label>
                     <div class="wl-form"><button type="submit" :disabled="go" x-text="go ? 'Enviando...' : 'Pedir antecipação'">Pedir antecipação</button></div>
                 </form>
-                <p class="wl-mute" style="margin-top:10px;">O Asaas analisa o pedido e pode negar.@unless($quote->exact) A taxa desta tela é uma estimativa.@endunless</p>
+                <p class="wl-mute" style="margin-top:10px;">O pedido passa por análise e pode ser negado.@unless($quote->exact) A taxa desta tela é uma estimativa.@endunless</p>
             @else
                 <p class="wl-mute" style="margin-top:10px;">Isto é só uma simulação com dados de teste.</p>
             @endif

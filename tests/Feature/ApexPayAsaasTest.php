@@ -10,6 +10,7 @@ use App\Models\ProfessionalStudent;
 use App\Models\ProfessionalSubscription;
 use App\Models\StudentPlan;
 use App\Models\User;
+use App\Models\Withdrawal;
 use App\Services\ApexPay\AsaasGateway;
 use App\Support\BillingDigest;
 use App\Support\StudentAccess;
@@ -131,7 +132,7 @@ class ApexPayAsaasTest extends TestCase
             && $r['cpfCnpj'] === '52998224725' && $r['mobilePhone'] === '45999990000' && (float) $r['incomeValue'] === 5000.0 && $r['birthDate'] === '1990-05-10'
             && ! isset($r['companyType'])
             && $r['webhooks'][0]['url'] === 'https://apex.test/webhooks/apex-pay/' . $a->uuid && strlen($r['webhooks'][0]['authToken']) >= 32);
-        $this->get(route('personal.apexpay.receiving'))->assertOk()->assertSee('Falta o Asaas aprovar')->assertDontSee('Ativar recebimento');
+        $this->get(route('personal.apexpay.receiving'))->assertOk()->assertSee('Seu cadastro está em análise')->assertDontSee('Ativar recebimento');
 
         // Enviar de novo não abre outra conta
         $this->post(route('personal.apexpay.receiving.store'), $this->form());
@@ -151,9 +152,9 @@ class ApexPayAsaasTest extends TestCase
 
         $this->post(route('personal.apexpay.receiving.store'), $this->form())->assertSessionHasErrors(['email']);
         $this->assertSame('5.000,00', session()->getOldInput('income'));
-        $this->get(route('personal.apexpay.receiving'))->assertSee('Sua conta ainda não foi aberta.')->assertSee('Este e-mail já tem conta no Asaas');
-        $this->post(route('personal.apexpay.receiving.store'), $this->form())->assertSessionHas('error', 'O Asaas respondeu: O CEP informado é inválido.');
-        $this->get(route('personal.apexpay.receiving'))->assertSee('Sua conta ainda não foi aberta.')->assertSee('O CEP informado');
+        $this->get(route('personal.apexpay.receiving'))->assertSee('Sua conta ainda não foi ativada.')->assertSee('Este e-mail já tem conta no Asaas');
+        $this->post(route('personal.apexpay.receiving.store'), $this->form())->assertSessionHas('error', 'O CEP informado é inválido.');
+        $this->get(route('personal.apexpay.receiving'))->assertSee('Sua conta ainda não foi ativada.')->assertSee('O CEP informado');
         $this->assertSame(0, GatewayAccount::count());
     }
 
@@ -301,7 +302,7 @@ class ApexPayAsaasTest extends TestCase
             '*/anticipations/simulate' => Http::response(['fee' => 2.58, 'isDocumentationRequired' => true])]);
         $this->actingAs($this->personal)->get(route('personal.apexpay.anticipation'))->assertOk()->assertSee('Você não tem limite para antecipar agora');
         $this->get(route('personal.apexpay.anticipation'))->assertOk()->assertSee('Não conseguimos consultar seu limite');
-        $this->get(route('personal.apexpay.anticipation', ['valor' => '192,02']))->assertOk()->assertSee('pede nota fiscal ou contrato')->assertDontSee('Pedir antecipação');
+        $this->get(route('personal.apexpay.anticipation', ['valor' => '192,02']))->assertOk()->assertSee('é preciso nota fiscal ou contrato')->assertDontSee('Pedir antecipação');
     }
 
     public function test_primeira_cobranca_do_atrasado_e_hoje(): void
@@ -386,7 +387,7 @@ class ApexPayAsaasTest extends TestCase
     {
         $this->account();
         Http::fake(['*' => Http::response([], 503)]);
-        $this->actingAs($this->personal)->get(route('personal.apexpay.index'))->assertOk()->assertSee('O Asaas não respondeu agora');
+        $this->actingAs($this->personal)->get(route('personal.apexpay.index'))->assertOk()->assertSee('Não conseguimos ver seu saldo agora');
     }
 
     public function test_confirmacao_antes_do_checkout_nao_se_perde(): void
@@ -534,6 +535,217 @@ class ApexPayAsaasTest extends TestCase
         $this->assertSame(1, Payment::where('status', 'paid')->count()); // o que entrou fica registrado
     }
 
+    // ── Já tenho conta no Asaas ──
+
+    private function fakeLink(array $over = []): void
+    {
+        Http::fake($over + ['*/v3/wallets/' => Http::response(['data' => [['id' => 'w_minha']]]), '*/v3/myAccount/status' => Http::response(['general' => 'APPROVED']),
+            '*/v3/checkouts/*/cancel' => Http::response(['status' => 'CANCELED']), '*/v3/checkouts' => Http::response(['id' => 'chk_teste']),
+            '*/v3/webhooks*' => fn ($r) => Http::response($r->method() === 'GET' ? ['data' => []] : ['id' => 'wh_1']),
+            '*/v3/myAccount/fees' => Http::response([]), '*/v3/finance/balance' => Http::response(['balance' => 0])]);
+    }
+
+    private function link(string $key = '$aact_hmlg_chave_do_personal', array $extra = ['consent' => 1])
+    {
+        return $this->actingAs($this->personal)->post(route('personal.apexpay.receiving.link'), ['api_key' => $key] + $extra);
+    }
+
+    public function test_liga_a_conta_que_o_personal_ja_tem(): void
+    {
+        $this->fakeLink();
+        $this->actingAs($this->personal)->get(route('personal.apexpay.receiving', ['tenho-conta' => 1]))->assertOk()->assertSee('Ligue sua conta do Asaas')->assertDontSee('Data de nascimento');
+        $this->link()->assertRedirect(route('personal.apexpay.receiving'))->assertSessionHasNoErrors();
+
+        $a = GatewayAccount::sole();
+        $this->assertTrue($a->isLinked() && $a->canCharge() && ! $a->isMain());
+        $this->assertSame(['w_minha', '$aact_hmlg_chave_do_personal'], [$a->wallet_id, $a->api_key]);
+        $this->assertStringNotContainsString('chave_do_personal', (string) DB::table('gateway_accounts')->value('api_key'));
+        // Conferiu a divisão numa página cancelada em seguida e criou o aviso, sempre com a chave do personal
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/checkouts') && $r['splits'][0]['walletId'] === 'carteira-apex');
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/checkouts/chk_teste/cancel'));
+        Http::assertSent(fn ($r) => $r->method() === 'POST' && str_ends_with($r->url(), '/webhooks') && str_contains($r['url'], $a->uuid));
+        Http::assertNotSent(fn ($r) => $r->header('access_token') !== ['$aact_hmlg_chave_do_personal']);
+        $this->assertSame(0, AppCharge::count());
+
+        $this->get(route('personal.apexpay.receiving'))->assertOk()->assertSee('Trocar a chave do Asaas')->assertDontSee('chave_do_personal');
+        $this->link('$aact_hmlg_chave_nova')->assertSessionHasNoErrors();
+        $this->assertSame('$aact_hmlg_chave_nova', GatewayAccount::sole()->api_key);
+    }
+
+    public function test_conta_que_nao_serve_nao_e_ligada(): void
+    {
+        $nope = fn ($resp, string $msg) => $resp->assertSessionHasErrors('api_key') && $this->assertStringContainsString($msg, session('errors')->first('api_key'));
+        $nope($this->link('senha123'), 'não parece ser uma chave');
+        $nope($this->link('$aact_prod_abc'), 'não parece ser uma chave'); // chave do outro ambiente
+        $nope($this->link('$aact_hmlg_abc', []), 'Marque a autorização');
+        Http::assertNothingSent();
+        $this->assertNull(session()->getOldInput('api_key'));
+
+        $this->fakeLink(['*/v3/wallets/' => Http::sequence()->push(['errors' => [['description' => 'x']]], 401)->push(['errors' => []], 403)->push(['data' => [['id' => 'carteira-apex']]])
+            ->push(['data' => [['id' => 'w_de_outro']]])->push(['data' => [['id' => 'w_minha']]])]
+            + ['*/v3/checkouts' => Http::response(['errors' => [['description' => 'A criação de Split de pagamento está desabilitada. Clique em "Habilitar Split".']]], 400)]);
+        $outro = User::factory()->create(['role' => 'personal']);
+        GatewayAccount::create(['uuid' => (string) Str::uuid(), 'personal_id' => $outro->id, 'account_id' => 'acc_2', 'wallet_id' => 'w_de_outro', 'api_key' => 'k', 'webhook_token' => 't', 'status' => 'approved']);
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $nope($this->link(), 'não reconheceu essa chave');
+        $nope($this->link(), 'não tem permissão');
+        $nope($this->link(), 'conta do Apex');
+        $nope($this->link(), 'outro personal');
+        $nope($this->link(), 'Integrações > Segurança');
+        $this->assertSame(1, GatewayAccount::count());
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), '/webhooks'));
+    }
+
+    public function test_nao_troca_de_conta_nem_mexe_em_subconta_do_apex(): void
+    {
+        $a = $this->account();
+        $this->fakeLink();
+        $this->link()->assertSessionHasErrors('api_key');
+        $a->update(['account_id' => GatewayAccount::LINKED]); // ligada, mas a carteira é w_1
+        $this->link()->assertSessionHasErrors('api_key');
+        $this->assertSame('chave-do-personal', $a->fresh()->api_key);
+    }
+
+    public function test_cpf_ja_usado_mostra_o_caminho(): void
+    {
+        Http::fake(['*/v3/accounts' => Http::response(['errors' => [['description' => 'O CPF 52998224725 já está em uso.']]], 400)]);
+        $this->actingAs($this->personal)->from(route('personal.apexpay.receiving'))->post(route('personal.apexpay.receiving.store'), $this->form());
+        $this->assertStringContainsString('Já tenho conta no Asaas', session('error'));
+    }
+
+    // ── Saque ──
+
+    private function fakeWithdraw(array $over = []): void
+    {
+        Http::fake($over + ['*/v3/myAccount/commercialInfo/' => Http::response(['cpfCnpj' => '52998224725', 'name' => 'Eduardo Luiz']),
+            '*/v3/myAccount/fees' => Http::response(['transfer' => ['monthlyTransfersWithoutFee' => 30, 'pix' => ['feeValue' => 2, 'consideredInMonthlyTransfersWithoutFee' => true]]]),
+            '*/v3/finance/balance' => Http::response(['balance' => 500.0]),
+            '*/v3/transfers*' => fn ($r) => Http::response($r->method() === 'GET' ? ['id' => 'tr_1', 'status' => 'PENDING', 'authorized' => false, 'data' => []]
+                : ['id' => 'tr_1', 'status' => 'PENDING', 'authorized' => false])]);
+    }
+
+    private function destination(array $extra = [])
+    {
+        return $this->actingAs($this->personal)->post(route('personal.apexpay.withdrawals.destination'), $extra + ['to' => 'pix', 'password' => 'password']);
+    }
+
+    private function withdraw(array $extra = [])
+    {
+        $this->account->fresh()->payout ?? $this->account->update(['payout' => ['to' => 'pix']]);
+
+        return $this->actingAs($this->personal)->post(route('personal.apexpay.withdrawals.store'),
+            $extra + ['reference' => (string) Str::uuid(), 'amount' => '200,00']);
+    }
+
+    private function transfersSent()
+    {
+        return Http::recorded(fn ($r) => str_ends_with($r->url(), '/v3/transfers') && $r->method() === 'POST');
+    }
+
+    public function test_saque_vai_para_a_chave_do_titular_e_acompanha_ate_cair(): void
+    {
+        $this->account();
+        $this->fakeWithdraw();
+        $this->actingAs($this->personal)->get(route('personal.apexpay.withdrawals'))->assertOk()
+            ->assertSee('R$ 500,00')->assertSee('***247-25')->assertDontSee('52998224725')->assertSee('Para onde vai o dinheiro');
+        $this->destination()->assertSessionHas('success');
+        // Daqui em diante é só clicar: o valor já vem preenchido e não pede senha
+        $this->get(route('personal.apexpay.withdrawals'))->assertSee('value="500,00"', false)->assertSee('30 saques grátis')
+            ->assertDontSee('Sua senha do Apex')->assertDontSee('Asaas');
+
+        $ref = (string) Str::uuid();
+        // Chave mandada pelo navegador é ignorada
+        $this->withdraw(['reference' => $ref, 'pixAddressKey' => 'outra@pessoa.test', 'bank' => '001'])->assertSessionHas('success');
+        $this->withdraw(['reference' => $ref])->assertSessionHas('error'); // o mesmo formulário de novo
+        $this->assertCount(1, $this->transfersSent());
+        $r = $this->transfersSent()->first()[0];
+        $this->assertEquals([200, '52998224725', 'CPF', $ref], [$r['value'], $r['pixAddressKey'], $r['pixAddressKeyType'], $r['externalReference']]);
+        $this->assertSame(['chave-do-personal'], $r->header('access_token'));
+
+        $w = Withdrawal::sole();
+        $this->assertSame(['Em andamento', false], [$w->label(), $w->authorized]);
+        $t = ['id' => 'tr_1', 'status' => 'DONE', 'authorized' => true, 'transactionReceiptUrl' => 'https://asaas.test/r/1'];
+        $this->hook('TRANSFER_DONE', ['transfer' => $t])->assertOk();
+        $this->hook('TRANSFER_PENDING', ['transfer' => ['status' => 'PENDING'] + $t])->assertOk(); // atrasado
+        $this->hook('TRANSFER_DONE', ['transfer' => ['id' => 'feita_no_site'] + $t])->assertOk();
+        $this->assertSame('Enviado', $w->fresh()->label());
+        $this->get(route('personal.apexpay.withdrawals'))->assertSee('Enviado')->assertSee('Comprovante');
+    }
+
+    public function test_saque_errado_nao_sai(): void
+    {
+        $this->account();
+        $this->fakeWithdraw();
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $this->actingAs($this->personal)->post(route('personal.apexpay.withdrawals.store'), ['reference' => (string) Str::uuid(), 'amount' => '200,00'])->assertSessionHas('error'); // sem destino salvo
+        $this->destination(['password' => 'errada'])->assertSessionHasErrors('password');
+        $this->assertNull(session()->getOldInput('password'));
+        $this->destination(['to' => 'bank'])->assertSessionHasErrors(['bank', 'agency', 'account', 'digit', 'type']);
+        $this->assertNull($this->account->fresh()->payout);
+        $this->withdraw(['amount' => '0,50'])->assertSessionHasErrors('cents');
+        $this->withdraw(['amount' => '-5'])->assertSessionHasErrors('cents');
+        $this->withdraw(['amount' => '500,01'])->assertSessionHas('error', 'O valor é maior que o seu saldo disponível.');
+        $this->assertCount(0, $this->transfersSent());
+        $this->assertSame(0, Withdrawal::count());
+
+        $this->destination(['to' => 'bank', 'bank' => '748', 'agency' => '0710', 'account' => '12.345', 'digit' => '6', 'type' => 'CONTA_CORRENTE'])->assertSessionHasNoErrors();
+        $this->assertStringNotContainsString('12345', (string) DB::table('gateway_accounts')->value('payout')); // criptografado
+        $this->withdraw()->assertSessionHas('success');
+        $b = $this->transfersSent()->first()[0]['bankAccount'];
+        $this->assertSame(['52998224725', 'Eduardo Luiz', '12345'], [$b['cpfCnpj'], $b['ownerName'], $b['account']]);
+        $this->assertSame('Banco 748, conta final 345-6', Withdrawal::sole()->destination);
+    }
+
+    public function test_sem_resposta_do_asaas_nao_saca_duas_vezes(): void
+    {
+        $this->account();
+        $list = [];
+        $this->fakeWithdraw(['*/v3/transfers*' => function ($r) use (&$list) {
+            return $r->method() === 'GET' ? Http::response(['data' => $list]) : Http::response([], 504);
+        }]);
+        $this->withdraw()->assertSessionHas('warning');
+        $this->withdraw()->assertSessionHas('error');
+        $this->assertCount(1, $this->transfersSent());
+        $w = Withdrawal::sole();
+        $this->get(route('personal.apexpay.withdrawals'))->assertOk()->assertSee('Estamos conferindo seu último saque')->assertDontSee('Quanto você quer sacar');
+
+        $list = [['id' => 'tr_9', 'status' => 'DONE', 'externalReference' => $w->reference]];
+        $this->get(route('personal.apexpay.withdrawals'))->assertOk()->assertSee('Enviado')->assertSee('Quanto você quer sacar');
+
+        $w->fresh()->update(['status' => 'UNKNOWN', 'gateway_id' => null]);
+        $list = [];
+        Carbon::setTestNow('2026-12-15 11:00:00');
+        $this->get(route('personal.apexpay.withdrawals'))->assertOk()->assertSee('Nada saiu da sua conta');
+    }
+
+    public function test_chave_sem_permissao_de_saque_manda_para_o_asaas(): void
+    {
+        $this->account();
+        $this->fakeWithdraw(['*/v3/transfers*' => Http::response(['errors' => [['code' => 'insufficient_permission', 'description' => 'sem permissão']]], 403)]);
+        $this->actingAs($this->personal)->get(route('personal.apexpay.withdrawals'))->assertOk()
+            ->assertSee('O saque ainda não está liberado')->assertDontSee('Quanto você quer sacar')->assertDontSee('Asaas');
+        $this->withdraw()->assertSessionHas('error');
+        $this->assertCount(0, $this->transfersSent());
+
+        config(['apexpay.only_personals' => ['outro@apex.test']]);
+        $this->get(route('personal.apexpay.withdrawals'))->assertNotFound();
+        $this->withdraw()->assertNotFound();
+    }
+
+    public function test_na_conta_principal_so_saca_o_que_veio_dos_alunos(): void
+    {
+        $this->account()->update(['wallet_id' => 'carteira-apex', 'account_id' => 'principal']);
+        $this->fakeWithdraw();
+        $this->paid()->update(['net_amount' => 193.53, 'available_at' => '2026-12-14']);
+        $this->paid('pay_2')->update(['net_amount' => 193.53, 'available_at' => '2027-01-10']); // ainda não caiu
+        $this->actingAs($this->personal)->get(route('personal.apexpay.withdrawals'))->assertOk()->assertSee('R$ 193,53')->assertDontSee('R$ 500,00');
+        $this->withdraw()->assertSessionHas('error', 'O valor é maior que o seu saldo disponível.');
+        $this->withdraw(['amount' => '193,53'])->assertSessionHas('success');
+        $this->get(route('personal.apexpay.withdrawals'))->assertSee('Você ainda não tem saldo para sacar');
+        $this->withdraw(['amount' => '1,00'])->assertSessionHas('error');
+        $this->assertCount(1, $this->transfersSent());
+    }
+
     // ── Conta principal ──
 
     public function test_dono_recebe_na_conta_principal_sem_subconta_e_sem_divisao(): void
@@ -558,7 +770,7 @@ class ApexPayAsaasTest extends TestCase
         $this->actingAs($this->student)->post(route('student.financial.subscribe', $this->plan->id))->assertRedirect('https://asaas.test/c/9');
         Http::assertSent(fn ($r) => str_ends_with($r->url(), '/checkouts') && ! isset($r['splits']));
         $this->actingAs($this->personal)->get(route('personal.apexpay.receiving'))->assertOk()->assertSee('Conta principal do Apex')->assertDontSee('Ativar recebimento');
-        $this->get(route('personal.apexpay.index'))->assertOk()->assertSee('É o saldo da conta toda no Asaas');
+        $this->get(route('personal.apexpay.index'))->assertOk()->assertSee('Já pode ser sacado.');
     }
 
     public function test_conta_principal_nao_troca_a_conta_propria_de_ninguem(): void

@@ -47,7 +47,7 @@ class CardSubscriptions
     public static function sections(): array
     {
         return ['index' => 'Visão geral', 'recurring' => 'Recorrências', 'anticipation' => 'Antecipações']
-            + (app(PaymentGateway::class)->canCharge() ? ['receiving' => 'Conta'] : []);
+            + (app(PaymentGateway::class)->canCharge() ? ['withdrawals' => 'Saques', 'receiving' => 'Conta'] : []);
     }
 
     /** O cartão deste plano está em dia e vai ser (ou está sendo) cobrado sozinho. */

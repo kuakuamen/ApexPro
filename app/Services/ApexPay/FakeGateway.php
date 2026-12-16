@@ -7,6 +7,7 @@ use App\Models\GatewayAccount;
 use App\Models\Payment;
 use App\Models\StudentPlan;
 use App\Models\User;
+use App\Models\Withdrawal;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -74,6 +75,23 @@ class FakeGateway implements PaymentGateway
     }
 
     public function openAccount(User $personal, array $data): GatewayAccount
+    {
+        throw $this->unavailable();
+    }
+
+    public function withdrawalInfo(GatewayAccount $account): array
+    {
+        throw $this->unavailable();
+    }
+
+    public function withdraw(GatewayAccount $account, int $cents, array $to, string $reference): Withdrawal
+    {
+        throw $this->unavailable();
+    }
+
+    public function syncWithdrawals(GatewayAccount $account): void {}
+
+    public function linkAccount(User $personal, string $apiKey): GatewayAccount
     {
         throw $this->unavailable();
     }

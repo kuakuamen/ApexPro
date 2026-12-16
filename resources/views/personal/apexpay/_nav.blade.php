@@ -11,3 +11,7 @@
         <a href="{{ route('personal.apexpay.' . $key) }}" class="{{ $key === $current ? 'on' : '' }}" @if($key === $current) aria-current="page" @endif>{{ $label }}</a>
     @endforeach
 </nav>
+<script>
+    // No celular, deixa a aba atual à vista
+    document.querySelectorAll(".wl [aria-current=page]").forEach(a => { a.parentElement.scrollLeft = a.offsetLeft - a.parentElement.offsetLeft - 60; });
+</script>

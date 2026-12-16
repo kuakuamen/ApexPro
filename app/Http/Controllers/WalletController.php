@@ -112,7 +112,7 @@ class WalletController extends Controller
                 }
                 if ($quote?->items->isEmpty() && $quote->needDocuments > 0) {
                     $quote = null;
-                    $error = 'Para antecipar esse valor, o Asaas pede nota fiscal ou contrato. Faça o pedido direto na sua conta Asaas.';
+                    $error = 'Para antecipar esse valor é preciso nota fiscal ou contrato. Fale com o suporte do Apex.';
                 } elseif ($quote?->items->isEmpty()) {
                     $quote = null;
                     $error = 'A antecipação é por parcela inteira. A menor parcela é de '
@@ -169,7 +169,7 @@ class WalletController extends Controller
         $total = count(array_unique($data['ids']));
 
         return redirect()->route('personal.apexpay.anticipation')->with('success', $sent === $total
-            ? 'Pedido enviado! O Asaas vai analisar, e a resposta aparece aqui.'
+            ? 'Pedido enviado! Ele vai para análise, e a resposta aparece aqui.'
             : "Enviamos {$sent} de {$total} parcelas. Simule de novo para pedir as que faltaram.");
     }
 

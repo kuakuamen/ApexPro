@@ -7,6 +7,7 @@ use App\Models\GatewayAccount;
 use App\Models\Payment;
 use App\Models\StudentPlan;
 use App\Models\User;
+use App\Models\Withdrawal;
 use Illuminate\Support\Collection;
 
 /** O que o Apex Pay precisa de um gateway de pagamento. A tela não sabe qual gateway está por trás. */
@@ -55,6 +56,9 @@ interface PaymentGateway
     /** Abre a conta de recebimento do personal. $data já validado (ver ReceivingController). */
     public function openAccount(User $personal, array $data): GatewayAccount;
 
+    /** Liga uma conta que o personal já tem no gateway, com a chave que ele criou nela. Também serve para trocar a chave. */
+    public function linkAccount(User $personal, string $apiKey): GatewayAccount;
+
     /** Página segura do gateway onde o aluno cadastra o cartão e assina o plano. */
     public function subscribe(StudentPlan $plan): AppCharge;
 
@@ -63,6 +67,22 @@ interface PaymentGateway
 
     /** Para de cobrar o cartão do aluno. Lança GatewayException se o gateway não confirmar. */
     public function cancel(AppCharge $charge): void;
+
+    /**
+     * O titular da conta e as condições de saque. allowed = false quando a chave não tem permissão para sacar.
+     *
+     * @return array{allowed: bool, name: string, doc: string, doc_type: string, doc_masked: string, fee: ?float, free: int}
+     */
+    public function withdrawalInfo(GatewayAccount $account): array;
+
+    /**
+     * Saca para uma conta do próprio titular. $to: to = pix (chave CPF/CNPJ do titular) ou bank (bank, agency, account, digit, type).
+     * Status UNKNOWN = o gateway não respondeu e o saque pode ter entrado: não repetir.
+     */
+    public function withdraw(GatewayAccount $account, int $cents, array $to, string $reference): Withdrawal;
+
+    /** Atualiza os saques que ainda não terminaram. */
+    public function syncWithdrawals(GatewayAccount $account): void;
 
     /** Busca no gateway o que mudou na conta (conciliação, e testes sem webhook). */
     public function sync(GatewayAccount $account): void;
