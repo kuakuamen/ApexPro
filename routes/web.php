@@ -190,7 +190,6 @@ Route::patch('/alunos/{student}/reset-password', [PersonalController::class, 're
         Route::post('/saques', [\App\Http\Controllers\WithdrawalController::class, 'store'])->middleware('throttle:5,1')->name('withdrawals.store');
         Route::get('/conta', [\App\Http\Controllers\ReceivingController::class, 'show'])->name('receiving');
         Route::post('/conta', [\App\Http\Controllers\ReceivingController::class, 'store'])->middleware('throttle:6,1')->name('receiving.store');
-        Route::post('/conta/ligar', [\App\Http\Controllers\ReceivingController::class, 'link'])->middleware('throttle:6,1')->name('receiving.link');
         Route::post('/conta/atualizar', [\App\Http\Controllers\ReceivingController::class, 'refresh'])->middleware('throttle:6,1')->name('receiving.refresh');
     });
     // Endereços antigos do Apex Pay

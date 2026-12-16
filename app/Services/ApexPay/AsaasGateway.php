@@ -112,102 +112,15 @@ class AsaasGateway implements PaymentGateway
         $api = new AsaasClient($account->api_key);
         $general = $api->get('/myAccount/status')['general'] ?? null;
         if ($public) {
-            self::putWebhook($api, self::webhook($account, $base, $personal->email));
+            $hook = self::webhook($account, $base, $personal->email);
+            // Só mexe no aviso do Apex Pay: os outros avisos desta conta ficam como estão
+            $old = collect($api->get('/webhooks', ['limit' => 100])['data'] ?? [])->firstWhere('url', $hook['url']);
+            $old ? $api->put('/webhooks/' . rawurlencode($old['id']), $hook) : $api->post('/webhooks', $hook);
         }
         $account->save();
         $this->applyAccountStatus($account, $general);
 
         return $account->refresh();
-    }
-
-    /** Nada é gravado se a conta não servir: chave inválida, de outro personal ou sem permissão para dividir com o Apex. */
-    public function linkAccount(User $personal, string $apiKey): GatewayAccount
-    {
-        if (! $this->canCharge()) {
-            throw new GatewayException('O recebimento pelo app ainda não está configurado.');
-        }
-        $account = GatewayAccount::firstOrNew(['personal_id' => $personal->id]);
-        if ($account->account_id && ! $account->isLinked()) {
-            throw new GatewayException('Você já tem uma conta de recebimento no Apex.');
-        }
-        $base = rtrim((string) config('apexpay.asaas.webhook_base'), '/');
-        $public = self::webhookReady($base);
-        $api = new AsaasClient($apiKey);
-
-        try {
-            $wallet = $api->get('/wallets/')['data'][0]['id'] ?? null;
-            $general = $api->get('/myAccount/status')['general'] ?? null;
-        } catch (GatewayException $e) {
-            throw match ($e->getCode()) {
-                401 => new GatewayException('O Asaas não reconheceu essa chave. Confira se copiou inteira e se ela está ativa.'),
-                403 => new GatewayException('Essa chave não tem permissão. Crie outra no Asaas com todas as permissões e sem limitar os IPs.'),
-                default => $e,
-            };
-        }
-        if (! $wallet) {
-            throw new GatewayException('O Asaas não informou a carteira dessa conta. Tente de novo em alguns minutos.');
-        }
-        if ($wallet === config('apexpay.asaas.wallet_id')) {
-            throw new GatewayException('Essa chave é da conta do Apex. Use a chave da sua conta.');
-        }
-        if (GatewayAccount::where('wallet_id', $wallet)->where('personal_id', '!=', $personal->id)->exists()) {
-            throw new GatewayException('Essa conta do Asaas já está ligada a outro personal.');
-        }
-        // As assinaturas dos alunos vivem na conta antiga: trocar de conta deixaria cartões cobrando sem controle
-        if ($account->wallet_id && $account->wallet_id !== $wallet) {
-            throw new GatewayException('Essa chave é de outra conta do Asaas. Para trocar de conta, fale com o suporte do Apex.');
-        }
-
-        $this->checkSplit($api);
-        $account->fill(['uuid' => $account->uuid ?? (string) Str::uuid(), 'provider' => 'asaas', 'webhook_token' => $account->webhook_token ?? Str::random(48),
-            'account_id' => GatewayAccount::LINKED, 'wallet_id' => $wallet, 'api_key' => $apiKey, 'status' => $account->status ?? 'pending']);
-        if ($public) {
-            self::putWebhook($api, self::webhook($account, $base, $personal->email));
-        }
-        $account->save();
-        $this->applyAccountStatus($account, $general);
-
-        return $account->refresh();
-    }
-
-    /**
-     * Abre e cancela na hora uma página de pagamento com divisão, que ninguém vê nem paga.
-     * O Asaas recusa já aqui quando a conta não pode dividir com o Apex, e não no dia em que o aluno for pagar.
-     */
-    private function checkSplit(AsaasClient $api): void
-    {
-        $back = route('student.financial');
-        $value = max(10, (float) config('apexpay.min_charge'));
-        try {
-            $r = $api->post('/checkouts', [
-                'billingTypes' => ['CREDIT_CARD'], 'chargeTypes' => ['DETACHED'], 'minutesToExpire' => 10,
-                'items' => [['name' => 'Teste da conta', 'description' => 'Teste automático do Apex, sem cobrança', 'quantity' => 1, 'value' => $value]],
-                'callback' => ['successUrl' => $back, 'cancelUrl' => $back, 'expiredUrl' => $back],
-                'splits' => [['walletId' => config('apexpay.asaas.wallet_id'), 'fixedValue' => 0.5]],
-            ]);
-        } catch (GatewayException $e) {
-            if ($e->getCode() === 403) {
-                throw new GatewayException('Essa chave não tem permissão para criar cobranças. Crie outra no Asaas com todas as permissões.');
-            }
-            if ($e->getCode() === 400 && preg_match('/habilitar split/iu', $e->getMessage())) {
-                throw new GatewayException('Falta habilitar a divisão de pagamento na sua conta. No Asaas, entre em Integrações > Segurança, clique em "Habilitar Split" e confirme com o código. Depois volte aqui e tente de novo.');
-            }
-            throw $e;
-        }
-        try {
-            if (! empty($r['id'])) {
-                $api->post('/checkouts/' . rawurlencode($r['id']) . '/cancel', []);
-            }
-        } catch (GatewayException) {
-            // Sem problema: a página vence sozinha em 10 minutos
-        }
-    }
-
-    /** Só mexe no aviso do Apex Pay: os outros avisos da conta ficam como estão. */
-    private static function putWebhook(AsaasClient $api, array $hook): void
-    {
-        $old = collect($api->get('/webhooks', ['limit' => 100])['data'] ?? [])->firstWhere('url', $hook['url']);
-        $old ? $api->put('/webhooks/' . rawurlencode($old['id']), $hook) : $api->post('/webhooks', $hook);
     }
 
     private static function webhookReady(string $base): bool

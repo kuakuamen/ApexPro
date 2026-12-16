@@ -91,11 +91,6 @@ class FakeGateway implements PaymentGateway
 
     public function syncWithdrawals(GatewayAccount $account): void {}
 
-    public function linkAccount(User $personal, string $apiKey): GatewayAccount
-    {
-        throw $this->unavailable();
-    }
-
     public function subscribe(StudentPlan $plan): AppCharge
     {
         throw $this->unavailable();

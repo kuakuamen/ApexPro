@@ -67,11 +67,7 @@
         @elseif($info && ! $info['allowed'])
             <div class="wl-card">
                 <h2>O saque ainda não está liberado</h2>
-                @if($account->isLinked())
-                    <p class="wl-mute">A chave que você ligou não permite saques. Crie outra com permissão de transferências e troque em Conta.</p>
-                @else
-                    <p class="wl-mute">Seu dinheiro está guardado. Em caso de dúvida, fale com o suporte do Apex.</p>
-                @endif
+                <p class="wl-mute">Seu dinheiro está guardado. Em caso de dúvida, fale com o suporte do Apex.</p>
             </div>
         @elseif($waiting)
             <div class="wl-card">

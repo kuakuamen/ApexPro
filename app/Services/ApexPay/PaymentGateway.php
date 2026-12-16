@@ -56,9 +56,6 @@ interface PaymentGateway
     /** Abre a conta de recebimento do personal. $data já validado (ver ReceivingController). */
     public function openAccount(User $personal, array $data): GatewayAccount;
 
-    /** Liga uma conta que o personal já tem no gateway, com a chave que ele criou nela. Também serve para trocar a chave. */
-    public function linkAccount(User $personal, string $apiKey): GatewayAccount;
-
     /** Página segura do gateway onde o aluno cadastra o cartão e assina o plano. */
     public function subscribe(StudentPlan $plan): AppCharge;
 

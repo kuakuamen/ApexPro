@@ -152,9 +152,9 @@ class ApexPayAsaasTest extends TestCase
 
         $this->post(route('personal.apexpay.receiving.store'), $this->form())->assertSessionHasErrors(['email']);
         $this->assertSame('5.000,00', session()->getOldInput('income'));
-        $this->get(route('personal.apexpay.receiving'))->assertSee('Sua conta ainda não foi ativada.')->assertSee('Este e-mail já tem conta no Asaas');
+        $this->get(route('personal.apexpay.receiving'))->assertSee('Sua conta ainda não foi aberta.')->assertSee('Este e-mail já está em uso');
         $this->post(route('personal.apexpay.receiving.store'), $this->form())->assertSessionHas('error', 'O CEP informado é inválido.');
-        $this->get(route('personal.apexpay.receiving'))->assertSee('Sua conta ainda não foi ativada.')->assertSee('O CEP informado');
+        $this->get(route('personal.apexpay.receiving'))->assertSee('Sua conta ainda não foi aberta.')->assertSee('O CEP informado');
         $this->assertSame(0, GatewayAccount::count());
     }
 
@@ -535,82 +535,12 @@ class ApexPayAsaasTest extends TestCase
         $this->assertSame(1, Payment::where('status', 'paid')->count()); // o que entrou fica registrado
     }
 
-    // ── Já tenho conta no Asaas ──
-
-    private function fakeLink(array $over = []): void
-    {
-        Http::fake($over + ['*/v3/wallets/' => Http::response(['data' => [['id' => 'w_minha']]]), '*/v3/myAccount/status' => Http::response(['general' => 'APPROVED']),
-            '*/v3/checkouts/*/cancel' => Http::response(['status' => 'CANCELED']), '*/v3/checkouts' => Http::response(['id' => 'chk_teste']),
-            '*/v3/webhooks*' => fn ($r) => Http::response($r->method() === 'GET' ? ['data' => []] : ['id' => 'wh_1']),
-            '*/v3/myAccount/fees' => Http::response([]), '*/v3/finance/balance' => Http::response(['balance' => 0])]);
-    }
-
-    private function link(string $key = '$aact_hmlg_chave_do_personal', array $extra = ['consent' => 1])
-    {
-        return $this->actingAs($this->personal)->post(route('personal.apexpay.receiving.link'), ['api_key' => $key] + $extra);
-    }
-
-    public function test_liga_a_conta_que_o_personal_ja_tem(): void
-    {
-        $this->fakeLink();
-        $this->actingAs($this->personal)->get(route('personal.apexpay.receiving', ['tenho-conta' => 1]))->assertOk()->assertSee('Ligue sua conta do Asaas')->assertDontSee('Data de nascimento');
-        $this->link()->assertRedirect(route('personal.apexpay.receiving'))->assertSessionHasNoErrors();
-
-        $a = GatewayAccount::sole();
-        $this->assertTrue($a->isLinked() && $a->canCharge() && ! $a->isMain());
-        $this->assertSame(['w_minha', '$aact_hmlg_chave_do_personal'], [$a->wallet_id, $a->api_key]);
-        $this->assertStringNotContainsString('chave_do_personal', (string) DB::table('gateway_accounts')->value('api_key'));
-        // Conferiu a divisão numa página cancelada em seguida e criou o aviso, sempre com a chave do personal
-        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/checkouts') && $r['splits'][0]['walletId'] === 'carteira-apex');
-        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/checkouts/chk_teste/cancel'));
-        Http::assertSent(fn ($r) => $r->method() === 'POST' && str_ends_with($r->url(), '/webhooks') && str_contains($r['url'], $a->uuid));
-        Http::assertNotSent(fn ($r) => $r->header('access_token') !== ['$aact_hmlg_chave_do_personal']);
-        $this->assertSame(0, AppCharge::count());
-
-        $this->get(route('personal.apexpay.receiving'))->assertOk()->assertSee('Trocar a chave do Asaas')->assertDontSee('chave_do_personal');
-        $this->link('$aact_hmlg_chave_nova')->assertSessionHasNoErrors();
-        $this->assertSame('$aact_hmlg_chave_nova', GatewayAccount::sole()->api_key);
-    }
-
-    public function test_conta_que_nao_serve_nao_e_ligada(): void
-    {
-        $nope = fn ($resp, string $msg) => $resp->assertSessionHasErrors('api_key') && $this->assertStringContainsString($msg, session('errors')->first('api_key'));
-        $nope($this->link('senha123'), 'não parece ser uma chave');
-        $nope($this->link('$aact_prod_abc'), 'não parece ser uma chave'); // chave do outro ambiente
-        $nope($this->link('$aact_hmlg_abc', []), 'Marque a autorização');
-        Http::assertNothingSent();
-        $this->assertNull(session()->getOldInput('api_key'));
-
-        $this->fakeLink(['*/v3/wallets/' => Http::sequence()->push(['errors' => [['description' => 'x']]], 401)->push(['errors' => []], 403)->push(['data' => [['id' => 'carteira-apex']]])
-            ->push(['data' => [['id' => 'w_de_outro']]])->push(['data' => [['id' => 'w_minha']]])]
-            + ['*/v3/checkouts' => Http::response(['errors' => [['description' => 'A criação de Split de pagamento está desabilitada. Clique em "Habilitar Split".']]], 400)]);
-        $outro = User::factory()->create(['role' => 'personal']);
-        GatewayAccount::create(['uuid' => (string) Str::uuid(), 'personal_id' => $outro->id, 'account_id' => 'acc_2', 'wallet_id' => 'w_de_outro', 'api_key' => 'k', 'webhook_token' => 't', 'status' => 'approved']);
-        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
-        $nope($this->link(), 'não reconheceu essa chave');
-        $nope($this->link(), 'não tem permissão');
-        $nope($this->link(), 'conta do Apex');
-        $nope($this->link(), 'outro personal');
-        $nope($this->link(), 'Integrações > Segurança');
-        $this->assertSame(1, GatewayAccount::count());
-        Http::assertNotSent(fn ($r) => str_contains($r->url(), '/webhooks'));
-    }
-
-    public function test_nao_troca_de_conta_nem_mexe_em_subconta_do_apex(): void
-    {
-        $a = $this->account();
-        $this->fakeLink();
-        $this->link()->assertSessionHasErrors('api_key');
-        $a->update(['account_id' => GatewayAccount::LINKED]); // ligada, mas a carteira é w_1
-        $this->link()->assertSessionHasErrors('api_key');
-        $this->assertSame('chave-do-personal', $a->fresh()->api_key);
-    }
-
-    public function test_cpf_ja_usado_mostra_o_caminho(): void
+    public function test_cpf_ja_usado_manda_falar_com_o_suporte(): void
     {
         Http::fake(['*/v3/accounts' => Http::response(['errors' => [['description' => 'O CPF 52998224725 já está em uso.']]], 400)]);
-        $this->actingAs($this->personal)->from(route('personal.apexpay.receiving'))->post(route('personal.apexpay.receiving.store'), $this->form());
-        $this->assertStringContainsString('Já tenho conta no Asaas', session('error'));
+        $this->actingAs($this->personal)->post(route('personal.apexpay.receiving.store'), $this->form())->assertRedirect();
+        $this->assertStringContainsString('Fale com o suporte do Apex', session('error'));
+        $this->get(route('personal.apexpay.receiving'))->assertOk()->assertDontSee('Já tenho conta');
     }
 
     // ── Saque ──

@@ -26,14 +26,6 @@ class GatewayAccount extends Model
         return $this->hasMany(AppCharge::class);
     }
 
-    /** account_id de quem ligou uma conta que já tinha no Asaas, fora das subcontas do Apex. */
-    public const LINKED = 'externa';
-
-    public function isLinked(): bool
-    {
-        return $this->account_id === self::LINKED;
-    }
-
     /** É a própria conta do Apex no Asaas (dono do Apex que também atende alunos): não há divisão com ela mesma. */
     public function isMain(): bool
     {
