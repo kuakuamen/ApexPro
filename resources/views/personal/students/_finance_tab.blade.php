@@ -19,7 +19,7 @@
     .fn-kpi small { font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #6b6b80; }
     .fn-kpi b { display: block; font-size: 24px; font-weight: 800; margin-top: 4px; letter-spacing: -.02em; }
     .fn-card { background: #fff; border: 1px solid #ececf3; border-radius: 20px; padding: 8px 22px; box-shadow: 0 1px 2px rgba(20,20,40,.04), 0 10px 30px -18px rgba(20,20,40,.18); }
-    .fn-head, .fn-row { display: grid; grid-template-columns: minmax(0, 2fr) 1fr 1fr 1fr auto 40px; gap: 12px; align-items: center; }
+    .fn-head, .fn-row { display: grid; grid-template-columns: minmax(0, 2fr) 1fr 1fr 1fr 96px 170px 40px; gap: 12px; align-items: center; }
     .fn-head { padding: 12px 0; border-bottom: 1px solid #f1f1f6; font-size: 11.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #9a9ab0; }
     .fn-row { padding: 13px 0; border-bottom: 1px solid #f1f1f6; font-size: 13.5px; }
     .fn-row:last-child { border-bottom: 0; }
@@ -60,8 +60,12 @@
     @media (max-width: 800px) {
         .fn-kpis { grid-template-columns: 1fr; }
         .fn-head { display: none; }
-        .fn-row { grid-template-columns: minmax(0, 1fr) auto 40px; }
+        .fn-row { grid-template-columns: minmax(0, 1fr) auto 34px; row-gap: 8px; }
         .fn-row .fn-col { display: none; }
+        .fn-row > b { justify-self: end; }
+        .fn-row .fn-dots { grid-column: 3; grid-row: 1; }
+        .fn-row .fn-st { grid-column: 1; grid-row: 2; }
+        .fn-row .pay-how { grid-column: 2 / 4; grid-row: 2; justify-self: end; }
     }
 </style>
 
@@ -81,20 +85,21 @@
         @if($planPayments->isEmpty())
             <p class="fn-empty">Nenhuma cobrança ou recebimento deste aluno ainda.</p>
         @else
-            <div class="fn-head"><span>Lançamento</span><span class="fn-col">Vencimento</span><span class="fn-col">Recebido em</span><span>Valor</span><span>Situação</span><span></span></div>
+            <div class="fn-head"><span>Lançamento</span><span class="fn-col">Vencimento</span><span class="fn-col">Recebido em</span><span>Valor</span><span>Situação</span><span>Forma de pagamento</span><span></span></div>
             @foreach($planPayments as $fp)
                 @php
-                    $fWhat = $fp->studentPlan?->financialPlan?->name ?? ($fp->student_plan_id === null ? ($fp->notes ?: 'Avulso') : 'Mensalidade');
+                    $fWhat = $fp->studentPlan?->financialPlan?->name ?? ($fp->notes ?: 'Mensalidade');
                     $fOpen = in_array($fp->status, ['pending', 'overdue'], true);
                     $fLate = $fOpen && $fp->due_date->lt($finToday);
                     [$fCls, $fLbl] = $fp->status === 'paid' ? ['paid', 'Recebido'] : ($fLate ? ['late', 'Vencido'] : ['open', 'A vencer']);
                 @endphp
                 <div class="fn-row">
-                    <div class="fn-what"><b>{{ $fWhat }}</b><small>{{ $fp->status === 'paid' && $fp->payment_method ? ($finMethods[$fp->payment_method] ?? $fp->payment_method) : ($fp->student_plan_id ? 'Mensalidade' : 'Lançamento avulso') }}</small></div>
+                    <div class="fn-what"><b>{{ $fWhat }}</b><small>{{ $fp->student_plan_id ? 'Mensalidade' : ($fp->notes ? 'Lançamento avulso' : 'Contrato encerrado') }}</small></div>
                     <span class="fn-col">{{ $fp->due_date->format('d/m/Y') }}</span>
                     <span class="fn-col {{ $fp->paid_at ? '' : 'fn-muted' }}">{{ $fp->paid_at?->format('d/m/Y') ?? '—' }}</span>
                     <b>{{ $brl($fp->amount) }}</b>
                     <span class="fn-st {{ $fCls }}">{{ $fLbl }}</span>
+                    @include('personal.students._pay_how', ['p' => $fp])
                     <div class="fn-dots" x-data="{ open: false }" @click.outside="open = false">
                         <button type="button" @click="open = !open" aria-label="Mais opções">
                             <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>

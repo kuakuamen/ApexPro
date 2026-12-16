@@ -21,14 +21,15 @@
     .sv-btn.pri { border: 0; color: #fff; background: linear-gradient(135deg, #22d3ee, #a855f7); box-shadow: 0 8px 20px -10px rgba(139,92,246,.6); }
     .sv-btn.danger { color: #be123c; border-color: #fecdd3; }
     .sv-list { margin-top: 14px; display: flex; flex-direction: column; }
-    .sv-row { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid #f1f1f6; }
-    .sv-row:first-child { border-top: 0; }
+    .sv-head, .sv-row { display: grid; grid-template-columns: 42px minmax(0, 1fr) 190px 170px 34px; align-items: center; gap: 14px; }
+    .sv-head { padding: 10px 0; font-size: 11.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #9a9ab0; }
+    .sv-row { padding: 14px 0; border-top: 1px solid #f1f1f6; }
     .sv-ico { width: 42px; height: 42px; border-radius: 12px; flex-shrink: 0; display: grid; place-items: center; background: #f5f3ff; color: #6d28d9; }
     .sv-row.off .sv-ico { background: #f3f3f8; color: #9a9ab0; }
     .sv-info { flex: 1; min-width: 0; }
     .sv-info b { display: block; font-size: 15px; font-weight: 800; }
     .sv-info small { display: block; font-size: 12.5px; color: #6b6b80; margin-top: 2px; }
-    .sv-chip { font-size: 11.5px; font-weight: 800; padding: 3px 10px; border-radius: 99px; white-space: nowrap; }
+    .sv-chip { justify-self: start; font-size: 11.5px; font-weight: 800; padding: 3px 10px; border-radius: 99px; white-space: nowrap; }
     .sv-chip.on { background: #ecfdf5; color: #047857; }
     .sv-chip.off { background: #f1f1f6; color: #6b6b80; }
     .sv-chip.warn { background: #fff1f2; color: #be123c; }
@@ -56,6 +57,15 @@
     .sv-warn { margin-top: 4px; padding: 12px 14px; border-radius: 14px; background: #fffbeb; border: 1px solid #fde68a; font-size: 13px; color: #92400e; line-height: 1.45; }
     .sv-err { margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; background: #fff1f2; border: 1px solid #fecdd3; color: #9f1239; font-size: 13px; }
     .sv-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+    @media (max-width: 800px) {
+        .sv-head { display: none; }
+        .sv-row { grid-template-columns: 42px minmax(0, 1fr) auto 34px; gap: 8px 12px; }
+        .sv-row .sv-ico { grid-row: 1; }
+        .sv-row .sv-info { grid-column: 2 / 4; grid-row: 1; }
+        .sv-row .sv-dots { grid-column: 4; grid-row: 1; }
+        .sv-row .sv-chip { grid-column: 2; grid-row: 2; }
+        .sv-row .pay-how { grid-column: 3 / 5; grid-row: 2; justify-self: end; }
+    }
 </style>
 
 <div class="sv" x-data="{
@@ -83,6 +93,9 @@
         </div>
 
         <div class="sv-list">
+            @if($studentSales->isNotEmpty())
+                <div class="sv-head"><span></span><span>Venda</span><span>Situação</span><span>Forma de pagamento</span><span></span></div>
+            @endif
             @forelse($studentSales as $sale)
                 <div class="sv-row {{ $sale->isCurrent() ? '' : 'off' }}">
                     <div class="sv-ico"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 14l2 2 4-4M7 3h10a2 2 0 012 2v16l-3-2-2 2-2-2-2 2-2-2-3 2V5a2 2 0 012-2z"/></svg></div>
@@ -95,6 +108,7 @@
                     @else
                         <span class="sv-chip off">Encerrado</span>
                     @endif
+                    @include('personal.students._pay_how', ['p' => $sale->lastPayment($planPayments)])
                     <div class="sv-dots" x-data="{ open: false }" @click.outside="open = false">
                         <button type="button" @click="open = !open" aria-label="Mais opções">
                             <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>

@@ -231,6 +231,32 @@ class StudentSalesTest extends TestCase
         $this->assertSame(1, Payment::where('student_id', $volta->id)->where('status', 'overdue')->count());
     }
 
+    public function test_forma_de_pagamento_separa_o_apex_pay_da_baixa_manual(): void
+    {
+        $p = $this->personal();
+        $s = $this->student($p);
+        $aba = fn (string $a) => $this->actingAs($p)->get(route('personal.students.show', $s) . '?aba=' . $a)->assertOk();
+        StudentBilling::assign($p->id, $s->id, $this->plan($p), ['start_date' => today()->toDateString(), 'paid_now' => true, 'payment_method' => 'cartao']);
+        $pago = Payment::where('student_id', $s->id)->where('status', 'paid')->sole();
+        $venda = Sale::where('student_id', $s->id)->sole();
+        $todos = fn () => Payment::where('student_id', $s->id)->get();
+
+        $aba('financeiro')->assertSee('Forma de pagamento')->assertSee('Cartão manual')->assertDontSee('Apex Pay · ');
+        $this->assertNull(Payment::where('student_id', $s->id)->where('status', 'pending')->sole()->methodLabel());
+
+        $pago->update(['gateway_payment_id' => 'pay_1']);
+        $aba('financeiro')->assertSee('Apex Pay · Recorrência');
+        $this->assertSame('Apex Pay · Recorrência', $venda->lastPayment($todos())->methodLabel());
+        $pago->update(['payment_method' => 'pix']);
+        $this->assertSame('Apex Pay · Pix', $venda->lastPayment($todos())->methodLabel());
+
+        // Contrato encerrado continua dizendo como foi pago; lançamento avulso não conta
+        StudentBilling::end($venda->studentPlan, 'Parou de treinar');
+        Payment::create(['student_id' => $s->id, 'personal_id' => $p->id, 'amount' => 50, 'due_date' => today(), 'paid_at' => today(), 'status' => 'paid', 'payment_method' => 'dinheiro', 'notes' => 'Avaliação']);
+        $this->assertSame('Apex Pay · Pix', $venda->fresh()->lastPayment($todos())->methodLabel());
+        $aba('vendas')->assertSee('Forma de pagamento')->assertSee('Apex Pay · Pix');
+    }
+
     public function test_vincular_plano_sem_dizer_se_pagou_nao_lanca_recebimento(): void
     {
         $p = $this->personal();

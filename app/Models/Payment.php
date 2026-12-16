@@ -51,6 +51,31 @@ class Payment extends Model
         return $this->belongsTo(User::class, 'personal_id');
     }
 
+    /** Pago pelo app (Apex Pay), com baixa automática. */
+    public function viaApexPay(): bool
+    {
+        return $this->status === 'paid' && $this->gateway_payment_id !== null;
+    }
+
+    /** Como foi pago: pelo app (Apex Pay; lá o cartão é sempre a cobrança automática) ou baixa que o personal deu à mão. Vazio enquanto não foi pago. */
+    public function methodLabel(): ?string
+    {
+        if ($this->status !== 'paid') {
+            return null;
+        }
+        if ($this->viaApexPay()) {
+            return 'Apex Pay · ' . ($this->payment_method === 'cartao' ? 'Recorrência' : 'Pix');
+        }
+
+        return match ($this->payment_method) {
+            'pix'      => 'Pix manual',
+            'cartao'   => 'Cartão manual',
+            'dinheiro' => 'Dinheiro',
+            'outro'    => 'Outro',
+            default    => 'Não informado',
+        };
+    }
+
     public function statusLabel(): string
     {
         return match($this->status) {
