@@ -625,6 +625,32 @@ class AsaasGateway implements PaymentGateway
         ];
     }
 
+    public function checkPixKey(GatewayAccount $account, string $type, string $key): void
+    {
+        $this->assertOwnKey($account, $type, $key, $this->withdrawalInfo($account));
+    }
+
+    private function assertOwnKey(GatewayAccount $account, string $type, string $key, array $info): void
+    {
+        try {
+            $owner = (new AsaasClient($account->api_key))->get('/pix/addressKeys/external', ['type' => $type, 'key' => $key])['owner'] ?? [];
+        } catch (GatewayException $e) {
+            throw new GatewayException(in_array($e->getCode(), [400, 404], true)
+                ? 'Não encontramos essa chave Pix. Confira o tipo e a chave.'
+                : 'Não conseguimos conferir a chave Pix agora. Tente de novo em alguns minutos.', $e->getCode());
+        }
+        $doc = preg_replace('/[^A-Z0-9*]/', '', strtoupper((string) ($owner['cpfCnpj'] ?? '')));
+        $same = $doc === $info['doc'];
+        if (! $same && str_contains($doc, '*') && strlen($doc) === strlen($info['doc']) && strlen(str_replace('*', '', $doc)) >= 6) {
+            // Documento com números escondidos: confere os que aparecem e o primeiro nome
+            $first = fn ($n) => Str::before(Str::upper(Str::ascii(trim((string) $n))), ' ');
+            $same = preg_match('/^' . str_replace('*', '.', $doc) . '$/', $info['doc']) && $first($owner['name'] ?? '') !== '' && $first($owner['name'] ?? '') === $first($info['name']);
+        }
+        if (! $same) {
+            throw new GatewayException('Essa chave Pix está no nome de outra pessoa. Use uma chave no nome de ' . $info['name'] . '.');
+        }
+    }
+
     public function withdraw(GatewayAccount $account, int $cents, array $to, string $reference): Withdrawal
     {
         if (Withdrawal::where('reference', $reference)->exists()) {
@@ -644,6 +670,10 @@ class AsaasGateway implements PaymentGateway
 
         // O destino é sempre do titular da conta, lido do Asaas: quem entrar no Apex de outra pessoa não desvia o dinheiro.
         $bank = $to['to'] === 'bank';
+        $key = $to['to'] === 'key';
+        if ($key) {
+            $this->assertOwnKey($account, $to['key_type'], $to['key'], $info); // de novo a cada saque: uma chave pode mudar de dono
+        }
         $target = $bank ? ['bankAccount' => [
             'bank' => ['code' => $to['bank']],
             'ownerName' => $info['name'],
@@ -652,12 +682,12 @@ class AsaasGateway implements PaymentGateway
             'account' => $to['account'],
             'accountDigit' => strtoupper($to['digit']),
             'bankAccountType' => $to['type'],
-        ]] : ['pixAddressKey' => $info['doc'], 'pixAddressKeyType' => $info['doc_type']];
+        ]] : ['pixAddressKey' => $key ? $to['key'] : $info['doc'], 'pixAddressKeyType' => $key ? $to['key_type'] : $info['doc_type']];
 
         // Grava antes de enviar: se a resposta se perder, sabemos que pode ter um saque lá
         $w = Withdrawal::create([
             'gateway_account_id' => $account->id, 'reference' => $reference, 'amount' => $cents / 100, 'status' => 'UNKNOWN',
-            'destination' => $bank ? "Banco {$to['bank']}, conta final " . substr($to['account'], -3) . '-' . strtoupper($to['digit']) : "Pix {$info['doc_type']} {$info['doc_masked']}",
+            'destination' => Withdrawal::destinationLabel($to, $info),
         ]);
         try {
             $r = $api->post('/transfers', $target + [

@@ -662,6 +662,52 @@ class ApexPayAsaasTest extends TestCase
         $this->withdraw()->assertNotFound();
     }
 
+    public function test_troca_o_destino_para_outra_chave_do_titular(): void
+    {
+        $this->account();
+        $owner = ['name' => 'Eduardo Luiz Silva', 'cpfCnpj' => '529.982.247-25'];
+        $status = 200;
+        $this->fakeWithdraw(['*/v3/pix/addressKeys/external*' => function () use (&$owner, &$status) {
+            return Http::response($status === 200 ? ['owner' => $owner] : [], $status);
+        }]);
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $key = fn (string $type, string $k, array $x = []) => $this->destination($x + ['to' => 'key', 'key_type' => $type, 'key' => $k]);
+
+        $key('EMAIL', 'nao-e-email')->assertSessionHasErrors('key');
+        $key('PHONE', '4533330000')->assertSessionHasErrors('key');
+        $key('EVP', 'abc')->assertSessionHasErrors('key');
+        $key('CPF', '52998224725')->assertSessionHasErrors('key_type');
+        $key('EMAIL', 'edu@example.com', ['password' => 'errada'])->assertSessionHasErrors('password');
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), 'addressKeys')); // só consulta com tudo certo
+
+        $owner['cpfCnpj'] = '111.444.777-35';
+        $key('EMAIL', 'outra@example.com')->assertSessionHasErrors('key');
+        $this->assertStringContainsString('nome de outra pessoa', session('errors')->first('key'));
+        $owner = ['name' => 'Maria Luiz', 'cpfCnpj' => '***.982.247-**']; // números iguais, nome de outra pessoa
+        $key('EMAIL', 'outra@example.com')->assertSessionHasErrors('key');
+        $status = 404;
+        $key('EMAIL', 'outra@example.com')->assertSessionHasErrors('key');
+        $this->assertNull($this->account->fresh()->payout);
+
+        $status = 200;
+        $owner['name'] = 'EDUARDO L SILVA'; // documento escondido, mesmo titular
+        $key('PHONE', '+55 (45) 99999-0000')->assertSessionHasNoErrors();
+        $this->get(route('personal.apexpay.withdrawals'))->assertSee('Pix celular final 0000')->assertDontSee('45999990000');
+        $this->withdraw()->assertSessionHas('success');
+        $r = $this->transfersSent()->first()[0];
+        $this->assertSame(['45999990000', 'PHONE'], [$r['pixAddressKey'], $r['pixAddressKeyType']]);
+
+        // Sobras de uma opção que não foi escolhida não atrapalham
+        $this->destination(['to' => 'pix', 'key_type' => 'EMAIL', 'key' => 'lixo', 'bank' => '1'])->assertSessionHasNoErrors();
+        $this->assertSame(['to' => 'pix'], $this->account->fresh()->payout);
+        $key('PHONE', '45999990000')->assertSessionHasNoErrors();
+
+        // A chave passou para outra pessoa depois de salva: não sai
+        $owner['cpfCnpj'] = '***.444.777-**';
+        $this->withdraw()->assertSessionHas('error');
+        $this->assertCount(1, $this->transfersSent());
+    }
+
     public function test_na_conta_principal_so_saca_o_que_veio_dos_alunos(): void
     {
         $this->account()->update(['wallet_id' => 'carteira-apex', 'account_id' => 'principal']);

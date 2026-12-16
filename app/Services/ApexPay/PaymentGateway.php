@@ -73,10 +73,13 @@ interface PaymentGateway
     public function withdrawalInfo(GatewayAccount $account): array;
 
     /**
-     * Saca para uma conta do próprio titular. $to: to = pix (chave CPF/CNPJ do titular) ou bank (bank, agency, account, digit, type).
+     * Saca para uma conta do próprio titular. $to: to = pix (chave CPF/CNPJ do titular), key (key_type, key) ou bank (bank, agency, account, digit, type).
      * Status UNKNOWN = o gateway não respondeu e o saque pode ter entrado: não repetir.
      */
     public function withdraw(GatewayAccount $account, int $cents, array $to, string $reference): Withdrawal;
+
+    /** Lança GatewayException se a chave Pix não existir ou não for do titular da conta. Tipos: EMAIL, PHONE, EVP. */
+    public function checkPixKey(GatewayAccount $account, string $type, string $key): void;
 
     /** Atualiza os saques que ainda não terminaram. */
     public function syncWithdrawals(GatewayAccount $account): void;

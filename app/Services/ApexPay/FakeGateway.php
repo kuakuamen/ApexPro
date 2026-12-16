@@ -89,6 +89,11 @@ class FakeGateway implements PaymentGateway
         throw $this->unavailable();
     }
 
+    public function checkPixKey(GatewayAccount $account, string $type, string $key): void
+    {
+        throw $this->unavailable();
+    }
+
     public function syncWithdrawals(GatewayAccount $account): void {}
 
     public function subscribe(StudentPlan $plan): AppCharge

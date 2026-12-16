@@ -58,9 +58,24 @@ class WithdrawalController extends Controller
 
         $request->merge(collect(['bank', 'agency', 'account', 'digit'])
             ->mapWithKeys(fn ($f) => [$f => preg_replace('/[^0-9Xx]/', '', (string) $request->input($f))])->all());
+        $type = $request->input('key_type');
+        $typed = trim((string) $request->input('key'));
+        $key = match ($type) {
+            'PHONE' => preg_replace('/^55(?=\d{11}$)/', '', preg_replace('/\D/', '', $typed)),
+            default => mb_strtolower($typed),
+        };
+        // O que ficou digitado numa opção que não foi escolhida está escondido na tela e não pode travar o envio
+        $request->merge(['key' => $request->input('to') === 'key' ? $key : null]
+            + ($request->input('to') === 'bank' ? [] : array_fill_keys(self::BANK, null)));
         $bank = 'required_if:to,bank|nullable|';
         $v = validator($request->all(), [
-            'to' => 'required|in:pix,bank',
+            'to' => 'required|in:pix,key,bank',
+            'key_type' => 'required_if:to,key|nullable|in:EMAIL,PHONE,EVP',
+            'key' => ['required_if:to,key', 'nullable', 'max:77', ...match ($type) {
+                'PHONE' => ['regex:/^[1-9]{2}9\d{8}$/'],
+                'EVP' => ['uuid'],
+                default => ['email'],
+            }],
             'bank' => $bank . 'digits:3',
             'agency' => $bank . 'digits_between:1,5',
             'account' => $bank . 'digits_between:1,15',
@@ -69,6 +84,11 @@ class WithdrawalController extends Controller
             'password' => 'required|current_password',
         ], [
             'required_if' => 'Preencha este campo.',
+            'key.*' => match ($type) {
+                'PHONE' => 'Digite o celular com DDD, por exemplo 45 99999-0000.',
+                'EVP' => 'Cole a chave aleatória completa, como aparece no seu banco.',
+                default => 'Digite um e-mail válido.',
+            },
             'bank.digits' => 'O código do banco tem 3 números.',
             'agency.digits_between' => 'Digite a agência sem o dígito.',
             'account.digits_between' => 'Digite só os números da conta.',
@@ -76,9 +96,21 @@ class WithdrawalController extends Controller
             'password.*' => 'A senha do Apex não confere.',
         ]);
         if ($v->fails()) {
-            return $this->back()->withErrors($v)->withInput($request->only('to', ...self::BANK));
+            return $this->back()->withErrors($v)->withInput(['key' => $typed] + $request->only('to', 'key_type', ...self::BANK));
         }
-        $account->update(['payout' => ['to' => $request->input('to')] + ($request->input('to') === 'bank' ? $request->only(self::BANK) : [])]);
+        $to = $request->input('to');
+        if ($to === 'key') {
+            try {
+                $gateway->checkPixKey($account, $type, $key);
+            } catch (GatewayException $e) {
+                return $this->back()->withErrors(['key' => $e->getMessage()])->withInput(['key' => $typed] + $request->only('to', 'key_type'));
+            }
+        }
+        $account->update(['payout' => ['to' => $to] + match ($to) {
+            'bank' => $request->only(self::BANK),
+            'key' => ['key_type' => $type, 'key' => $key],
+            default => [],
+        }]);
 
         return $this->back()->with('success', 'Pronto! Agora é só clicar em Sacar.');
     }

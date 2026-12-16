@@ -6,7 +6,8 @@
 @php
     $brl = fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
     $cor = fn ($w) => match (true) { $w->status === 'DONE' => 'ok', in_array($w->status, ['FAILED', 'BLOCKED'], true) => 'bad', $w->status === 'CANCELLED' => '', default => 'wait' };
-    $dest = $info && $payout ? ($payout['to'] === 'bank' ? "Banco {$payout['bank']}, conta final " . substr($payout['account'], -3) . '-' . strtoupper($payout['digit']) : "Pix {$info['doc_type']} {$info['doc_masked']}") : '';
+    $dest = $info && $payout ? \App\Models\Withdrawal::destinationLabel($payout, $info) : '';
+    $to = old('to', $payout['to'] ?? 'pix');
     $fields = [['bank', 'Código do banco', 'Ex.: 748', 3], ['agency', 'Agência, sem dígito', '', 5], ['account', 'Conta, sem dígito', '', 15], ['digit', 'Dígito da conta', '', 1]];
 @endphp
 @include('personal.apexpay._style')
@@ -75,13 +76,26 @@
                 <p class="wl-mute">Para o dinheiro não sair duas vezes, um novo saque só abre depois que soubermos o resultado.</p>
             </div>
         @elseif($info && $editing)
-            <form method="POST" action="{{ route('personal.apexpay.withdrawals.destination') }}" class="wl-card" x-data="{ to: @js(old('to', $payout['to'] ?? 'pix')), go: false }" @submit="go = true">
+            <form method="POST" action="{{ route('personal.apexpay.withdrawals.destination') }}" class="wl-card" x-data="{ to: @js($to), kt: @js(old('key_type', $payout['key_type'] ?? 'EMAIL')), go: false }" @submit="go = true">
                 @csrf
                 <h2>Para onde vai o dinheiro</h2>
-                <p class="wl-mute">Você preenche uma vez só. Depois é só clicar em Sacar.</p>
-                <label class="sq-to"><input type="radio" name="to" value="pix" x-model="to" @checked(old('to', $payout['to'] ?? 'pix') === 'pix')><span><b>Pix na chave {{ $info['doc_type'] }} {{ $info['doc_masked'] }}</b><small>Essa chave precisa estar cadastrada no seu banco.</small></span></label>
-                <label class="sq-to"><input type="radio" name="to" value="bank" x-model="to" @checked(old('to', $payout['to'] ?? 'pix') === 'bank')><span><b>Conta no banco</b><small>No nome de {{ $info['name'] }}</small></span></label>
+                <p class="wl-mute">{{ $payout ? "Hoje vai para: {$dest}. Escolha o novo destino." : 'Você preenche uma vez só. Depois é só clicar em Sacar.' }}</p>
+                <label class="sq-to"><input type="radio" name="to" value="pix" x-model="to" @checked($to === 'pix')><span><b>Pix na chave {{ $info['doc_type'] }} {{ $info['doc_masked'] }}</b><small>Essa chave precisa estar cadastrada no seu banco.</small></span></label>
+                <label class="sq-to"><input type="radio" name="to" value="key" x-model="to" @checked($to === 'key')><span><b>Outra chave Pix</b><small>E-mail, celular ou aleatória, no nome de {{ $info['name'] }}</small></span></label>
+                <label class="sq-to"><input type="radio" name="to" value="bank" x-model="to" @checked($to === 'bank')><span><b>Conta no banco</b><small>No nome de {{ $info['name'] }}</small></span></label>
                 @error('to')<div class="wl-err" role="alert">{{ $message }}</div>@enderror
+
+                <div x-show="to === 'key'" x-cloak>
+                    <label class="l" for="sq-kt">Tipo da chave</label>
+                    <select id="sq-kt" name="key_type" x-model="kt">
+                        @foreach(['EMAIL' => 'E-mail', 'PHONE' => 'Celular', 'EVP' => 'Aleatória'] as $k => $l)
+                            <option value="{{ $k }}" @selected(old('key_type', $payout['key_type'] ?? 'EMAIL') === $k)>{{ $l }}</option>
+                        @endforeach
+                    </select>
+                    <label class="l" for="sq-key">Chave Pix</label>
+                    <input id="sq-key" type="text" name="key" value="{{ old('key') }}" maxlength="77" autocomplete="off" spellcheck="false" :inputmode="kt === 'PHONE' ? 'tel' : (kt === 'EMAIL' ? 'email' : 'text')" :placeholder="kt === 'PHONE' ? '45 99999-0000' : (kt === 'EMAIL' ? 'voce@email.com' : 'Cole a chave do seu banco')" :required="to === 'key'">
+                    @error('key')<div class="wl-err" role="alert">{{ $message }}</div>@enderror
+                </div>
 
                 <div class="sq-bank" x-show="to === 'bank'" x-cloak>
                     @foreach($fields as [$n, $l, $ph, $max])
@@ -103,10 +117,10 @@
                 <label class="l" for="sq-p">Sua senha do Apex</label>
                 <input id="sq-p" type="password" name="password" autocomplete="current-password" required>
                 @error('password')<div class="wl-err" role="alert">{{ $message }}</div>@enderror
-                <div class="wl-form"><button type="submit" :disabled="go" x-text="go ? 'Salvando...' : 'Salvar'">Salvar</button></div>
+                <div class="wl-form"><button type="submit" :disabled="go" x-text="go ? 'Salvando...' : 'Salvar'">Salvar</button>@if($payout) <a class="wl-link" style="margin-left:14px;" href="{{ route('personal.apexpay.withdrawals') }}">Cancelar</a>@endif</div>
             </form>
         @elseif($info)
-            <div class="wl-card"><p class="wl-mute">Você ainda não tem saldo para sacar.</p></div>
+            <div class="wl-card"><p class="wl-mute">Você ainda não tem saldo para sacar.</p><p style="font-size:14px;margin-top:8px;">Quando tiver, vai para: <b>{{ $dest }}</b> <a class="wl-link" style="margin-left:6px;" href="{{ route('personal.apexpay.withdrawals', ['trocar' => 1]) }}">Trocar</a></p></div>
         @endif
     @endif
 

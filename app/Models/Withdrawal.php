@@ -21,6 +21,20 @@ class Withdrawal extends Model
         return $q->whereNotIn('status', self::FINAL);
     }
 
+    /** Como o destino aparece na tela, com os números escondidos. $info vem de PaymentGateway::withdrawalInfo(). */
+    public static function destinationLabel(array $payout, array $info): string
+    {
+        $key = $payout['key'] ?? '';
+
+        return mb_substr(match ($payout['to'] . ($payout['key_type'] ?? '')) {
+            'bank' => "Banco {$payout['bank']}, conta final " . substr($payout['account'], -3) . '-' . strtoupper($payout['digit']),
+            'keyEMAIL' => 'Pix ' . substr($key, 0, 2) . '***' . strstr($key, '@'),
+            'keyPHONE' => 'Pix celular final ' . substr($key, -4),
+            'keyEVP' => 'Pix chave aleatória final ' . substr($key, -4),
+            default => "Pix {$info['doc_type']} {$info['doc_masked']}",
+        }, 0, 80);
+    }
+
     public function label(): string
     {
         return match (true) {
