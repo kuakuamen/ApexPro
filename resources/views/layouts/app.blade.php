@@ -59,6 +59,24 @@
         .numInputWrapper:hover { background:transparent; }
         .numInputWrapper span { border-color:rgba(100,116,139,.3); }
         .numInputWrapper span svg path { fill:#94a3b8; }
+        /* ── Calendário claro com as cores do Apex: <input type="date" data-calendar="light"> ── */
+        .apx-cal-light.flatpickr-calendar { background:#fff; border-color:#ececf3; box-shadow:0 18px 40px rgba(17,17,34,.16); }
+        .apx-cal-light.flatpickr-calendar:before,.apx-cal-light.flatpickr-calendar:after { display:none; }
+        .apx-cal-light .flatpickr-months .flatpickr-month,
+        .apx-cal-light .flatpickr-current-month,
+        .apx-cal-light .flatpickr-current-month input.cur-year { color:#0b0b12; }
+        .apx-cal-light .flatpickr-current-month .flatpickr-monthDropdown-months { background:#fff; color:#0b0b12; color-scheme:light; }
+        .apx-cal-light .flatpickr-current-month .flatpickr-monthDropdown-months .flatpickr-monthDropdown-month { background-color:#fff !important; color:#0b0b12 !important; }
+        .apx-cal-light .flatpickr-current-month .flatpickr-monthDropdown-months .flatpickr-monthDropdown-month:checked { background-color:#7c3aed !important; color:#fff !important; }
+        .apx-cal-light .flatpickr-prev-month,.apx-cal-light .flatpickr-next-month { color:#6b6b80 !important; fill:#6b6b80 !important; }
+        .apx-cal-light .flatpickr-prev-month:hover,.apx-cal-light .flatpickr-next-month:hover { color:#7c3aed !important; fill:#7c3aed !important; }
+        .apx-cal-light .flatpickr-prev-month:hover svg,.apx-cal-light .flatpickr-next-month:hover svg { fill:#7c3aed; }
+        .apx-cal-light span.flatpickr-weekday { color:#6b6b80; }
+        .apx-cal-light .flatpickr-day { color:#33334a; }
+        .apx-cal-light .flatpickr-day:hover,.apx-cal-light .flatpickr-day:focus { background:#f3effe; border-color:transparent; color:#6d28d9; }
+        .apx-cal-light .flatpickr-day.today { border-color:#8b5cf6; color:#7c3aed; }
+        .apx-cal-light .flatpickr-day.selected,.apx-cal-light .flatpickr-day.selected:hover,.apx-cal-light .flatpickr-day.selected:focus { background:#7c3aed; border-color:#7c3aed; color:#fff; }
+        .apx-cal-light .flatpickr-day.flatpickr-disabled,.apx-cal-light .flatpickr-day.prevMonthDay,.apx-cal-light .flatpickr-day.nextMonthDay { color:#b9b9c9; }
     </style>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -442,17 +460,26 @@
         function initDatepickers(root) {
             (root || document).querySelectorAll('input[type="date"]:not(.flatpickr-input)').forEach(function (el) {
                 var val = el.value;
-                flatpickr(el, {
+                // data-calendar="light": calendário claro e data em dd/mm/aaaa; o valor enviado continua Y-m-d.
+                var light = el.dataset.calendar === 'light';
+                var picker = flatpickr(el, {
                     locale: 'pt',
                     dateFormat: 'Y-m-d',
                     defaultDate: val || null,
                     allowInput: true,
                     disableMobile: true,
+                    altInput: light,
+                    altFormat: 'd/m/Y',
                     onChange: function(dates, dateStr) {
                         el.dispatchEvent(new Event('input', { bubbles: true }));
                         el.dispatchEvent(new Event('change', { bubbles: true }));
                     }
                 });
+                if (light) {
+                    picker.calendarContainer.classList.add('apx-cal-light');
+                    picker.altInput.style.cssText = el.style.cssText;
+                    picker.altInput.setAttribute('aria-label', el.getAttribute('aria-label') || 'Data');
+                }
             });
         }
         initDatepickers();
