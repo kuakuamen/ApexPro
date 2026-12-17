@@ -44,14 +44,14 @@
         text-transform: uppercase;
         letter-spacing: 0.05em;
     }
-    .status-active    { background:rgba(16,185,129,0.15);  color:#6ee7b7; }
-    .status-expired   { background:rgba(249,115,22,0.15);  color:#fdba74; }
-    .status-inactive  { background:rgba(239,68,68,0.15);   color:#fca5a5; }
+    .status-active    { background:rgba(16,185,129,0.15);  color:#047857; }
+    .status-expired   { background:rgba(249,115,22,0.15);  color:#c2410c; }
+    .status-inactive  { background:rgba(239,68,68,0.15);   color:#b91c1c; }
 
     .filter-input {
-        background: rgba(9,9,13,0.6);
+        background: #ffffff;
         border: 1.5px solid rgba(139,92,246,0.2);
-        color: #e8eaed;
+        color: #0b0b12;
         border-radius: 10px;
         padding: 0.6rem 1rem;
         font-size: 0.9rem;
@@ -60,7 +60,7 @@
     }
     .filter-input:focus { border-color: #8b5cf6; }
     .filter-input::placeholder { color: #6b7280; }
-    .filter-input option { background: #0f172a; }
+    .filter-input option { background: #ffffff; }
 
     .stat-mini {
         background: rgba(139,92,246,0.06);
@@ -98,16 +98,16 @@
         transition: all 0.2s;
         text-decoration: none;
     }
-    .btn-icon-edit  { background:rgba(99,102,241,0.1); border-color:rgba(99,102,241,0.3); color:#a5b4fc; }
-    .btn-icon-edit:hover  { background:rgba(99,102,241,0.2); color:#a5b4fc; }
-    .btn-icon-del   { background:rgba(239,68,68,0.1); border-color:rgba(239,68,68,0.3); color:#fca5a5; }
-    .btn-icon-del:hover   { background:rgba(239,68,68,0.2); color:#fca5a5; }
+    .btn-icon-edit  { background:rgba(99,102,241,0.1); border-color:rgba(99,102,241,0.3); color:#4338ca; }
+    .btn-icon-edit:hover  { background:rgba(99,102,241,0.2); color:#4338ca; }
+    .btn-icon-del   { background:rgba(239,68,68,0.1); border-color:rgba(239,68,68,0.3); color:#b91c1c; }
+    .btn-icon-del:hover   { background:rgba(239,68,68,0.2); color:#b91c1c; }
 </style>
 
 {{-- Header --}}
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
     <div>
-        <h1 style="font-size:1.8rem;font-weight:800;color:#e8eaed;margin:0;">Personals</h1>
+        <h1 style="font-size:1.8rem;font-weight:800;color:#0b0b12;margin:0;">Personals</h1>
         <p style="color:#6b7280;margin:4px 0 0;font-size:0.9rem;">Gerencie os personal trainers da plataforma</p>
     </div>
     <a href="{{ route('admin.personals.create') }}" class="btn btn-primary" style="padding:0.6rem 1.25rem;font-weight:600;">
@@ -173,7 +173,7 @@
             {{-- Info --}}
             <div style="flex:1;min-width:0;">
                 <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <span style="font-weight:700;color:#e8eaed;font-size:0.95rem;">{{ $personal->name }}</span>
+                    <span style="font-weight:700;color:#0b0b12;font-size:0.95rem;">{{ $personal->name }}</span>
                     @if($isExpired)
                         <span class="status-badge status-expired">
                             <span style="width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block;"></span>
@@ -203,7 +203,7 @@
             <div style="min-width:130px;text-align:center;" class="d-none d-md-block">
                 @if($pSub)
                     <div style="font-size:0.78rem;color:#6b7280;">Vence em</div>
-                    <div style="font-size:0.85rem;font-weight:600;color:{{ $pSub->expires_at && $pSub->expires_at->isPast() ? '#fdba74' : '#e8eaed' }};">
+                    <div style="font-size:0.85rem;font-weight:600;color:{{ $pSub->expires_at && $pSub->expires_at->isPast() ? '#c2410c' : '#0b0b12' }};">
                         {{ $pSub->expires_at ? $pSub->expires_at->format('d/m/Y') : '—' }}
                     </div>
                 @else

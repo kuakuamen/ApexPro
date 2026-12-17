@@ -28,3 +28,10 @@ Artisan::command('affiliates:release', function () {
     $this->info(\App\Support\Affiliates::releaseDue() . ' comissão(ões) liberada(s).');
 })->purpose('Libera as comissões de afiliados que passaram do prazo de proteção contra estorno');
 Schedule::command('affiliates:release')->dailyAt('04:30');
+
+// Retrato diário de personais ativos e inativos (gráfico do dashboard do admin)
+Artisan::command('admin:snapshot-personals', function () {
+    $c = \App\Support\PersonalActivity::snapshot();
+    $this->info("Personais hoje: {$c['active']} ativos, {$c['inactive']} inativos, {$c['total']} no total.");
+})->purpose('Grava quantos personais estão ativos e inativos hoje');
+Schedule::command('admin:snapshot-personals')->dailyAt('23:50');

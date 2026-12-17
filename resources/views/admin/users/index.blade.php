@@ -50,10 +50,10 @@
         text-transform: uppercase;
         letter-spacing: 0.05em;
     }
-    .role-personal  { background:rgba(6,182,212,0.15);   color:#67e8f9; }
-    .role-aluno     { background:rgba(168,85,247,0.15);  color:#d8b4fe; }
-    .role-admin     { background:rgba(239,68,68,0.15);   color:#fca5a5; }
-    .role-nutri     { background:rgba(16,185,129,0.15);  color:#6ee7b7; }
+    .role-personal  { background:rgba(6,182,212,0.15);   color:#0e7490; }
+    .role-aluno     { background:rgba(168,85,247,0.15);  color:#7e22ce; }
+    .role-admin     { background:rgba(239,68,68,0.15);   color:#b91c1c; }
+    .role-nutri     { background:rgba(16,185,129,0.15);  color:#047857; }
 
     .sub-badge {
         display: inline-flex;
@@ -64,16 +64,16 @@
         padding: 3px 10px;
         border-radius: 100px;
     }
-    .sub-active    { background:rgba(16,185,129,0.15); color:#6ee7b7; }
-    .sub-pending   { background:rgba(234,179,8,0.15);  color:#fde047; }
-    .sub-suspended { background:rgba(239,68,68,0.15);  color:#fca5a5; }
-    .sub-overdue   { background:rgba(249,115,22,0.15); color:#fdba74; }
-    .sub-cancelled { background:rgba(107,114,128,0.15);color:#d1d5db; }
+    .sub-active    { background:rgba(16,185,129,0.15); color:#047857; }
+    .sub-pending   { background:rgba(234,179,8,0.15);  color:#a16207; }
+    .sub-suspended { background:rgba(239,68,68,0.15);  color:#b91c1c; }
+    .sub-overdue   { background:rgba(249,115,22,0.15); color:#c2410c; }
+    .sub-cancelled { background:rgba(107,114,128,0.15);color:#33334a; }
 
     .filter-input {
-        background: rgba(9,9,13,0.6);
+        background: #ffffff;
         border: 1.5px solid rgba(139,92,246,0.2);
-        color: #e8eaed;
+        color: #0b0b12;
         border-radius: 10px;
         padding: 0.6rem 1rem;
         font-size: 0.9rem;
@@ -82,7 +82,7 @@
     }
     .filter-input:focus { border-color: #8b5cf6; }
     .filter-input::placeholder { color: #6b7280; }
-    .filter-input option { background: #0f172a; }
+    .filter-input option { background: #ffffff; }
 
     .stat-mini {
         background: rgba(139,92,246,0.06);
@@ -116,7 +116,7 @@
 {{-- Header --}}
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
     <div>
-        <h1 style="font-size:1.8rem;font-weight:800;color:#e8eaed;margin:0;">Gestão de Usuários</h1>
+        <h1 style="font-size:1.8rem;font-weight:800;color:#0b0b12;margin:0;">Gestão de Usuários</h1>
         <p style="color:#6b7280;margin:4px 0 0;font-size:0.9rem;">Gerencie todos os usuários da plataforma</p>
     </div>
 </div>
@@ -151,6 +151,7 @@
                         <option value="admin"    {{ request('role')==='admin'    ? 'selected':'' }}>Admin</option>
                         <option value="personal" {{ request('role')==='personal' ? 'selected':'' }}>Personal</option>
                         <option value="nutri"    {{ request('role')==='nutri'    ? 'selected':'' }}>Nutricionista</option>
+                        <option value="affiliate" {{ request('role')==='affiliate' ? 'selected':'' }}>Afiliado</option>
                         <option value="aluno"    {{ request('role')==='aluno'    ? 'selected':'' }}>Aluno</option>
                     </select>
                 </div>
@@ -175,105 +176,57 @@
     </div>
 </div>
 
-{{-- Lista de usuários --}}
-<div style="display:flex;flex-direction:column;gap:0.75rem;">
-    @forelse ($users as $user)
-        @php
-            $initial    = strtoupper(substr($user->name, 0, 1));
-            $avatarClass = match($user->role) {
-                'personal' => 'avatar-personal',
-                'aluno'    => 'avatar-aluno',
-                'admin'    => 'avatar-admin',
-                'nutri'    => 'avatar-nutri',
-                default    => 'avatar-personal',
-            };
-            $roleClass = match($user->role) {
-                'personal' => 'role-personal',
-                'aluno'    => 'role-aluno',
-                'admin'    => 'role-admin',
-                'nutri'    => 'role-nutri',
-                default    => 'role-personal',
-            };
-            $roleLabel = match($user->role) {
-                'personal' => 'Personal',
-                'aluno'    => 'Aluno',
-                'admin'    => 'Admin',
-                'nutri'    => 'Nutricionista',
-                default    => $user->role,
-            };
-            $sub = $user->professionalSubscription ?? null;
-        @endphp
-        <div class="user-card">
-            {{-- Avatar --}}
-            <div class="user-avatar {{ $avatarClass }}">{{ $initial }}</div>
-
-            {{-- Info principal --}}
-            <div style="flex:1;min-width:0;">
-                <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <span style="font-weight:700;color:#e8eaed;font-size:0.95rem;">{{ $user->name }}</span>
-                    <span class="role-badge {{ $roleClass }}">{{ $roleLabel }}</span>
-                    @if(!$user->is_active)
-                        <span style="font-size:0.72rem;background:rgba(239,68,68,0.12);color:#fca5a5;padding:2px 8px;border-radius:100px;font-weight:600;">Inativo</span>
-                    @endif
-                </div>
-                <div style="color:#6b7280;font-size:0.85rem;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ $user->email }}</div>
-            </div>
-
-            {{-- Assinatura (só personals) --}}
-            <div style="min-width:140px;text-align:center;" class="d-none d-md-block">
-                @if($user->role === 'personal' && $sub)
-                    @php
-                        $subExpired = $sub->expires_at && $sub->expires_at->isPast();
-                        $subClass = match(true) {
-                            $subExpired && $sub->status === 'active' => 'sub-overdue',
-                            $sub->status === 'active'    => 'sub-active',
-                            $sub->status === 'pending'   => 'sub-pending',
-                            $sub->status === 'suspended' => 'sub-suspended',
-                            $sub->status === 'overdue'   => 'sub-overdue',
-                            default                      => 'sub-cancelled',
-                        };
-                        $subLabel = match(true) {
-                            $subExpired && $sub->status === 'active' => 'Vencida',
-                            $sub->status === 'active'    => 'Ativa',
-                            $sub->status === 'pending'   => 'Pendente',
-                            $sub->status === 'suspended' => 'Suspensa',
-                            $sub->status === 'overdue'   => 'Vencida',
-                            $sub->status === 'cancelled' => 'Cancelada',
-                            default                      => $sub->status,
-                        };
-                    @endphp
-                    <span class="sub-badge {{ $subClass }}">
-                        <span style="width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block;"></span>
-                        {{ $subLabel }}
-                    </span>
-                    <div style="font-size:0.78rem;color:#6b7280;margin-top:4px;">{{ $sub->plan_name ?? '' }}</div>
-                @elseif($user->role === 'personal')
-                    <span style="font-size:0.8rem;color:#6b7280;">Sem assinatura</span>
-                @else
-                    <span style="color:#4b5563;font-size:0.85rem;">—</span>
-                @endif
-            </div>
-
-            {{-- Data --}}
-            <div style="min-width:90px;text-align:right;color:#6b7280;font-size:0.82rem;" class="d-none d-lg-block">
-                {{ $user->created_at->format('d/m/Y') }}
-            </div>
-
-            {{-- Ação --}}
-            <a href="{{ route('admin.users.show', $user->id) }}" class="btn-detail">
-                <i class="fas fa-eye me-1"></i> Detalhes
-            </a>
+{{-- Lista em dois grupos recolhíveis: Usuários (equipe e clientes do Apex) e Alunos --}}
+<style>
+    .ug { margin-bottom: 1rem; border: 1px solid #ececf3; border-radius: 16px; background: #fff; overflow: hidden; }
+    .ug > summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 1rem 1.25rem; cursor: pointer; user-select: none; }
+    .ug > summary::-webkit-details-marker { display: none; }
+    .ug > summary:hover { background: #fafafd; }
+    .ug-chev { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: #7c3aed; background: rgba(139,92,246,.1); transition: transform .2s; }
+    .ug[open] .ug-chev { transform: rotate(90deg); }
+    .ug-title { font-size: 1.05rem; font-weight: 700; color: #0b0b12; }
+    .ug-sub { font-size: .82rem; color: #6b6b80; }
+    .ug-count { margin-left: auto; font-size: .82rem; font-weight: 600; color: #4338ca; background: rgba(99,102,241,.1); border-radius: 99px; padding: 3px 11px; font-variant-numeric: tabular-nums; }
+    .ug-body { display: flex; flex-direction: column; gap: .75rem; padding: 0 1rem 1rem; }
+    .ug-empty { text-align: center; padding: 2rem 1rem; color: #6b7280; font-size: .92rem; }
+</style>
+@foreach ([
+    ['team', 'Usuários', 'Admins, personais e afiliados', $team, 'fa-user-tie'],
+    ['students', 'Alunos', 'Alunos dos personais', $students, 'fa-user-graduate'],
+] as [$key, $title, $sub, $list, $icon])
+    <details class="ug" data-key="{{ $key }}" {{ $key === 'team' ? 'open' : '' }}>
+        <summary>
+            <span class="ug-chev"><i class="fas fa-chevron-right"></i></span>
+            <span><span class="ug-title"><i class="fas {{ $icon }} me-1" style="color:#7c3aed"></i> {{ $title }}</span><br><span class="ug-sub">{{ $sub }}</span></span>
+            <span class="ug-count">{{ $list->total() }}</span>
+        </summary>
+        <div class="ug-body">
+            @forelse ($list as $user)
+                @include('admin.users._row', ['user' => $user])
+            @empty
+                <div class="ug-empty">Nenhum {{ $key === 'team' ? 'usuário' : 'aluno' }} encontrado.</div>
+            @endforelse
+            @if ($list->hasPages())
+                <div>{{ $list->links() }}</div>
+            @endif
         </div>
-    @empty
-        <div style="text-align:center;padding:4rem 2rem;background:rgba(139,92,246,0.03);border:1px dashed rgba(139,92,246,0.15);border-radius:16px;">
-            <i class="fas fa-users" style="font-size:2.5rem;color:rgba(139,92,246,0.2);margin-bottom:1rem;display:block;"></i>
-            <p style="color:#6b7280;margin:0;font-size:0.95rem;">Nenhum usuário encontrado.</p>
-        </div>
-    @endforelse
-</div>
-
-@if ($users->hasPages())
-    <div style="margin-top:1.5rem;">{{ $users->links() }}</div>
-@endif
-
+    </details>
+@endforeach
+<script>
+(function () {
+    const KEY = 'apx-admin-users-open';
+    let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+    const busca = {{ request()->filled('search') ? 'true' : 'false' }};
+    document.querySelectorAll('details.ug').forEach(d => {
+        const k = d.dataset.key;
+        if (busca) { d.open = d.querySelector('.ug-count').textContent.trim() !== '0'; }
+        else if (saved && k in saved) { d.open = !!saved[k]; }
+        if (new URLSearchParams(location.search).has(k === 'team' ? 'pu' : 'pa')) d.open = true;
+        d.addEventListener('toggle', () => {
+            const st = {}; document.querySelectorAll('details.ug').forEach(x => st[x.dataset.key] = x.open);
+            try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+        });
+    });
+})();
+</script>
 @endsection

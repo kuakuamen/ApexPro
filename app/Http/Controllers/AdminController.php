@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PersonalActivity;
+
 use App\Models\User;
 use App\Models\Assessment;
 use App\Models\WorkoutPlan;
@@ -48,7 +50,7 @@ class AdminController extends Controller
         $paid = \App\Models\SubscriptionTransaction::where('status', 'approved')
             ->whereNull('refunded_at')
             ->get(['amount', 'paid_at', 'created_at']);
-        $personals = User::where('role', 'personal')->get(['created_at']);
+        $personals = User::where('role', 'personal')->with(['professionalSubscription', 'affiliate'])->get();
 
         $since = \Illuminate\Support\Carbon::parse(config('admin_panel.revenue_since', '2026-12-17'))->startOfDay();
         $paid = $paid->filter(fn ($t) => ($t->paid_at ?? $t->created_at)?->gte($since));
@@ -72,12 +74,15 @@ class AdminController extends Controller
         }
 
         $names = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-        $labels = $revenue = $count = [];
+        $labels = $revenue = $active = $inactive = [];
         for ($m = $start->copy(); $m->lte($end); $m->addMonth()) {
             $labels[] = $names[$m->month - 1] . '/' . $m->format('y');
             $revenue[] = round($revenueByMonth[$m->format('Y-m')] ?? 0, 2);
-            $limit = $m->copy()->endOfMonth();
-            $count[] = $personals->filter(fn ($p) => $p->created_at && $p->created_at->lte($limit))->count();
+            // Mês atual: situação de agora. Meses passados: retrato gravado, ou reconstrução pela assinatura.
+            $c = $m->equalTo($end) ? PersonalActivity::now()
+                : (PersonalActivity::snapshotForMonth($m) ?? PersonalActivity::at($m->copy()->endOfMonth(), $personals));
+            $active[] = $c['active'];
+            $inactive[] = $c['inactive'];
         }
 
         $thisMonth = $revenueByMonth[$end->format('Y-m')] ?? 0;
@@ -87,7 +92,8 @@ class AdminController extends Controller
             'since' => $since->format('d/m/Y'),
             'labels' => $labels,
             'revenue' => $revenue,
-            'personals' => $count,
+            'active' => $active,
+            'inactive' => $inactive,
             'month_revenue' => round($thisMonth, 2),
             'last_month_revenue' => round($lastMonth, 2),
             'month_change' => $lastMonth > 0 ? (int) round(($thisMonth - $lastMonth) / $lastMonth * 100) : null,
@@ -351,9 +357,13 @@ class AdminController extends Controller
             });
         }
 
-        $users = $query->with(['professionalSubscription'])->paginate(20);
+        // Dois grupos na tela: equipe/clientes do Apex (admin, personal, afiliado, nutri) e alunos.
+        $team = (clone $query)->where('role', '!=', 'aluno')->with(['professionalSubscription'])->latest()
+            ->paginate(20, ['*'], 'pu')->withQueryString();
+        $students = (clone $query)->where('role', 'aluno')->latest()
+            ->paginate(20, ['*'], 'pa')->withQueryString();
 
-        return view('admin.users.index', compact('users'));
+        return view('admin.users.index', compact('team', 'students'));
     }
 
     /**
@@ -628,7 +638,8 @@ class AdminController extends Controller
      */
     public function plansIndex()
     {
-        $plans = PlanConfig::all();
+        // Só os planos atuais (Mensal e Anual). Os antigos (Starter, Pro, Elite) ficam no banco, inativos, porque assinaturas antigas apontam para eles.
+        $plans = PlanConfig::whereIn('plan_id', array_keys(\App\Support\ApexPlans::defaults()))->get();
         return view('admin.plans.index', compact('plans'));
     }
 
@@ -683,7 +694,7 @@ class AdminController extends Controller
 
     public function plansToggle($planId)
     {
-        $plan = PlanConfig::where('plan_id', $planId)->firstOrFail();
+        $plan = PlanConfig::where('plan_id', $planId)->whereIn('plan_id', array_keys(\App\Support\ApexPlans::defaults()))->firstOrFail(); // planos antigos não voltam à venda
         $plan->update(['is_active' => !$plan->is_active]);
         return redirect()->route('admin.plans.index')->with('success', 'Status do plano atualizado!');
     }

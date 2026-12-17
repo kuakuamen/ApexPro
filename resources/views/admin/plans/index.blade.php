@@ -42,7 +42,7 @@
         font-size: 1.4rem;
         font-weight: 800;
         letter-spacing: -0.5px;
-        color: #e8eaed;
+        color: #0b0b12;
     }
     .plan-price-block {
         text-align: right;
@@ -56,7 +56,7 @@
     .plan-price-original {
         font-size: 1rem;
         font-weight: 600;
-        color: #9ca3af;
+        color: #6b6b80;
         text-decoration: line-through;
         margin-right: 0.3rem;
     }
@@ -84,7 +84,7 @@
         align-items: center;
         gap: 0.5rem;
         font-size: 0.9rem;
-        color: #9ca3af;
+        color: #6b6b80;
     }
     .plan-meta-item i {
         color: #8b5cf6;
@@ -100,7 +100,7 @@
     }
     .features-list li {
         font-size: 0.88rem;
-        color: #b0b8c1;
+        color: #5b5b70;
         display: flex;
         align-items: flex-start;
         gap: 0.5rem;
@@ -145,7 +145,7 @@
     .btn-plan-discount {
         background: rgba(249,115,22,0.12);
         border: 1px solid rgba(249,115,22,0.3);
-        color: #fb923c;
+        color: #ea580c;
         padding: 0.5rem 1rem;
         border-radius: 8px;
         font-size: 0.88rem;
@@ -162,7 +162,7 @@
     .btn-plan-remove-discount {
         background: rgba(239,68,68,0.1);
         border: 1px solid rgba(239,68,68,0.25);
-        color: #f87171;
+        color: #dc2626;
         padding: 0.5rem 1rem;
         border-radius: 8px;
         font-size: 0.88rem;
@@ -179,7 +179,7 @@
     .btn-plan-toggle {
         background: rgba(107,114,128,0.12);
         border: 1px solid rgba(107,114,128,0.25);
-        color: #9ca3af;
+        color: #6b6b80;
         padding: 0.5rem 1rem;
         border-radius: 8px;
         font-size: 0.88rem;
@@ -192,12 +192,12 @@
     }
     .btn-plan-toggle:hover {
         background: rgba(107,114,128,0.22);
-        color: #e8eaed;
+        color: #0b0b12;
     }
     .btn-plan-toggle.active-plan {
         background: rgba(239,68,68,0.1);
         border-color: rgba(239,68,68,0.25);
-        color: #f87171;
+        color: #dc2626;
     }
     .btn-plan-toggle.active-plan:hover {
         background: rgba(239,68,68,0.2);
@@ -215,18 +215,18 @@
     }
     .status-badge.active {
         background: rgba(139,92,246,0.15);
-        color: #6ee7b7;
+        color: #047857;
     }
     .status-badge.inactive {
         background: rgba(107,114,128,0.15);
-        color: #9ca3af;
+        color: #6b6b80;
     }
     /* Modal */
     .modal-dark .modal-content {
-        background: linear-gradient(135deg, #111118 0%, #09090d 100%);
+        background: linear-gradient(135deg, #ffffff 0%, #ffffff 100%);
         border: 1.5px solid rgba(139,92,246,0.25);
         border-radius: 16px;
-        color: #e8eaed;
+        color: #0b0b12;
     }
     .modal-dark .modal-header {
         border-bottom: 1px solid rgba(139,92,246,0.15);
@@ -249,24 +249,24 @@
     }
     .form-dark .form-label {
         font-weight: 600;
-        color: #b0b8c1;
+        color: #5b5b70;
         font-size: 0.9rem;
         margin-bottom: 0.4rem;
     }
     .form-dark .form-control {
-        background: rgba(255,255,255,0.06);
+        background: rgba(17,17,34,0.06);
         border: 1.5px solid rgba(139,92,246,0.2);
         border-radius: 10px;
-        color: #e8eaed;
+        color: #0b0b12;
         padding: 0.75rem 1rem;
         font-size: 0.95rem;
         transition: border-color 0.2s;
     }
     .form-dark .form-control:focus {
-        background: rgba(255,255,255,0.09);
+        background: rgba(17,17,34,0.09);
         border-color: #8b5cf6;
         box-shadow: 0 0 0 3px rgba(139,92,246,0.12);
-        color: #e8eaed;
+        color: #0b0b12;
         outline: none;
     }
     .discount-expiry-note {
@@ -281,7 +281,7 @@
         background: rgba(249,115,22,0.12);
         border: 1px solid rgba(249,115,22,0.25);
         border-radius: 20px;
-        color: #fb923c;
+        color: #ea580c;
         font-size: 0.8rem;
         font-weight: 700;
         padding: 0.2rem 0.6rem;
@@ -290,14 +290,14 @@
 </style>
 
 @if (session('info'))
-    <div class="alert" style="background:rgba(6,182,212,0.12);border-left:4px solid #06b6d4;color:#67e8f9;">
+    <div class="alert" style="background:rgba(6,182,212,0.12);border-left:4px solid #06b6d4;color:#0e7490;">
         <i class="fas fa-info-circle"></i> {{ session('info') }}
     </div>
 @endif
 
 <div class="d-flex align-items-center justify-content-between mb-4">
     <div>
-        <p style="color:#9ca3af;margin:0;font-size:0.95rem;">Configure preços, descontos e status dos planos de assinatura.</p>
+        <p style="color:#6b6b80;margin:0;font-size:0.95rem;">Configure preços, descontos e status dos planos de assinatura.</p>
     </div>
 </div>
 
@@ -325,15 +325,15 @@
                             <span class="discount-badge">-{{ $plan->discount_percent }}%</span>
                         </div>
                         @if($plan->discount_expires_at)
-                            <div style="font-size:0.75rem;color:#9ca3af;text-align:right;margin-top:0.2rem;">
+                            <div style="font-size:0.75rem;color:#6b6b80;text-align:right;margin-top:0.2rem;">
                                 até {{ $plan->discount_expires_at->format('d/m/Y') }}
                             </div>
                         @else
-                            <div style="font-size:0.75rem;color:#fb923c;text-align:right;margin-top:0.2rem;">Sem validade</div>
+                            <div style="font-size:0.75rem;color:#ea580c;text-align:right;margin-top:0.2rem;">Sem validade</div>
                         @endif
                     @else
                         <span class="plan-price">R$ {{ number_format($plan->price, 2, ',', '.') }}</span>
-                        <div style="font-size:0.78rem;color:#9ca3af;text-align:right;">/mês</div>
+                        <div style="font-size:0.78rem;color:#6b6b80;text-align:right;">{{ $plan->plan_id === 'plan_anual' ? '/ano' : '/mês' }}</div>
                     @endif
                 </div>
             </div>
@@ -343,7 +343,7 @@
                 <div class="plan-meta">
                     <div class="plan-meta-item">
                         <i class="fas fa-users"></i>
-                        <span>Até {{ $plan->max_students }} alunos</span>
+                        <span>{{ (int) $plan->max_students === 0 ? 'Alunos ilimitados' : 'Até ' . $plan->max_students . ' alunos' }}</span>
                     </div>
                     <div class="plan-meta-item">
                         <i class="fas fa-list-check"></i>

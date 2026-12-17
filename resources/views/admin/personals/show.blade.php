@@ -5,7 +5,7 @@
 @section('admin-content')
 <style>
     .info-label { font-size:0.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.06em;font-weight:700;margin-bottom:4px; }
-    .info-value { font-size:0.95rem;color:#e8eaed;font-weight:500; }
+    .info-value { font-size:0.95rem;color:#0b0b12;font-weight:500; }
     .section-card {
         background: rgba(139,92,246,0.03);
         border: 1px solid rgba(139,92,246,0.12);
@@ -23,11 +23,11 @@
         font-size:0.82rem;font-weight:700;padding:5px 14px;border-radius:100px;
         text-transform:uppercase;letter-spacing:0.05em;
     }
-    .pill-active   { background:rgba(16,185,129,0.15);color:#6ee7b7; }
-    .pill-inactive { background:rgba(239,68,68,0.15);color:#fca5a5; }
-    .pill-expired  { background:rgba(249,115,22,0.15);color:#fdba74; }
-    .pill-pending  { background:rgba(234,179,8,0.15);color:#fde047; }
-    .pill-suspended{ background:rgba(107,114,128,0.15);color:#d1d5db; }
+    .pill-active   { background:rgba(16,185,129,0.15);color:#047857; }
+    .pill-inactive { background:rgba(239,68,68,0.15);color:#b91c1c; }
+    .pill-expired  { background:rgba(249,115,22,0.15);color:#c2410c; }
+    .pill-pending  { background:rgba(234,179,8,0.15);color:#a16207; }
+    .pill-suspended{ background:rgba(107,114,128,0.15);color:#33334a; }
 
     .sub-stat {
         background:rgba(139,92,246,0.06);border:1px solid rgba(139,92,246,0.12);
@@ -41,14 +41,14 @@
         padding:0.5rem 1.1rem;border-radius:10px;font-size:0.85rem;font-weight:600;
         border:1px solid;transition:all 0.2s;cursor:pointer;text-decoration:none;
     }
-    .btn-toggle-on  { background:rgba(234,179,8,0.1);border-color:rgba(234,179,8,0.3);color:#fde047; }
-    .btn-toggle-on:hover  { background:rgba(234,179,8,0.2);color:#fde047; }
-    .btn-toggle-off { background:rgba(16,185,129,0.1);border-color:rgba(16,185,129,0.3);color:#6ee7b7; }
-    .btn-toggle-off:hover { background:rgba(16,185,129,0.2);color:#6ee7b7; }
+    .btn-toggle-on  { background:rgba(234,179,8,0.1);border-color:rgba(234,179,8,0.3);color:#a16207; }
+    .btn-toggle-on:hover  { background:rgba(234,179,8,0.2);color:#a16207; }
+    .btn-toggle-off { background:rgba(16,185,129,0.1);border-color:rgba(16,185,129,0.3);color:#047857; }
+    .btn-toggle-off:hover { background:rgba(16,185,129,0.2);color:#047857; }
 
     .extend-input {
-        background:rgba(9,9,13,0.6);border:1.5px solid rgba(139,92,246,0.2);
-        color:#e8eaed;border-radius:8px;padding:0.5rem 0.85rem;font-size:0.9rem;
+        background:#ffffff;border:1.5px solid rgba(139,92,246,0.2);
+        color:#0b0b12;border-radius:8px;padding:0.5rem 0.85rem;font-size:0.9rem;
         outline:none;transition:border-color 0.2s;width:90px;
     }
     .extend-input:focus { border-color:#8b5cf6; }
@@ -61,7 +61,7 @@
             {{ strtoupper(substr($user->name, 0, 1)) }}
         </div>
         <div>
-            <h1 style="font-size:1.6rem;font-weight:800;color:#e8eaed;margin:0;">{{ $user->name }}</h1>
+            <h1 style="font-size:1.6rem;font-weight:800;color:#0b0b12;margin:0;">{{ $user->name }}</h1>
             <p style="color:#6b7280;margin:2px 0 0;font-size:0.88rem;">{{ $user->email }}</p>
         </div>
     </div>
@@ -192,7 +192,7 @@
                     @csrf
                     @method('PATCH')
                     <input type="number" name="days" class="extend-input" placeholder="Dias" min="1" max="365" required>
-                    <button type="submit" class="btn-action" style="background:rgba(99,102,241,0.1);border-color:rgba(99,102,241,0.3);color:#a5b4fc;">
+                    <button type="submit" class="btn-action" style="background:rgba(99,102,241,0.1);border-color:rgba(99,102,241,0.3);color:#4338ca;">
                         <i class="fas fa-calendar-plus"></i> Estender acesso
                     </button>
                 </form>
@@ -237,7 +237,7 @@
                 @csrf
                 @method('PUT')
                 <textarea name="admin_notes" rows="3"
-                    style="width:100%;background:rgba(9,9,13,0.6);border:1.5px solid rgba(139,92,246,0.2);color:#e8eaed;border-radius:10px;padding:0.75rem 1rem;font-size:0.9rem;outline:none;resize:vertical;transition:border-color 0.2s;"
+                    style="width:100%;background:#ffffff;border:1.5px solid rgba(139,92,246,0.2);color:#0b0b12;border-radius:10px;padding:0.75rem 1rem;font-size:0.9rem;outline:none;resize:vertical;transition:border-color 0.2s;"
                     onfocus="this.style.borderColor='#8b5cf6'" onblur="this.style.borderColor='rgba(139,92,246,0.2)'"
                     placeholder="Observações internas...">{{ $user->admin_notes }}</textarea>
                 <button type="submit" class="btn btn-primary mt-3" style="font-size:0.88rem;padding:0.5rem 1.1rem;">
@@ -277,13 +277,13 @@
 
         {{-- Ações Perigosas --}}
         <div class="section-card" style="border-color:rgba(239,68,68,0.2);background:rgba(239,68,68,0.02);">
-            <div class="section-title" style="color:#f87171;border-color:rgba(239,68,68,0.15);"><i class="fas fa-exclamation-triangle me-2"></i>Ações Perigosas</div>
+            <div class="section-title" style="color:#dc2626;border-color:rgba(239,68,68,0.15);"><i class="fas fa-exclamation-triangle me-2"></i>Ações Perigosas</div>
             <form method="POST" action="{{ route('admin.personals.delete', $user->id) }}"
                   onsubmit="return confirm('ATENÇÃO: Deletar {{ addslashes($user->name) }} e todos seus dados? Esta ação é irreversível!')">
                 @csrf
                 @method('DELETE')
                 <button type="submit"
-                    style="width:100%;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:#fca5a5;padding:0.6rem 1rem;border-radius:10px;font-size:0.88rem;font-weight:600;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:6px;"
+                    style="width:100%;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:#b91c1c;padding:0.6rem 1rem;border-radius:10px;font-size:0.88rem;font-weight:600;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:6px;"
                     onmouseover="this.style.background='rgba(239,68,68,0.2)'" onmouseout="this.style.background='rgba(239,68,68,0.1)'">
                     <i class="fas fa-trash"></i> Deletar Personal
                 </button>

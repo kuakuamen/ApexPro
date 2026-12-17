@@ -14,7 +14,7 @@
 
 <form method="GET" class="afa-filter">
     <div>
-        <label style="font-size:.75rem;color:#9ca3af;display:block;">Situação</label>
+        <label style="font-size:.75rem;color:#6b6b80;display:block;">Situação</label>
         <select name="status">
             <option value="">Todas</option>
             @foreach(\App\Models\AffiliateCommission::STATUSES as $k => $label)
@@ -23,7 +23,7 @@
         </select>
     </div>
     <div>
-        <label style="font-size:.75rem;color:#9ca3af;display:block;">Afiliado</label>
+        <label style="font-size:.75rem;color:#6b6b80;display:block;">Afiliado</label>
         <select name="affiliate">
             <option value="">Todos</option>
             @foreach($affiliates as $a)
@@ -59,7 +59,7 @@
                         <td>{{ $brl($c->payment_value) }}</td>
                         <td><b>{{ $brl($c->amount) }}</b><br><small>{{ rtrim(rtrim(number_format($c->commission_percent, 2, ',', ''), '0'), ',') }}%</small></td>
                         <td><span class="afa-pill {{ $c->status }}">{{ $c->statusLabel() }}</span>
-                            @if($c->cancel_reason)<br><small style="color:#fca5a5;">{{ $c->cancel_reason }}</small>@endif</td>
+                            @if($c->cancel_reason)<br><small style="color:#b91c1c;">{{ $c->cancel_reason }}</small>@endif</td>
                         <td><small>Pago pelo cliente: {{ $c->payment_confirmed_at?->format('d/m/Y') }}<br>
                             @if($c->status === 'a_liberar')Libera em {{ $c->release_at?->format('d/m/Y') }}
                             @elseif($c->status === 'pago')Repassado em {{ $c->paid_at?->format('d/m/Y') }}
@@ -67,14 +67,14 @@
                             @else Liberada em {{ $c->released_at?->format('d/m/Y') }}@endif</small></td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" style="text-align:center;color:#9ca3af;padding:1.4rem;">Nenhuma comissão com esse filtro.</td></tr>
+                    <tr><td colspan="7" style="text-align:center;color:#6b6b80;padding:1.4rem;">Nenhuma comissão com esse filtro.</td></tr>
                 @endforelse
             </tbody>
         </table>
     </div>
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px;">
         <button class="afa-btn" type="submit" onclick="return confirm('Marcar as comissões escolhidas como pagas? Faça o Pix para o afiliado antes.');">Marcar escolhidas como pagas</button>
-        <small style="color:#9ca3af;">O repasse ainda é manual: faça o Pix e depois marque aqui.</small>
+        <small style="color:#6b6b80;">O repasse ainda é manual: faça o Pix e depois marque aqui.</small>
     </div>
 </form>
 <div style="margin-top:1rem;">{{ $commissions->links() }}</div>

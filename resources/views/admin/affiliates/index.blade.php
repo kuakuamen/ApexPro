@@ -79,6 +79,6 @@
         </form>
     </div>
 @empty
-    <div class="afa-card" style="text-align:center;color:#9ca3af;">Nenhum afiliado ainda. Os personais entram pela aba "Afiliados" do Apex.</div>
+    <div class="afa-card" style="text-align:center;color:#6b6b80;">Nenhum afiliado ainda. Os personais entram pela aba "Afiliados" do Apex.</div>
 @endforelse
 @endsection

@@ -41,7 +41,7 @@
     }
     .form-label {
         font-weight: 600;
-        color: #b0b8c1;
+        color: #5b5b70;
         font-size: 0.9rem;
         margin-bottom: 0.45rem;
         display: block;
@@ -52,20 +52,20 @@
         font-size: 0.82rem;
     }
     .form-control {
-        background: rgba(255,255,255,0.06);
+        background: rgba(17,17,34,0.06);
         border: 1.5px solid rgba(139,92,246,0.2);
         border-radius: 10px;
-        color: #e8eaed;
+        color: #0b0b12;
         padding: 0.8rem 1rem;
         font-size: 0.95rem;
         width: 100%;
         transition: border-color 0.2s, box-shadow 0.2s;
     }
     .form-control:focus {
-        background: rgba(255,255,255,0.09);
+        background: rgba(17,17,34,0.09);
         border-color: #8b5cf6;
         box-shadow: 0 0 0 3px rgba(139,92,246,0.12);
-        color: #e8eaed;
+        color: #0b0b12;
         outline: none;
     }
     .form-control::placeholder {
@@ -132,7 +132,7 @@
     .btn-cancel {
         background: rgba(107,114,128,0.12);
         border: 1px solid rgba(107,114,128,0.25);
-        color: #9ca3af;
+        color: #6b6b80;
         border-radius: 10px;
         padding: 0.75rem 1.5rem;
         font-size: 0.95rem;
@@ -145,7 +145,7 @@
     }
     .btn-cancel:hover {
         background: rgba(107,114,128,0.2);
-        color: #e8eaed;
+        color: #0b0b12;
     }
     .plan-id-chip {
         display: inline-flex;
@@ -196,7 +196,7 @@
                 <input type="text" name="name" class="form-control"
                     value="{{ old('name', $plan->name) }}"
                     placeholder="Ex: Starter" required maxlength="100">
-                @error('name') <div class="form-hint" style="color:#f87171;">{{ $message }}</div> @enderror
+                @error('name') <div class="form-hint" style="color:#dc2626;">{{ $message }}</div> @enderror
             </div>
 
             <div class="row-2col">
@@ -208,7 +208,7 @@
                             value="{{ old('price', $plan->price) }}"
                             step="0.01" min="0" required>
                     </div>
-                    @error('price') <div class="form-hint" style="color:#f87171;">{{ $message }}</div> @enderror
+                    @error('price') <div class="form-hint" style="color:#dc2626;">{{ $message }}</div> @enderror
                 </div>
 
                 <div class="form-group">
@@ -216,7 +216,7 @@
                     <input type="number" name="max_students" class="form-control"
                         value="{{ old('max_students', $plan->max_students) }}"
                         min="1" required>
-                    @error('max_students') <div class="form-hint" style="color:#f87171;">{{ $message }}</div> @enderror
+                    @error('max_students') <div class="form-hint" style="color:#dc2626;">{{ $message }}</div> @enderror
                 </div>
             </div>
 
@@ -231,7 +231,7 @@
                     <i class="fas fa-info-circle" style="color:#8b5cf6;"></i>
                     Cada linha vira um item da lista de funcionalidades exibida para o usuário.
                 </div>
-                @error('features') <div class="form-hint" style="color:#f87171;">{{ $message }}</div> @enderror
+                @error('features') <div class="form-hint" style="color:#dc2626;">{{ $message }}</div> @enderror
             </div>
 
         </div>
