@@ -56,6 +56,7 @@ class AdminDashboardGrowthTest extends TestCase
         $this->assertEquals([0, 97, 184.3], $g['revenue']);
         $this->assertSame([1, 0, 1], $g['active']);   // a venceu em 20/11; b ativo agora
         $this->assertSame([0, 1, 1], $g['inactive']);
+        $this->assertSame(['active' => 1, 'inactive' => 1, 'total' => 2], $g['now']);
         $this->assertSame(90, $g['month_change']);
         $this->assertSame(1, $g['new_personals']);
     }

@@ -92,6 +92,7 @@ class AdminController extends Controller
             'since' => $since->format('d/m/Y'),
             'labels' => $labels,
             'revenue' => $revenue,
+            'now' => PersonalActivity::now(),
             'active' => $active,
             'inactive' => $inactive,
             'month_revenue' => round($thisMonth, 2),

@@ -82,8 +82,8 @@
     <div class="ad-kpi">
         <i class="ic fas fa-dumbbell"></i>
         <small>Personais ativos</small>
-        <b>{{ $stats['active_personals'] }}</b>
-        <span>de {{ $stats['total_personals'] }} cadastrados · {{ $stats['inactive_personals'] }} inativos</span>
+        <b>{{ $growth['now']['active'] }}</b>
+        <span>de {{ $growth['now']['total'] }} cadastrados · {{ $growth['now']['inactive'] }} inativos</span>
     </div>
     <div class="ad-kpi">
         <i class="ic fas fa-user-plus"></i>
