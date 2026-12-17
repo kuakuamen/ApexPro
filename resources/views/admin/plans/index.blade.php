@@ -26,9 +26,9 @@
         padding: 1.6rem 1.8rem 1.2rem;
         border-bottom: 1px solid rgba(139,92,246,0.12);
         display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: .6rem;
     }
     .plan-color-dot {
         width: 14px;
@@ -45,10 +45,13 @@
         color: #0b0b12;
     }
     .plan-price-block {
-        text-align: right;
+        text-align: left;
+        display: flex; align-items: baseline; flex-wrap: wrap; gap: .1rem .5rem;
     }
+    .plan-price-block > div { text-align: left !important; }
+    .plan-price-block .justify-content-end { justify-content: flex-start !important; }
     .plan-price {
-        font-size: 2rem;
+        font-size: clamp(1.6rem, 2.2vw, 2rem); font-variant-numeric: tabular-nums; white-space: nowrap;
         font-weight: 800;
         letter-spacing: -1px;
         color: #8b5cf6;
@@ -303,7 +306,7 @@
 
 <div class="row g-4">
     @forelse($plans as $plan)
-    <div class="col-lg-4 col-md-6">
+    <div class="col-xl-5 col-lg-6">
         <div class="plan-card {{ !$plan->is_active ? 'inactive' : '' }}">
             <!-- Header -->
             <div class="plan-card-header">
@@ -333,7 +336,7 @@
                         @endif
                     @else
                         <span class="plan-price">R$ {{ number_format($plan->price, 2, ',', '.') }}</span>
-                        <div style="font-size:0.78rem;color:#6b6b80;text-align:right;">{{ $plan->plan_id === 'plan_anual' ? '/ano' : '/mês' }}</div>
+                        <div style="font-size:0.9rem;color:#6b6b80;">{{ $plan->plan_id === 'plan_anual' ? '/ano' : '/mês' }}</div>
                     @endif
                 </div>
             </div>
