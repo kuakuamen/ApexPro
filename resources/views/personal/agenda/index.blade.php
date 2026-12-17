@@ -282,7 +282,7 @@
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
                     <div>
                         <label style="{{ $label }}">Data</label>
-                        <input type="date" name="date" data-calendar="light" value="{{ old('date', now()->format('Y-m-d')) }}" required style="{{ $field }}">
+                        <input type="date" name="date" value="{{ old('date', now()->format('Y-m-d')) }}" required style="{{ $field }}">
                     </div>
                     <div>
                         <label style="{{ $label }}">Hora</label>

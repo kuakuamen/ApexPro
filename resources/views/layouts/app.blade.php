@@ -33,50 +33,33 @@
             height: 0;
             display: none;
         }
-        /* ── Flatpickr dark theme override ── */
-        .flatpickr-calendar { background:#0f1a2e; border:1px solid rgba(100,116,139,.35); border-radius:14px; box-shadow:0 20px 40px rgba(0,0,0,.5); padding:6px; font-family:inherit; }
-        .flatpickr-calendar.arrowTop:before,.flatpickr-calendar.arrowTop:after { display:none; }
+        /* ── Calendário (flatpickr) claro, nas cores do Apex ── */
+        .flatpickr-calendar { background:#fff; border:1px solid #ececf3; border-radius:14px; box-shadow:0 18px 40px rgba(17,17,34,.16); padding:6px; font-family:inherit; }
+        .flatpickr-calendar:before,.flatpickr-calendar:after { display:none !important; }
         .flatpickr-months { padding:4px 0 2px; }
-        .flatpickr-months .flatpickr-month { color:#e2e8f0; height:36px; }
-        .flatpickr-current-month { font-size:.85rem; font-weight:600; color:#e2e8f0; padding-top:5px; }
-        .flatpickr-current-month .flatpickr-monthDropdown-months { background:#0f1a2e; color:#e2e8f0; font-weight:600; color-scheme:dark; }
-        .flatpickr-current-month .flatpickr-monthDropdown-months option, .flatpickr-current-month .flatpickr-monthDropdown-months .flatpickr-monthDropdown-month { background-color:#0f1a2e !important; color:#e2e8f0 !important; font-weight:500; }
-        .flatpickr-current-month .flatpickr-monthDropdown-months option:checked { background-color:#0d9488 !important; color:#fff !important; }
-        .flatpickr-current-month input.cur-year { color:#e2e8f0; font-weight:600; }
-        .flatpickr-prev-month,.flatpickr-next-month { color:#94a3b8 !important; fill:#94a3b8 !important; padding:6px 10px; }
-        .flatpickr-prev-month:hover,.flatpickr-next-month:hover { color:#e2e8f0 !important; fill:#e2e8f0 !important; }
+        .flatpickr-months .flatpickr-month { color:#0b0b12; height:36px; }
+        .flatpickr-current-month { font-size:.85rem; font-weight:600; color:#0b0b12; padding-top:5px; }
+        .flatpickr-current-month .flatpickr-monthDropdown-months { background:#fff; color:#0b0b12; font-weight:600; color-scheme:light; }
+        .flatpickr-current-month .flatpickr-monthDropdown-months .flatpickr-monthDropdown-month { background-color:#fff !important; color:#0b0b12 !important; font-weight:500; }
+        .flatpickr-current-month .flatpickr-monthDropdown-months .flatpickr-monthDropdown-month:checked { background-color:#7c3aed !important; color:#fff !important; }
+        .flatpickr-current-month input.cur-year { color:#0b0b12; font-weight:600; }
+        .flatpickr-prev-month,.flatpickr-next-month { color:#6b6b80 !important; fill:#6b6b80 !important; padding:6px 10px; }
+        .flatpickr-prev-month:hover,.flatpickr-next-month:hover { color:#7c3aed !important; fill:#7c3aed !important; }
+        .flatpickr-months .flatpickr-prev-month:hover svg,.flatpickr-months .flatpickr-next-month:hover svg { fill:#7c3aed; }
         .flatpickr-weekdays { background:transparent; }
-        span.flatpickr-weekday { background:transparent; color:#64748b; font-size:.7rem; font-weight:600; text-transform:uppercase; }
-        .flatpickr-day { color:#cbd5e1; border-radius:8px; height:34px; line-height:34px; }
-        .flatpickr-day:hover { background:rgba(100,116,139,.2); border-color:transparent; color:#e2e8f0; }
-        .flatpickr-day.today { border-color:#14b8a6; color:#14b8a6; font-weight:600; }
-        .flatpickr-day.today:hover { background:rgba(20,184,166,.15); }
-        .flatpickr-day.selected,.flatpickr-day.selected:hover { background:#0d9488; border-color:#0d9488; color:#fff; font-weight:600; }
-        .flatpickr-day.flatpickr-disabled,.flatpickr-day.prevMonthDay,.flatpickr-day.nextMonthDay { color:#334155; }
+        span.flatpickr-weekday { background:transparent; color:#6b6b80; font-size:.7rem; font-weight:600; text-transform:uppercase; }
+        .flatpickr-day { color:#33334a; border-radius:8px; height:34px; line-height:34px; }
+        .flatpickr-day:hover,.flatpickr-day:focus { background:#f3effe; border-color:transparent; color:#6d28d9; }
+        .flatpickr-day.today { border-color:#8b5cf6; color:#7c3aed; font-weight:600; }
+        .flatpickr-day.today:hover,.flatpickr-day.today:focus { background:#f3effe; border-color:#8b5cf6; color:#6d28d9; }
+        .flatpickr-day.selected,.flatpickr-day.selected:hover,.flatpickr-day.selected:focus { background:#7c3aed; border-color:#7c3aed; color:#fff; font-weight:600; }
+        .flatpickr-day.flatpickr-disabled,.flatpickr-day.prevMonthDay,.flatpickr-day.nextMonthDay { color:#b9b9c9; }
         .flatpickr-innerContainer { border:none; }
         .flatpickr-rContainer { width:100%; }
         .flatpickr-days,.dayContainer { width:100% !important; min-width:unset; max-width:unset; }
         .numInputWrapper:hover { background:transparent; }
-        .numInputWrapper span { border-color:rgba(100,116,139,.3); }
-        .numInputWrapper span svg path { fill:#94a3b8; }
-        /* ── Calendário claro com as cores do Apex: <input type="date" data-calendar="light"> ── */
-        .apx-cal-light.flatpickr-calendar { background:#fff; border-color:#ececf3; box-shadow:0 18px 40px rgba(17,17,34,.16); }
-        .apx-cal-light.flatpickr-calendar:before,.apx-cal-light.flatpickr-calendar:after { display:none; }
-        .apx-cal-light .flatpickr-months .flatpickr-month,
-        .apx-cal-light .flatpickr-current-month,
-        .apx-cal-light .flatpickr-current-month input.cur-year { color:#0b0b12; }
-        .apx-cal-light .flatpickr-current-month .flatpickr-monthDropdown-months { background:#fff; color:#0b0b12; color-scheme:light; }
-        .apx-cal-light .flatpickr-current-month .flatpickr-monthDropdown-months .flatpickr-monthDropdown-month { background-color:#fff !important; color:#0b0b12 !important; }
-        .apx-cal-light .flatpickr-current-month .flatpickr-monthDropdown-months .flatpickr-monthDropdown-month:checked { background-color:#7c3aed !important; color:#fff !important; }
-        .apx-cal-light .flatpickr-prev-month,.apx-cal-light .flatpickr-next-month { color:#6b6b80 !important; fill:#6b6b80 !important; }
-        .apx-cal-light .flatpickr-prev-month:hover,.apx-cal-light .flatpickr-next-month:hover { color:#7c3aed !important; fill:#7c3aed !important; }
-        .apx-cal-light .flatpickr-prev-month:hover svg,.apx-cal-light .flatpickr-next-month:hover svg { fill:#7c3aed; }
-        .apx-cal-light span.flatpickr-weekday { color:#6b6b80; }
-        .apx-cal-light .flatpickr-day { color:#33334a; }
-        .apx-cal-light .flatpickr-day:hover,.apx-cal-light .flatpickr-day:focus { background:#f3effe; border-color:transparent; color:#6d28d9; }
-        .apx-cal-light .flatpickr-day.today { border-color:#8b5cf6; color:#7c3aed; }
-        .apx-cal-light .flatpickr-day.selected,.apx-cal-light .flatpickr-day.selected:hover,.apx-cal-light .flatpickr-day.selected:focus { background:#7c3aed; border-color:#7c3aed; color:#fff; }
-        .apx-cal-light .flatpickr-day.flatpickr-disabled,.apx-cal-light .flatpickr-day.prevMonthDay,.apx-cal-light .flatpickr-day.nextMonthDay { color:#b9b9c9; }
+        .numInputWrapper span { border-color:#ececf3; }
+        .numInputWrapper span svg path { fill:#6b6b80; }
     </style>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -460,26 +443,39 @@
         function initDatepickers(root) {
             (root || document).querySelectorAll('input[type="date"]:not(.flatpickr-input)').forEach(function (el) {
                 var val = el.value;
-                // data-calendar="light": calendário claro e data em dd/mm/aaaa; o valor enviado continua Y-m-d.
-                var light = el.dataset.calendar === 'light';
+                // A tela mostra dd/mm/aaaa (altInput); o valor enviado continua Y-m-d.
                 var picker = flatpickr(el, {
                     locale: 'pt',
                     dateFormat: 'Y-m-d',
                     defaultDate: val || null,
                     allowInput: true,
                     disableMobile: true,
-                    altInput: light,
+                    altInput: true,
                     altFormat: 'd/m/Y',
                     onChange: function(dates, dateStr) {
                         el.dispatchEvent(new Event('input', { bubbles: true }));
                         el.dispatchEvent(new Event('change', { bubbles: true }));
                     }
                 });
-                if (light) {
-                    picker.calendarContainer.classList.add('apx-cal-light');
-                    picker.altInput.style.cssText = el.style.cssText;
-                    picker.altInput.setAttribute('aria-label', el.getAttribute('aria-label') || 'Data');
-                }
+                var shown = picker.altInput;
+                shown.style.cssText = el.style.cssText;
+                if (el.id) { shown.id = el.id; el.removeAttribute('id'); } // o label continua abrindo o campo visível
+                if (!shown.labels.length) shown.setAttribute('aria-label', el.getAttribute('aria-label') || 'Data');
+                // Quando o código muda o valor (x-model, botões "Amanhã", vencimento calculado), a data visível acompanha.
+                var native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+                var syncing = false; // o próprio calendário também escreve neste campo
+                Object.defineProperty(el, 'value', {
+                    configurable: true,
+                    get: function () { return native.get.call(el); },
+                    set: function (v) {
+                        native.set.call(el, v);
+                        if (syncing) return;
+                        var current = picker.selectedDates[0] ? picker.formatDate(picker.selectedDates[0], 'Y-m-d') : '';
+                        if ((v || '') === current) return;
+                        syncing = true;
+                        try { picker.setDate(v || null, false); } finally { syncing = false; }
+                    }
+                });
             });
         }
         initDatepickers();
