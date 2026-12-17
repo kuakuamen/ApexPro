@@ -5,8 +5,8 @@
 @section('admin-content')
 <style>
     .personal-card {
-        background: linear-gradient(135deg, rgba(16,185,129,0.04) 0%, rgba(6,182,212,0.04) 100%);
-        border: 1px solid rgba(16,185,129,0.12);
+        background: linear-gradient(135deg, rgba(139,92,246,0.04) 0%, rgba(6,182,212,0.04) 100%);
+        border: 1px solid rgba(139,92,246,0.12);
         border-radius: 16px;
         padding: 1.25rem 1.5rem;
         display: flex;
@@ -15,16 +15,16 @@
         transition: all 0.25s;
     }
     .personal-card:hover {
-        border-color: rgba(16,185,129,0.35);
-        background: linear-gradient(135deg, rgba(16,185,129,0.08) 0%, rgba(6,182,212,0.06) 100%);
+        border-color: rgba(139,92,246,0.35);
+        background: linear-gradient(135deg, rgba(139,92,246,0.08) 0%, rgba(6,182,212,0.06) 100%);
         transform: translateY(-2px);
-        box-shadow: 0 8px 24px rgba(16,185,129,0.1);
+        box-shadow: 0 8px 24px rgba(139,92,246,0.1);
     }
     .personal-avatar {
         width: 48px;
         height: 48px;
         border-radius: 14px;
-        background: linear-gradient(135deg, #06b6d4, #0891b2);
+        background: linear-gradient(135deg, #06b6d4, #0e7490);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -49,8 +49,8 @@
     .status-inactive  { background:rgba(239,68,68,0.15);   color:#fca5a5; }
 
     .filter-input {
-        background: rgba(10,15,27,0.6);
-        border: 1.5px solid rgba(16,185,129,0.2);
+        background: rgba(9,9,13,0.6);
+        border: 1.5px solid rgba(139,92,246,0.2);
         color: #e8eaed;
         border-radius: 10px;
         padding: 0.6rem 1rem;
@@ -58,24 +58,24 @@
         outline: none;
         transition: border-color 0.2s;
     }
-    .filter-input:focus { border-color: #10b981; }
+    .filter-input:focus { border-color: #8b5cf6; }
     .filter-input::placeholder { color: #6b7280; }
     .filter-input option { background: #0f172a; }
 
     .stat-mini {
-        background: rgba(16,185,129,0.06);
-        border: 1px solid rgba(16,185,129,0.15);
+        background: rgba(139,92,246,0.06);
+        border: 1px solid rgba(139,92,246,0.15);
         border-radius: 12px;
         padding: 1rem 1.25rem;
         text-align: center;
     }
-    .stat-mini-value { font-size: 1.6rem; font-weight: 800; color: #10b981; line-height: 1; }
+    .stat-mini-value { font-size: 1.6rem; font-weight: 800; color: #8b5cf6; line-height: 1; }
     .stat-mini-label { font-size: 0.75rem; color: #6b7280; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
 
     .btn-detail {
-        background: rgba(16,185,129,0.1);
-        border: 1px solid rgba(16,185,129,0.3);
-        color: #10b981;
+        background: rgba(139,92,246,0.1);
+        border: 1px solid rgba(139,92,246,0.3);
+        color: #8b5cf6;
         border-radius: 8px;
         padding: 0.4rem 0.85rem;
         font-size: 0.82rem;
@@ -84,7 +84,7 @@
         text-decoration: none;
         transition: all 0.2s;
     }
-    .btn-detail:hover { background: rgba(16,185,129,0.2); border-color: #10b981; color: #10b981; }
+    .btn-detail:hover { background: rgba(139,92,246,0.2); border-color: #8b5cf6; color: #8b5cf6; }
 
     .btn-icon {
         width: 32px;
@@ -236,8 +236,8 @@
             </div>
         </div>
     @empty
-        <div style="text-align:center;padding:4rem 2rem;background:rgba(16,185,129,0.03);border:1px dashed rgba(16,185,129,0.15);border-radius:16px;">
-            <i class="fas fa-user-tie" style="font-size:2.5rem;color:rgba(16,185,129,0.2);margin-bottom:1rem;display:block;"></i>
+        <div style="text-align:center;padding:4rem 2rem;background:rgba(139,92,246,0.03);border:1px dashed rgba(139,92,246,0.15);border-radius:16px;">
+            <i class="fas fa-user-tie" style="font-size:2.5rem;color:rgba(139,92,246,0.2);margin-bottom:1rem;display:block;"></i>
             <p style="color:#6b7280;margin:0;font-size:0.95rem;">Nenhum personal encontrado.</p>
         </div>
     @endforelse

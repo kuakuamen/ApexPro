@@ -14,20 +14,23 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=swap" rel="stylesheet">
     <style>
+        :root { --apx-black: #09090d; --apx-cyan: #22d3ee; --apx-violet: #8b5cf6; --apx-purple: #a855f7; --apx-grad: linear-gradient(135deg, #22d3ee 0%, #6366f1 50%, #a855f7 100%); }
         * { margin: 0; padding: 0; box-sizing: border-box; }
         
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
-            background: linear-gradient(135deg, #0a0f1b 0%, #0d1b2a 50%, #0a1628 100%);
+            background: linear-gradient(135deg, #000000 0%, #09090d 50%, #09090d 100%);
             color: #e8eaed;
             min-height: 100vh;
         }
 
         /* SIDEBAR */
         .sidebar {
-            background: linear-gradient(180deg, #0d1b2a 0%, #0a0f1b 100%);
-            border-right: 2px solid #10b981;
+            background: linear-gradient(180deg, #09090d 0%, #000000 100%);
+            border-right: 2px solid #a78bfa;
             min-height: 100vh;
             padding: 2.5rem 0;
             position: fixed;
@@ -36,7 +39,7 @@
             top: 0;
             overflow-y: auto;
             z-index: 100;
-            box-shadow: 4px 0 20px rgba(16, 185, 129, 0.15);
+            box-shadow: 4px 0 20px rgba(139, 92, 246, 0.15);
         }
 
         .sidebar::-webkit-scrollbar {
@@ -48,12 +51,12 @@
         }
 
         .sidebar::-webkit-scrollbar-thumb {
-            background: rgba(16, 185, 129, 0.3);
+            background: rgba(139, 92, 246, 0.3);
             border-radius: 3px;
         }
 
         .sidebar::-webkit-scrollbar-thumb:hover {
-            background: rgba(16, 185, 129, 0.5);
+            background: rgba(139, 92, 246, 0.5);
         }
 
         .sidebar-brand {
@@ -65,20 +68,20 @@
             gap: 12px;
             border-radius: 12px;
             margin: 0 1rem 2.5rem 1rem;
-            background: rgba(16, 185, 129, 0.1);
-            border: 1px solid rgba(16, 185, 129, 0.3);
+            background: rgba(139, 92, 246, 0.1);
+            border: 1px solid rgba(139, 92, 246, 0.3);
         }
 
         .sidebar-brand img {
             height: 50px;
-            filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.5));
+            filter: drop-shadow(0 0 8px rgba(139, 92, 246, 0.5));
         }
 
         .sidebar-brand span {
             font-size: 1.6rem;
             font-weight: 800;
             letter-spacing: -1px;
-            background: linear-gradient(135deg, #10b981 0%, #06b6d4 100%);
+            background: var(--apx-grad);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
@@ -109,16 +112,16 @@
         }
 
         .sidebar-menu-link:hover {
-            background: rgba(16, 185, 129, 0.15);
-            color: #10b981;
-            border-left-color: #10b981;
+            background: rgba(139, 92, 246, 0.15);
+            color: #a78bfa;
+            border-left-color: #a78bfa;
             padding-left: calc(1.5rem - 3px);
         }
 
         .sidebar-menu-link.active {
-            background: rgba(16, 185, 129, 0.25);
-            color: #10b981;
-            border-left-color: #10b981;
+            background: rgba(139, 92, 246, 0.25);
+            color: #a78bfa;
+            border-left-color: #a78bfa;
             padding-left: calc(1.5rem - 3px);
             font-weight: 600;
         }
@@ -133,7 +136,7 @@
         .sidebar-section {
             margin-top: 2.5rem;
             padding: 2rem 1.5rem 0;
-            border-top: 1px solid rgba(16, 185, 129, 0.15);
+            border-top: 1px solid rgba(139, 92, 246, 0.15);
         }
 
         .sidebar-section-title {
@@ -164,9 +167,9 @@
             width: 42px;
             height: 42px;
             border-radius: 10px;
-            border: 1px solid rgba(16, 185, 129, 0.35);
-            background: rgba(16, 185, 129, 0.12);
-            color: #10b981;
+            border: 1px solid rgba(139, 92, 246, 0.35);
+            background: rgba(139, 92, 246, 0.12);
+            color: #a78bfa;
             align-items: center;
             justify-content: center;
             font-size: 1.1rem;
@@ -175,7 +178,7 @@
         }
 
         .mobile-menu-btn:hover {
-            background: rgba(16, 185, 129, 0.2);
+            background: rgba(139, 92, 246, 0.2);
         }
 
         .sidebar-overlay {
@@ -190,7 +193,7 @@
             font-size: 2.5rem;
             font-weight: 800;
             letter-spacing: -1.5px;
-            background: linear-gradient(135deg, #10b981 0%, #06b6d4 100%);
+            background: var(--apx-grad);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
@@ -200,10 +203,10 @@
             display: flex;
             align-items: center;
             gap: 1.2rem;
-            background: rgba(16, 185, 129, 0.1);
+            background: rgba(139, 92, 246, 0.1);
             padding: 0.8rem 1.5rem;
             border-radius: 50px;
-            border: 1px solid rgba(16, 185, 129, 0.2);
+            border: 1px solid rgba(139, 92, 246, 0.2);
         }
 
         .topbar-user span {
@@ -216,14 +219,14 @@
             width: 44px;
             height: 44px;
             border-radius: 50%;
-            background: linear-gradient(135deg, #10b981, #06b6d4);
+            background: var(--apx-grad);
             display: flex;
             align-items: center;
             justify-content: center;
             color: white;
             font-weight: 800;
             font-size: 1.3rem;
-            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+            box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
         }
 
         /* ALERTS */
@@ -250,8 +253,8 @@
 
         /* CARDS */
         .card {
-            background: linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(6, 182, 212, 0.04) 100%);
-            border: 1.5px solid rgba(16, 185, 129, 0.2);
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.08) 0%, rgba(6, 182, 212, 0.04) 100%);
+            border: 1.5px solid rgba(139, 92, 246, 0.2);
             border-radius: 16px;
             color: #e8eaed;
             transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
@@ -259,15 +262,15 @@
         }
 
         .card:hover {
-            border-color: rgba(16, 185, 129, 0.4);
-            box-shadow: 0 8px 32px rgba(16, 185, 129, 0.15);
+            border-color: rgba(139, 92, 246, 0.4);
+            box-shadow: 0 8px 32px rgba(139, 92, 246, 0.15);
             transform: translateY(-2px);
         }
 
         .card-header {
-            background: rgba(16, 185, 129, 0.1);
-            border-bottom: 1.5px solid rgba(16, 185, 129, 0.15);
-            color: #10b981;
+            background: rgba(139, 92, 246, 0.1);
+            border-bottom: 1.5px solid rgba(139, 92, 246, 0.15);
+            color: #a78bfa;
             padding: 1.5rem;
             font-weight: 700;
             font-size: 1.1rem;
@@ -290,15 +293,15 @@
         }
 
         .btn-primary {
-            background: linear-gradient(135deg, #10b981 0%, #06b6d4 100%);
+            background: var(--apx-grad);
             color: white;
-            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+            box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
         }
 
         .btn-primary:hover {
-            background: linear-gradient(135deg, #059669 0%, #0891b2 100%);
+            background: linear-gradient(135deg, #0ea5c6 0%, #4f46e5 50%, #9333ea 100%);
             transform: translateY(-3px);
-            box-shadow: 0 8px 20px rgba(16, 185, 129, 0.4);
+            box-shadow: 0 8px 20px rgba(139, 92, 246, 0.4);
             color: white;
         }
 
@@ -315,14 +318,14 @@
         }
 
         .btn-outline-primary {
-            color: #10b981;
-            border: 1.5px solid #10b981;
+            color: #a78bfa;
+            border: 1.5px solid #a78bfa;
             background: transparent;
         }
 
         .btn-outline-primary:hover {
-            background: rgba(16, 185, 129, 0.1);
-            color: #10b981;
+            background: rgba(139, 92, 246, 0.1);
+            color: #a78bfa;
         }
 
         /* TABLE */
@@ -332,11 +335,11 @@
         }
 
         thead {
-            background: rgba(16, 185, 129, 0.1);
+            background: rgba(139, 92, 246, 0.1);
         }
 
         thead th {
-            color: #10b981;
+            color: #a78bfa;
             font-weight: 700;
             border: none;
             padding: 1.2rem;
@@ -345,12 +348,12 @@
         }
 
         tbody tr {
-            border-top: 1px solid rgba(16, 185, 129, 0.1);
+            border-top: 1px solid rgba(139, 92, 246, 0.1);
             transition: background 0.3s ease;
         }
 
         tbody tr:hover {
-            background: rgba(16, 185, 129, 0.08);
+            background: rgba(139, 92, 246, 0.08);
         }
 
         tbody td {
@@ -366,7 +369,7 @@
         }
 
         .badge-success {
-            background: rgba(16, 185, 129, 0.2);
+            background: rgba(139, 92, 246, 0.2);
             color: #6ee7b7;
         }
 
@@ -433,6 +436,28 @@
             }
         }
 
+        /* Marca e menu no padrão do Apex do personal */
+        .sidebar { background: var(--apx-black) !important; border-right: 1px solid rgba(139, 92, 246, .18) !important; box-shadow: none !important; }
+        .sidebar-brand { background: transparent !important; border: 0 !important; border-bottom: 1px solid rgba(255,255,255,.06) !important; border-radius: 0 !important; margin: -1rem 0 1.5rem !important; padding: 0 1rem 1.25rem !important; }
+        .brand-mark { width: 40px; height: 40px; border-radius: 11px; background: var(--apx-grad); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 18px rgba(139, 92, 246, .45); }
+        .brand-mark img { width: 64%; height: 64%; filter: none !important; }
+        .sidebar-brand .brand-text { font-family: 'Montserrat', sans-serif; font-size: 23px; font-weight: 800; letter-spacing: -.02em; color: #fff; background: none; -webkit-text-fill-color: #fff; }
+        .brand-text b { font-weight: 800; background: var(--apx-grad); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+        .sidebar-menu { padding: 0 .75rem !important; }
+        .sidebar-menu-link { position: relative; border-left: 0 !important; border-radius: 10px !important; padding: .7rem 1rem !important; margin-bottom: 3px !important; color: #b4b4c6 !important; font-size: .95rem !important; }
+        .sidebar-menu-link i { color: #6b6b82; }
+        .sidebar-menu-link:hover { background: rgba(255,255,255,.05) !important; color: #fff !important; padding-left: 1rem !important; }
+        .sidebar-menu-link:hover i { color: var(--apx-cyan); }
+        .sidebar-menu-link.active { background: linear-gradient(90deg, rgba(34,211,238,.14), rgba(168,85,247,.10)) !important; color: #fff !important; box-shadow: inset 0 0 0 1px rgba(139,92,246,.28); padding-left: 1rem !important; }
+        .sidebar-menu-link.active::before { content: ""; position: absolute; left: -.75rem; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--apx-grad); box-shadow: 0 0 10px rgba(139,92,246,.8); }
+        .sidebar-menu-link.active i { color: var(--apx-cyan); filter: drop-shadow(0 0 6px rgba(34,211,238,.6)); }
+        .sidebar-section { border-top: 1px solid rgba(255,255,255,.06) !important; padding: 1.5rem 0 0 !important; }
+        .sidebar-section-title { padding: 0 1.75rem; color: #5d5d72 !important; }
+        body { background: radial-gradient(60% 50% at 100% 0%, rgba(99,102,241,.10), transparent 60%), #09090d !important; }
+        .card { background: #111118 !important; border: 1px solid rgba(255,255,255,.07) !important; }
+        .card:hover { border-color: rgba(139,92,246,.35) !important; box-shadow: 0 10px 34px rgba(139,92,246,.14) !important; }
+        .topbar-user { background: #111118 !important; border-color: rgba(255,255,255,.08) !important; }
+
         /* CUSTOM */
         .stat-card {
             position: relative;
@@ -446,7 +471,7 @@
             right: -50%;
             width: 200px;
             height: 200px;
-            background: radial-gradient(circle, rgba(16, 185, 129, 0.2), transparent);
+            background: radial-gradient(circle, rgba(139, 92, 246, 0.2), transparent);
             border-radius: 50%;
         }
 
@@ -475,8 +500,8 @@
     <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-brand">
-            <img src="{{ asset('storage/photos/Gemini_Generated_Image_.png') }}" alt="ApexPro">
-            <span>ApexPro</span>
+            <span class="brand-mark"><img src="{{ asset('img/apex-a-branco.svg') }}" alt=""></span>
+            <span class="brand-text">Apex<b>Pro</b></span>
         </div>
 
         <ul class="sidebar-menu">

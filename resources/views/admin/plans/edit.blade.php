@@ -6,15 +6,15 @@
 @section('admin-content')
 <style>
     .edit-card {
-        background: linear-gradient(135deg, rgba(16,185,129,0.07) 0%, rgba(6,182,212,0.03) 100%);
-        border: 1.5px solid rgba(16,185,129,0.2);
+        background: linear-gradient(135deg, rgba(139,92,246,0.07) 0%, rgba(6,182,212,0.03) 100%);
+        border: 1.5px solid rgba(139,92,246,0.2);
         border-radius: 18px;
         overflow: hidden;
         max-width: 680px;
     }
     .edit-card-header {
-        background: rgba(16,185,129,0.1);
-        border-bottom: 1px solid rgba(16,185,129,0.15);
+        background: rgba(139,92,246,0.1);
+        border-bottom: 1px solid rgba(139,92,246,0.15);
         padding: 1.6rem 2rem;
         display: flex;
         align-items: center;
@@ -30,7 +30,7 @@
     .edit-card-header h2 {
         font-size: 1.2rem;
         font-weight: 700;
-        color: #10b981;
+        color: #8b5cf6;
         margin: 0;
     }
     .edit-card-body {
@@ -53,7 +53,7 @@
     }
     .form-control {
         background: rgba(255,255,255,0.06);
-        border: 1.5px solid rgba(16,185,129,0.2);
+        border: 1.5px solid rgba(139,92,246,0.2);
         border-radius: 10px;
         color: #e8eaed;
         padding: 0.8rem 1rem;
@@ -63,8 +63,8 @@
     }
     .form-control:focus {
         background: rgba(255,255,255,0.09);
-        border-color: #10b981;
-        box-shadow: 0 0 0 3px rgba(16,185,129,0.12);
+        border-color: #8b5cf6;
+        box-shadow: 0 0 0 3px rgba(139,92,246,0.12);
         color: #e8eaed;
         outline: none;
     }
@@ -87,12 +87,12 @@
         align-items: stretch;
     }
     .input-prefix {
-        background: rgba(16,185,129,0.1);
-        border: 1.5px solid rgba(16,185,129,0.2);
+        background: rgba(139,92,246,0.1);
+        border: 1.5px solid rgba(139,92,246,0.2);
         border-right: none;
         border-radius: 10px 0 0 10px;
         padding: 0.8rem 1rem;
-        color: #10b981;
+        color: #8b5cf6;
         font-weight: 700;
         font-size: 0.95rem;
         display: flex;
@@ -103,14 +103,14 @@
     }
     .edit-card-footer {
         padding: 1.5rem 2rem;
-        border-top: 1px solid rgba(16,185,129,0.1);
+        border-top: 1px solid rgba(139,92,246,0.1);
         background: rgba(0,0,0,0.1);
         display: flex;
         gap: 0.8rem;
         align-items: center;
     }
     .btn-save {
-        background: linear-gradient(135deg, #10b981 0%, #06b6d4 100%);
+        background: linear-gradient(135deg, #8b5cf6 0%, #06b6d4 100%);
         color: white;
         border: none;
         border-radius: 10px;
@@ -121,13 +121,13 @@
         align-items: center;
         gap: 0.5rem;
         cursor: pointer;
-        box-shadow: 0 4px 12px rgba(16,185,129,0.3);
+        box-shadow: 0 4px 12px rgba(139,92,246,0.3);
         transition: all 0.25s;
     }
     .btn-save:hover {
-        background: linear-gradient(135deg, #059669 0%, #0891b2 100%);
+        background: linear-gradient(135deg, #7c3aed 0%, #0e7490 100%);
         transform: translateY(-2px);
-        box-shadow: 0 8px 20px rgba(16,185,129,0.4);
+        box-shadow: 0 8px 20px rgba(139,92,246,0.4);
     }
     .btn-cancel {
         background: rgba(107,114,128,0.12);
@@ -151,8 +151,8 @@
         display: inline-flex;
         align-items: center;
         gap: 0.4rem;
-        background: rgba(16,185,129,0.08);
-        border: 1px solid rgba(16,185,129,0.15);
+        background: rgba(139,92,246,0.08);
+        border: 1px solid rgba(139,92,246,0.15);
         border-radius: 20px;
         color: #6b7280;
         font-size: 0.8rem;
@@ -174,14 +174,14 @@
 </style>
 
 <div class="mb-4">
-    <a href="{{ route('admin.plans.index') }}" style="color:#10b981;text-decoration:none;font-size:0.9rem;display:inline-flex;align-items:center;gap:0.4rem;">
+    <a href="{{ route('admin.plans.index') }}" style="color:#8b5cf6;text-decoration:none;font-size:0.9rem;display:inline-flex;align-items:center;gap:0.4rem;">
         <i class="fas fa-arrow-left"></i> Voltar para Planos
     </a>
 </div>
 
 <div class="edit-card">
     <div class="edit-card-header">
-        <span class="plan-color-dot" style="background:{{ $plan->color ?? '#10b981' }};box-shadow:0 0 8px {{ $plan->color ?? '#10b981' }}55;"></span>
+        <span class="plan-color-dot" style="background:{{ $plan->color ?? '#8b5cf6' }};box-shadow:0 0 8px {{ $plan->color ?? '#8b5cf6' }}55;"></span>
         <h2>Editar — {{ $plan->name }}</h2>
         <span class="plan-id-chip ms-auto">{{ $plan->plan_id }}</span>
     </div>
@@ -228,7 +228,7 @@
                 <textarea name="features" class="form-control" required
                     placeholder="Até X alunos ativos&#10;Prescrição de treinos completa&#10;...">{{ old('features', implode("\n", $plan->features ?? [])) }}</textarea>
                 <div class="form-hint">
-                    <i class="fas fa-info-circle" style="color:#10b981;"></i>
+                    <i class="fas fa-info-circle" style="color:#8b5cf6;"></i>
                     Cada linha vira um item da lista de funcionalidades exibida para o usuário.
                 </div>
                 @error('features') <div class="form-hint" style="color:#f87171;">{{ $message }}</div> @enderror

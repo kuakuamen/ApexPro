@@ -7,16 +7,16 @@
     .info-label { font-size:0.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.06em;font-weight:700;margin-bottom:4px; }
     .info-value { font-size:0.95rem;color:#e8eaed;font-weight:500; }
     .section-card {
-        background: rgba(16,185,129,0.03);
-        border: 1px solid rgba(16,185,129,0.12);
+        background: rgba(139,92,246,0.03);
+        border: 1px solid rgba(139,92,246,0.12);
         border-radius: 16px;
         padding: 1.5rem;
         margin-bottom: 1.25rem;
     }
     .section-title {
         font-size:0.8rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;
-        color:#10b981;margin-bottom:1.25rem;padding-bottom:0.75rem;
-        border-bottom:1px solid rgba(16,185,129,0.12);
+        color:#8b5cf6;margin-bottom:1.25rem;padding-bottom:0.75rem;
+        border-bottom:1px solid rgba(139,92,246,0.12);
     }
     .status-pill {
         display:inline-flex;align-items:center;gap:6px;
@@ -30,10 +30,10 @@
     .pill-suspended{ background:rgba(107,114,128,0.15);color:#d1d5db; }
 
     .sub-stat {
-        background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.12);
+        background:rgba(139,92,246,0.06);border:1px solid rgba(139,92,246,0.12);
         border-radius:10px;padding:0.9rem 1rem;text-align:center;
     }
-    .sub-stat-value { font-size:1.3rem;font-weight:800;color:#10b981;line-height:1; }
+    .sub-stat-value { font-size:1.3rem;font-weight:800;color:#8b5cf6;line-height:1; }
     .sub-stat-label { font-size:0.72rem;color:#6b7280;margin-top:3px;text-transform:uppercase;letter-spacing:0.05em; }
 
     .btn-action {
@@ -47,17 +47,17 @@
     .btn-toggle-off:hover { background:rgba(16,185,129,0.2);color:#6ee7b7; }
 
     .extend-input {
-        background:rgba(10,15,27,0.6);border:1.5px solid rgba(16,185,129,0.2);
+        background:rgba(9,9,13,0.6);border:1.5px solid rgba(139,92,246,0.2);
         color:#e8eaed;border-radius:8px;padding:0.5rem 0.85rem;font-size:0.9rem;
         outline:none;transition:border-color 0.2s;width:90px;
     }
-    .extend-input:focus { border-color:#10b981; }
+    .extend-input:focus { border-color:#8b5cf6; }
 </style>
 
 {{-- Header --}}
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
     <div style="display:flex;align-items:center;gap:1rem;">
-        <div style="width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#06b6d4,#0891b2);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.3rem;color:white;flex-shrink:0;">
+        <div style="width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#06b6d4,#0e7490);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.3rem;color:white;flex-shrink:0;">
             {{ strtoupper(substr($user->name, 0, 1)) }}
         </div>
         <div>
@@ -237,8 +237,8 @@
                 @csrf
                 @method('PUT')
                 <textarea name="admin_notes" rows="3"
-                    style="width:100%;background:rgba(10,15,27,0.6);border:1.5px solid rgba(16,185,129,0.2);color:#e8eaed;border-radius:10px;padding:0.75rem 1rem;font-size:0.9rem;outline:none;resize:vertical;transition:border-color 0.2s;"
-                    onfocus="this.style.borderColor='#10b981'" onblur="this.style.borderColor='rgba(16,185,129,0.2)'"
+                    style="width:100%;background:rgba(9,9,13,0.6);border:1.5px solid rgba(139,92,246,0.2);color:#e8eaed;border-radius:10px;padding:0.75rem 1rem;font-size:0.9rem;outline:none;resize:vertical;transition:border-color 0.2s;"
+                    onfocus="this.style.borderColor='#8b5cf6'" onblur="this.style.borderColor='rgba(139,92,246,0.2)'"
                     placeholder="Observações internas...">{{ $user->admin_notes }}</textarea>
                 <button type="submit" class="btn btn-primary mt-3" style="font-size:0.88rem;padding:0.5rem 1.1rem;">
                     <i class="fas fa-save me-1"></i> Salvar notas
@@ -253,11 +253,11 @@
         {{-- Alunos --}}
         <div class="section-card text-center">
             <div class="section-title"><i class="fas fa-users me-2"></i>Alunos</div>
-            <div style="font-size:3rem;font-weight:800;color:#10b981;line-height:1;margin-bottom:0.5rem;">{{ $studentCount }}</div>
+            <div style="font-size:3rem;font-weight:800;color:#8b5cf6;line-height:1;margin-bottom:0.5rem;">{{ $studentCount }}</div>
             <div style="font-size:0.82rem;color:#6b7280;margin-bottom:1.25rem;">alunos vinculados</div>
             <a href="{{ route('admin.personals.students', $user->id) }}"
-               style="display:inline-flex;align-items:center;gap:6px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);color:#10b981;padding:0.5rem 1.1rem;border-radius:10px;font-size:0.85rem;font-weight:600;text-decoration:none;transition:all 0.2s;"
-               onmouseover="this.style.background='rgba(16,185,129,0.2)'" onmouseout="this.style.background='rgba(16,185,129,0.1)'">
+               style="display:inline-flex;align-items:center;gap:6px;background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.3);color:#8b5cf6;padding:0.5rem 1.1rem;border-radius:10px;font-size:0.85rem;font-weight:600;text-decoration:none;transition:all 0.2s;"
+               onmouseover="this.style.background='rgba(139,92,246,0.2)'" onmouseout="this.style.background='rgba(139,92,246,0.1)'">
                 <i class="fas fa-eye"></i> Ver alunos
             </a>
         </div>

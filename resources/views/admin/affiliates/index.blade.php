@@ -41,7 +41,7 @@
             <span>Indicados: <b>{{ $a->referrals_count }}</b></span>
             <span>Total ganho: <b>{{ $brl($a->earned ?? 0) }}</b></span>
             <span>Disponível: <b>{{ $brl($a->available ?? 0) }}</b></span>
-            @if(($a->available ?? 0) > 0)<a href="{{ route('admin.affiliates.commissions', ['affiliate' => $a->id, 'status' => 'disponivel']) }}" style="color:#10b981;">Pagar</a>@endif
+            @if(($a->available ?? 0) > 0)<a href="{{ route('admin.affiliates.commissions', ['affiliate' => $a->id, 'status' => 'disponivel']) }}" style="color:#8b5cf6;">Pagar</a>@endif
         </div>
         <form method="POST" action="{{ route('admin.affiliates.update', $a) }}" class="afa-form">
             @csrf

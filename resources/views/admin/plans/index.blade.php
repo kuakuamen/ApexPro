@@ -6,16 +6,16 @@
 @section('admin-content')
 <style>
     .plan-card {
-        background: linear-gradient(135deg, rgba(16,185,129,0.07) 0%, rgba(6,182,212,0.03) 100%);
-        border: 1.5px solid rgba(16,185,129,0.2);
+        background: linear-gradient(135deg, rgba(139,92,246,0.07) 0%, rgba(6,182,212,0.03) 100%);
+        border: 1.5px solid rgba(139,92,246,0.2);
         border-radius: 18px;
         overflow: hidden;
         transition: all 0.35s cubic-bezier(0.4,0,0.2,1);
         position: relative;
     }
     .plan-card:hover {
-        border-color: rgba(16,185,129,0.45);
-        box-shadow: 0 10px 40px rgba(16,185,129,0.18);
+        border-color: rgba(139,92,246,0.45);
+        box-shadow: 0 10px 40px rgba(139,92,246,0.18);
         transform: translateY(-3px);
     }
     .plan-card.inactive {
@@ -24,7 +24,7 @@
     }
     .plan-card-header {
         padding: 1.6rem 1.8rem 1.2rem;
-        border-bottom: 1px solid rgba(16,185,129,0.12);
+        border-bottom: 1px solid rgba(139,92,246,0.12);
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -51,7 +51,7 @@
         font-size: 2rem;
         font-weight: 800;
         letter-spacing: -1px;
-        color: #10b981;
+        color: #8b5cf6;
     }
     .plan-price-original {
         font-size: 1rem;
@@ -87,7 +87,7 @@
         color: #9ca3af;
     }
     .plan-meta-item i {
-        color: #10b981;
+        color: #8b5cf6;
         font-size: 0.85rem;
     }
     .features-list {
@@ -112,7 +112,7 @@
         width: 6px;
         height: 6px;
         border-radius: 50%;
-        background: #10b981;
+        background: #8b5cf6;
         margin-top: 0.45rem;
         flex-shrink: 0;
     }
@@ -121,13 +121,13 @@
         gap: 0.6rem;
         flex-wrap: wrap;
         padding: 1.2rem 1.8rem;
-        border-top: 1px solid rgba(16,185,129,0.1);
+        border-top: 1px solid rgba(139,92,246,0.1);
         background: rgba(0,0,0,0.1);
     }
     .btn-plan-edit {
-        background: rgba(16,185,129,0.15);
-        border: 1px solid rgba(16,185,129,0.35);
-        color: #10b981;
+        background: rgba(139,92,246,0.15);
+        border: 1px solid rgba(139,92,246,0.35);
+        color: #8b5cf6;
         padding: 0.5rem 1rem;
         border-radius: 8px;
         font-size: 0.88rem;
@@ -139,8 +139,8 @@
         transition: all 0.2s;
     }
     .btn-plan-edit:hover {
-        background: rgba(16,185,129,0.25);
-        color: #10b981;
+        background: rgba(139,92,246,0.25);
+        color: #8b5cf6;
     }
     .btn-plan-discount {
         background: rgba(249,115,22,0.12);
@@ -214,7 +214,7 @@
         letter-spacing: 0.5px;
     }
     .status-badge.active {
-        background: rgba(16,185,129,0.15);
+        background: rgba(139,92,246,0.15);
         color: #6ee7b7;
     }
     .status-badge.inactive {
@@ -223,24 +223,24 @@
     }
     /* Modal */
     .modal-dark .modal-content {
-        background: linear-gradient(135deg, #0d1b2a 0%, #0a0f1b 100%);
-        border: 1.5px solid rgba(16,185,129,0.25);
+        background: linear-gradient(135deg, #111118 0%, #09090d 100%);
+        border: 1.5px solid rgba(139,92,246,0.25);
         border-radius: 16px;
         color: #e8eaed;
     }
     .modal-dark .modal-header {
-        border-bottom: 1px solid rgba(16,185,129,0.15);
+        border-bottom: 1px solid rgba(139,92,246,0.15);
         padding: 1.5rem 2rem;
     }
     .modal-dark .modal-title {
         font-weight: 700;
-        color: #10b981;
+        color: #8b5cf6;
     }
     .modal-dark .modal-body {
         padding: 1.8rem 2rem;
     }
     .modal-dark .modal-footer {
-        border-top: 1px solid rgba(16,185,129,0.12);
+        border-top: 1px solid rgba(139,92,246,0.12);
         padding: 1.2rem 2rem;
     }
     .modal-dark .btn-close {
@@ -255,7 +255,7 @@
     }
     .form-dark .form-control {
         background: rgba(255,255,255,0.06);
-        border: 1.5px solid rgba(16,185,129,0.2);
+        border: 1.5px solid rgba(139,92,246,0.2);
         border-radius: 10px;
         color: #e8eaed;
         padding: 0.75rem 1rem;
@@ -264,8 +264,8 @@
     }
     .form-dark .form-control:focus {
         background: rgba(255,255,255,0.09);
-        border-color: #10b981;
-        box-shadow: 0 0 0 3px rgba(16,185,129,0.12);
+        border-color: #8b5cf6;
+        box-shadow: 0 0 0 3px rgba(139,92,246,0.12);
         color: #e8eaed;
         outline: none;
     }
@@ -308,7 +308,7 @@
             <!-- Header -->
             <div class="plan-card-header">
                 <div class="d-flex align-items-center gap-2">
-                    <span class="plan-color-dot" style="background:{{ $plan->color ?? '#10b981' }};box-shadow:0 0 8px {{ $plan->color ?? '#10b981' }}44;"></span>
+                    <span class="plan-color-dot" style="background:{{ $plan->color ?? '#8b5cf6' }};box-shadow:0 0 8px {{ $plan->color ?? '#8b5cf6' }}44;"></span>
                     <span class="plan-name">{{ $plan->name }}</span>
                     <span class="status-badge {{ $plan->is_active ? 'active' : 'inactive' }}">
                         <i class="fas fa-circle" style="font-size:0.5rem;"></i>

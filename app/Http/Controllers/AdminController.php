@@ -34,7 +34,66 @@ class AdminController extends Controller
             'total_diets' => DietPlan::count(),
         ];
 
-        return view('admin.dashboard', compact('stats'));
+        $growth = $this->growthByMonth();
+
+        return view('admin.dashboard', compact('stats', 'growth'));
+    }
+
+    /**
+     * Faturamento da empresa (assinaturas pagas pelos personais ao Apex) e personais cadastrados, mês a mês.
+     * Últimos 12 meses, ou desde o primeiro mês com dado se for menos.
+     */
+    private function growthByMonth(): array
+    {
+        $paid = \App\Models\SubscriptionTransaction::where('status', 'approved')
+            ->whereNull('refunded_at')
+            ->get(['amount', 'paid_at', 'created_at']);
+        $personals = User::where('role', 'personal')->get(['created_at']);
+
+        $since = \Illuminate\Support\Carbon::parse(config('admin_panel.revenue_since', '2026-12-17'))->startOfDay();
+        $paid = $paid->filter(fn ($t) => ($t->paid_at ?? $t->created_at)?->gte($since));
+
+        $revenueByMonth = [];
+        foreach ($paid as $t) {
+            $month = ($t->paid_at ?? $t->created_at)?->format('Y-m');
+            if ($month) {
+                $revenueByMonth[$month] = ($revenueByMonth[$month] ?? 0) + (float) $t->amount;
+            }
+        }
+
+        $end = now()->startOfMonth();
+        $first = collect([
+            $paid->map(fn ($t) => $t->paid_at ?? $t->created_at)->filter()->min(),
+            $personals->pluck('created_at')->filter()->min(),
+        ])->filter()->min();
+        $start = $first ? \Illuminate\Support\Carbon::parse($first)->startOfMonth() : $end->copy();
+        if ($start->lt($end->copy()->subMonths(11))) {
+            $start = $end->copy()->subMonths(11);
+        }
+
+        $names = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+        $labels = $revenue = $count = [];
+        for ($m = $start->copy(); $m->lte($end); $m->addMonth()) {
+            $labels[] = $names[$m->month - 1] . '/' . $m->format('y');
+            $revenue[] = round($revenueByMonth[$m->format('Y-m')] ?? 0, 2);
+            $limit = $m->copy()->endOfMonth();
+            $count[] = $personals->filter(fn ($p) => $p->created_at && $p->created_at->lte($limit))->count();
+        }
+
+        $thisMonth = $revenueByMonth[$end->format('Y-m')] ?? 0;
+        $lastMonth = $revenueByMonth[$end->copy()->subMonth()->format('Y-m')] ?? 0;
+
+        return [
+            'since' => $since->format('d/m/Y'),
+            'labels' => $labels,
+            'revenue' => $revenue,
+            'personals' => $count,
+            'month_revenue' => round($thisMonth, 2),
+            'last_month_revenue' => round($lastMonth, 2),
+            'month_change' => $lastMonth > 0 ? (int) round(($thisMonth - $lastMonth) / $lastMonth * 100) : null,
+            'total_revenue' => round(array_sum($revenueByMonth), 2),
+            'new_personals' => $personals->filter(fn ($p) => $p->created_at && $p->created_at->gte($end))->count(),
+        ];
     }
 
     /**
