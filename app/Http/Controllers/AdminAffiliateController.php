@@ -68,23 +68,28 @@ class AdminAffiliateController extends Controller
             'status' => $status,
             'affiliateId' => $affiliateId,
             'affiliates' => Affiliate::with('user:id,name')->orderBy('code')->get(),
+            'payouts' => \App\Models\AffiliatePayout::with('affiliate.user:id,name,phone')->withCount('commissions')
+                ->when($affiliateId, fn ($q) => $q->where('affiliate_id', $affiliateId))
+                ->latest('id')->paginate(10, ['*'], 'rp')->withQueryString(),
         ]);
     }
 
-    /** Marca como pagas as comissões disponíveis escolhidas (repasse manual nesta versão). */
+    /** Marca como pagas as comissões disponíveis escolhidas e gera um repasse com recibo por afiliado (o Pix é feito por fora). */
     public function markPaid(Request $request)
     {
-        $ids = $request->validate(['ids' => ['required', 'array', 'min:1'], 'ids.*' => ['integer']])['ids'];
-
-        $count = AffiliateCommission::whereIn('id', $ids)->where('status', 'disponivel')->update([
-            'status' => 'pago',
-            'paid_at' => now(),
-            'paid_by' => Auth::id(),
-            'updated_at' => now(),
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'], 'ids.*' => ['integer'],
+            'reference' => ['nullable', 'string', 'max:250'],
         ]);
 
-        return back()->with($count ? 'success' : 'error', $count
-            ? ($count === 1 ? '1 comissão marcada como paga.' : "{$count} comissões marcadas como pagas.")
-            : 'Nenhuma comissão disponível foi marcada. Só dá para pagar o que já está disponível.');
+        $payouts = \App\Models\AffiliatePayout::payCommissions($data['ids'], Auth::id(), $data['reference'] ?? null);
+        $count = $payouts->sum(fn ($p) => $p->commissions()->count());
+        if (! $count) {
+            return back()->with('error', 'Nenhuma comissão disponível foi marcada. Só dá para pagar o que já está disponível.');
+        }
+
+        return redirect()->route('admin.affiliates.commissions')
+            ->with('success', ($count === 1 ? '1 comissão marcada como paga.' : "{$count} comissões marcadas como pagas.") . ' O recibo está logo abaixo, pronto para enviar no WhatsApp.')
+            ->with('new_payouts', $payouts->pluck('id')->all());
     }
 }

@@ -98,6 +98,18 @@
                     <p class="af-mute" style="margin-top:6px;">As comissões aparecem aqui quando um indicado paga a mensalidade.</p>
                 @endforelse
             </div>
+
+            <div class="af-card">
+                <h2>Seus recibos</h2>
+                @forelse($payouts as $p)
+                    <div class="af-row">
+                        <div><b>Recibo nº {{ $p->number }}</b><small>Pix em {{ $p->paid_at->format('d/m/Y') }} · {{ $p->commissions_count }} {{ $p->commissions_count === 1 ? 'comissão' : 'comissões' }}</small></div>
+                        <div class="r"><b>{{ $brl($p->total) }}</b><a href="{{ route('affiliates.receipt', $p) }}" class="af-pill" style="text-decoration:none;margin-top:4px;">Baixar PDF</a></div>
+                    </div>
+                @empty
+                    <p class="af-mute" style="margin-top:6px;">Quando o Apex fizer o Pix das suas comissões, o recibo aparece aqui.</p>
+                @endforelse
+            </div>
         </div>
 
         <div class="af-card">

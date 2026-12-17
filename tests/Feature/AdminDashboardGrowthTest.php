@@ -161,11 +161,14 @@ class AdminDashboardGrowthTest extends TestCase
             ->assertSee('bia@apex.test')->assertDontSee('ana@apex.test')->assertSee('1 personal encontrado');
         $this->actingAs($admin)->get(route('admin.personals.index', ['situacao' => 'ativos']))
             ->assertSee('ana@apex.test')->assertSee('cid@apex.test')->assertDontSee('bia@apex.test');
-        $this->actingAs($admin)->get(route('admin.personals.index', ['periodo' => 'mes']))
-            ->assertSee('ana@apex.test')->assertDontSee('cid@apex.test')->assertDontSee('bia@apex.test');
-        $this->actingAs($admin)->get(route('admin.personals.index', ['campo' => 'vencimento', 'de' => '2026-12-01', 'ate' => '2026-12-31']))
-            ->assertSee('cid@apex.test')->assertDontSee('ana@apex.test')->assertDontSee('bia@apex.test');
-        $this->actingAs($admin)->get(route('admin.personals.index', ['sort_by' => 'x;drop', 'de' => 'lixo']))->assertOk();
+        $ana->update(['name' => 'Ana Souza']); $bia->update(['name' => 'beatriz Lima']); $cid->update(['name' => 'Cid Moreira']);
+        $emails = fn ($r) => $r->viewData('personals')->getCollection()->pluck('email')->all();
+        $this->assertSame(['ana@apex.test', 'bia@apex.test', 'cid@apex.test'], $emails($this->actingAs($admin)->get(route('admin.personals.index', ['ordem' => 'nome']))->assertSee('Organizar por')));
+        $this->assertSame(['cid@apex.test', 'bia@apex.test', 'ana@apex.test'], $emails($this->actingAs($admin)->get(route('admin.personals.index', ['ordem' => 'nome_desc']))));
+        $this->assertSame(['cid@apex.test', 'ana@apex.test', 'bia@apex.test'], $emails($this->actingAs($admin)->get(route('admin.personals.index', ['ordem' => 'vencimento']))));
+        $this->assertSame('bia@apex.test', $emails($this->actingAs($admin)->get(route('admin.personals.index', ['ordem' => 'inativos'])))[0]);
+        $this->assertSame(['ana@apex.test', 'cid@apex.test', 'bia@apex.test'], $emails($this->actingAs($admin)->get(route('admin.personals.index', ['ordem' => 'ativos']))));
+        $this->actingAs($admin)->get(route('admin.personals.index', ['sort_by' => 'x;drop', 'ordem' => 'lixo']))->assertOk();
     }
 
     public function test_personal_nao_abre_o_dashboard_do_admin(): void

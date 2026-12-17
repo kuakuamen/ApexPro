@@ -246,6 +246,13 @@ Route::middleware(['auth', 'role:personal,affiliate', 'subscription'])->prefix('
     Route::get('/', [\App\Http\Controllers\AffiliateController::class, 'index'])->name('index');
     Route::get('/termos', [\App\Http\Controllers\AffiliateController::class, 'terms'])->name('terms');
     Route::post('/', [\App\Http\Controllers\AffiliateController::class, 'store'])->middleware('throttle:10,1')->name('store');
+    Route::get('/recibos/{payout}', [\App\Http\Controllers\AffiliateReceiptController::class, 'download'])->name('receipt');
+});
+
+// Recibo do repasse pelo link enviado no WhatsApp (token longo, sem login)
+Route::middleware('throttle:30,1')->group(function () {
+    Route::get('/recibo-afiliado/{token}', [\App\Http\Controllers\AffiliateReceiptController::class, 'show'])->name('affiliates.receipt.public');
+    Route::get('/recibo-afiliado/{token}/pdf', [\App\Http\Controllers\AffiliateReceiptController::class, 'publicPdf'])->name('affiliates.receipt.public.pdf');
 });
 
 // Rotas do Administrador
@@ -287,6 +294,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::patch('/afiliados/{affiliate}', [\App\Http\Controllers\AdminAffiliateController::class, 'update'])->name('affiliates.update');
     Route::get('/afiliados/comissoes', [\App\Http\Controllers\AdminAffiliateController::class, 'commissions'])->name('affiliates.commissions');
     Route::patch('/afiliados/comissoes/pagar', [\App\Http\Controllers\AdminAffiliateController::class, 'markPaid'])->name('affiliates.commissions.pay');
+    Route::get('/afiliados/repasses/{payout}/recibo', [\App\Http\Controllers\AffiliateReceiptController::class, 'download'])->name('affiliates.payouts.pdf');
 
     // Logs
     Route::get('/logs', [AdminController::class, 'logs'])->name('logs');

@@ -17,7 +17,7 @@ class AffiliateCommission extends Model
     protected $fillable = [
         'affiliate_id', 'affiliate_referral_id', 'referred_user_id', 'asaas_payment_id', 'payment_value',
         'commission_percent', 'amount', 'status', 'payment_confirmed_at', 'release_at', 'released_at',
-        'paid_at', 'paid_by', 'cancelled_at', 'cancel_reason',
+        'paid_at', 'paid_by', 'affiliate_payout_id', 'cancelled_at', 'cancel_reason',
     ];
 
     protected function casts(): array
@@ -42,6 +42,11 @@ class AffiliateCommission extends Model
     public function referral()
     {
         return $this->belongsTo(AffiliateReferral::class, 'affiliate_referral_id');
+    }
+
+    public function payout()
+    {
+        return $this->belongsTo(AffiliatePayout::class, 'affiliate_payout_id');
     }
 
     public function referredUser()

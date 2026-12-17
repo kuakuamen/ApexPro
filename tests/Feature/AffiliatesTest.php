@@ -374,6 +374,62 @@ class AffiliatesTest extends TestCase
         $this->actingAs($a->user)->get(route('admin.affiliates.index'))->assertForbidden();
     }
 
+    public function test_repasse_gera_recibo_com_pdf_link_e_whatsapp(): void
+    {
+        config(['affiliates.enabled_for_all' => true]);
+        $a = $this->affiliate();
+        $a->user->update(['name' => 'Eduardo Luiz', 'phone' => '(45) 99999-1234', 'cpf' => '12345678909']);
+        $c = $this->referred($a);
+        $c->update(['name' => 'Cliente Indicado']);
+        $this->webhook('PAYMENT_CONFIRMED', $this->pay($c, 'pay_1'));
+        $this->webhook('PAYMENT_CONFIRMED', $this->pay($c, 'pay_2', 97, '2027-01-17'));
+        $this->webhook('PAYMENT_CONFIRMED', $this->pay($c, 'pay_3', 97, '2027-02-17'));
+        AffiliateCommission::whereIn('asaas_payment_id', ['pay_1', 'pay_2'])->update(['status' => 'disponivel']);
+
+        $outro = $this->affiliate('outro@apex.test', 'OUTRO10');
+        $c2 = $this->referred($outro, 'c2@apex.test');
+        $this->webhook('PAYMENT_CONFIRMED', $this->pay($c2, 'pay_9'));
+        AffiliateCommission::where('asaas_payment_id', 'pay_9')->update(['status' => 'disponivel']);
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)->patch(route('admin.affiliates.commissions.pay'), [
+            'ids' => AffiliateCommission::pluck('id')->all(), 'reference' => 'E1234PIX',
+        ])->assertRedirect(route('admin.affiliates.commissions'));
+
+        // Um repasse por afiliado, só com o que estava disponível
+        $this->assertSame(2, \App\Models\AffiliatePayout::count());
+        $p = \App\Models\AffiliatePayout::where('affiliate_id', $a->id)->first();
+        $this->assertEquals(38.80, (float) $p->total);
+        $this->assertSame(2, $p->commissions()->count());
+        $this->assertSame('a_liberar', AffiliateCommission::where('asaas_payment_id', 'pay_3')->value('status'));
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{4}$/', $p->number);
+        $this->assertNotSame($p->number, \App\Models\AffiliatePayout::where('affiliate_id', $outro->id)->value('number'));
+
+        // Admin vê o repasse com os botões
+        $wa = $p->whatsappUrl();
+        $this->assertStringStartsWith('https://wa.me/5545999991234?text=', $wa);
+        $this->assertStringContainsString(rawurlencode('R$ 38,80'), $wa);
+        $this->assertStringContainsString(rawurlencode($p->publicUrl()), $wa);
+        $this->actingAs($admin)->get(route('admin.affiliates.commissions'))->assertOk()
+            ->assertSee('Repasses e recibos')->assertSee('Nº ' . $p->number)->assertSee('Enviar no WhatsApp')->assertSee('Baixar recibo');
+
+        // Página pública pelo token: sem login, com CPF mascarado
+        auth()->logout();
+        $this->get($p->publicUrl())->assertOk()->assertSee('Eduardo Luiz')->assertSee('R$ 38,80')->assertSee('E1234PIX')
+            ->assertSee('Cliente Indicado')->assertSee('***.456.789-**')->assertDontSee('12345678909')->assertHeader('X-Robots-Tag');
+        $this->get(route('affiliates.receipt.public.pdf', $p->token))->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->get(route('affiliates.receipt.public', str_repeat('x', 48)))->assertNotFound();
+        $this->get(route('affiliates.receipt.public', 'curto'))->assertNotFound();
+
+        // PDF logado: admin e o dono sim; outro afiliado não
+        $this->actingAs($admin)->get(route('admin.affiliates.payouts.pdf', $p))->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->actingAs($a->user->fresh())->get(route('affiliates.receipt', $p))->assertOk();
+        $this->actingAs($outro->user->fresh())->get(route('affiliates.receipt', $p))->assertForbidden();
+
+        // Painel do afiliado mostra os recibos dele
+        $this->actingAs($a->user->fresh())->get(route('affiliates.index'))->assertOk()->assertSee('Seus recibos')->assertSee('Recibo nº ' . $p->number);
+    }
+
     public function test_ranking_mostra_so_o_primeiro_nome_e_a_posicao_de_cada_um(): void
     {
         config(['affiliates.enabled_for_all' => true]);

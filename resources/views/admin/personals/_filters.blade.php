@@ -9,7 +9,7 @@
     .pf-chip.on b { background: rgba(255,255,255,.15); color: #fff; }
     .pf-chip .dot { width: 8px; height: 8px; border-radius: 50%; }
     .pf-row > div { min-width: 0; }
-    .pf-row { display: grid; grid-template-columns: minmax(0, 2fr) 170px 150px 150px auto; gap: 10px; align-items: end; }
+    .pf-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; }
     .pf label { display: block; font-size: .75rem; font-weight: 600; color: #6b6b80; margin-bottom: 5px; }
     .pf input, .pf select { width: 100%; height: 42px; border: 1px solid #e3e3ec; border-radius: 10px; padding: 0 .8rem; font-size: .9rem; color: #0b0b12; background: #fff; outline: none; }
     .pf input:focus, .pf select:focus { border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139,92,246,.12); }
@@ -18,7 +18,7 @@
     .pf-quick a.on, .pf-quick a:hover { border-color: #c4b5fd; background: #f5f3ff; color: #6d28d9; }
     .pf-actions { display: flex; gap: 8px; }
     .pf-result { font-size: .88rem; color: #5b5b70; margin: 0 0 .75rem 2px; }
-    @media (max-width: 991px) { .pf-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .pf-row .pf-search { grid-column: 1 / -1; } .pf-actions { grid-column: 1 / -1; } .pf-actions .btn { flex: 1; } }
+    @media (max-width: 991px) { .pf-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .pf-row .pf-search, .pf-row .pf-order { grid-column: 1 / -1; } .pf-actions { grid-column: 1 / -1; } .pf-actions .btn { flex: 1; } }
 </style>
 @php
     $q = fn (array $over) => route('admin.personals.index', array_filter(array_merge(request()->except('page'), $over), fn ($v) => $v !== null && $v !== ''));
@@ -37,36 +37,23 @@
                 <label>Buscar</label>
                 <input type="text" name="search" placeholder="Nome, e-mail ou telefone..." value="{{ request('search') }}">
             </div>
-            <div>
-                <label>Filtrar data por</label>
-                <select name="campo">
-                    <option value="cadastro" {{ $filters['campo'] === 'cadastro' ? 'selected' : '' }}>Data de cadastro</option>
-                    <option value="vencimento" {{ $filters['campo'] === 'vencimento' ? 'selected' : '' }}>Vencimento</option>
+            <div class="pf-order">
+                <label>Organizar por</label>
+                <select name="ordem" onchange="this.form.submit()">
+                    @foreach($filters['orders'] as $k => $label)
+                        <option value="{{ $k }}" {{ $filters['ordem'] === $k ? 'selected' : '' }}>{{ $label }}</option>
+                    @endforeach
                 </select>
             </div>
-            <div><label>De</label><input type="date" name="de" value="{{ $filters['periodo'] ? '' : $filters['de'] }}"></div>
-            <div><label>Até</label><input type="date" name="ate" value="{{ $filters['periodo'] ? '' : $filters['ate'] }}"></div>
             <div class="pf-actions">
                 <button type="submit" class="btn btn-primary" style="height:42px;padding:0 1.2rem;white-space:nowrap;"><i class="fas fa-filter me-1"></i> Filtrar</button>
                 <a href="{{ route('admin.personals.index') }}" class="btn btn-secondary" style="height:42px;display:inline-flex;align-items:center;" title="Limpar filtros"><i class="fas fa-times"></i></a>
             </div>
         </div>
-        <div class="pf-quick">
-            Atalhos:
-            <a href="{{ $q(['periodo' => 'mes', 'de' => null, 'ate' => null]) }}" class="{{ $filters['periodo'] === 'mes' ? 'on' : '' }}">Este mês</a>
-            <a href="{{ $q(['periodo' => '30d', 'de' => null, 'ate' => null]) }}" class="{{ $filters['periodo'] === '30d' ? 'on' : '' }}">Últimos 30 dias</a>
-            @if($filters['periodo'] || $filters['de'] || $filters['ate'])
-                <a href="{{ $q(['periodo' => null, 'de' => null, 'ate' => null]) }}">Sem período</a>
-            @endif
-        </div>
     </form>
 </div>
 <p class="pf-result">
     {{ $personals->total() }} {{ $personals->total() === 1 ? 'personal encontrado' : 'personais encontrados' }}
-    @if($filters['periodo'] || $filters['de'] || $filters['ate'])
-        · {{ $filters['campo'] === 'vencimento' ? 'vencimento' : 'cadastro' }}
-        {{ $filters['de'] ? 'de ' . \Illuminate\Support\Carbon::parse($filters['de'])->format('d/m/Y') : '' }}
-        {{ $filters['ate'] ? 'até ' . \Illuminate\Support\Carbon::parse($filters['ate'])->format('d/m/Y') : '' }}
-    @endif
+    @if($filters['ordem'] !== 'padrao') · organizado por {{ mb_strtolower($filters['orders'][$filters['ordem']]) }}@endif
 </p>
 

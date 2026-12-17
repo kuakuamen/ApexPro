@@ -38,6 +38,7 @@ class AffiliateController extends Controller
             'referrals' => $referrals,
             'ranking' => Affiliates::ranking($affiliate),
             'commissions' => $affiliate->commissions()->with('referredUser:id,name')->latest('id')->limit(20)->get(),
+            'payouts' => $affiliate->payouts()->withCount('commissions')->latest('id')->limit(12)->get(),
             'holdDays' => (int) config('affiliates.hold_days'),
             'termsVersion' => config('affiliates.terms_version'),
         ]);

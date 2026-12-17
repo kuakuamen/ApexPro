@@ -120,32 +120,7 @@ class AdminController extends Controller
             });
         }
 
-        // Período: por data de cadastro ou de vencimento da assinatura. Atalhos: este mês, últimos 30 dias.
-        $field = $request->get('campo') === 'vencimento' ? 'vencimento' : 'cadastro';
-        [$from, $to] = match ($request->get('periodo')) {
-            'mes' => [now()->startOfMonth(), now()->endOfMonth()],
-            '30d' => [now()->subDays(30)->startOfDay(), now()->endOfDay()],
-            default => [
-                $request->filled('de') ? rescue(fn () => \Illuminate\Support\Carbon::parse($request->de)->startOfDay(), null, false) : null,
-                $request->filled('ate') ? rescue(fn () => \Illuminate\Support\Carbon::parse($request->ate)->endOfDay(), null, false) : null,
-            ],
-        };
-        if ($from || $to) {
-            if ($field === 'cadastro') {
-                $from && $query->where('created_at', '>=', $from);
-                $to && $query->where('created_at', '<=', $to);
-            } else {
-                $query->whereHas('professionalSubscription', function ($q) use ($from, $to) {
-                    $from && $q->where('expires_at', '>=', $from);
-                    $to && $q->where('expires_at', '<=', $to);
-                });
-            }
-        }
-
         $all = $query->orderByDesc('created_at')->get();
-        if ($field === 'vencimento' && ($from || $to || $request->get('campo') === 'vencimento')) {
-            $all = $all->sortBy(fn ($u) => $u->professionalSubscription?->expires_at?->timestamp ?? PHP_INT_MAX)->values();
-        }
 
         // Situação: mesma regra do dashboard (conta ligada + acesso liberado). Vencido, suspenso e cancelado = inativo.
         $situacao = in_array($request->get('situacao'), ['ativos', 'inativos'], true) ? $request->get('situacao') : null;
@@ -156,19 +131,46 @@ class AdminController extends Controller
             $all = $all->filter(fn ($u) => $situacao === 'ativos' ? $isActive($u) : ! $isActive($u))->values();
         }
 
+        // Organizar por (Padrão = mais recentes primeiro, como sempre foi)
+        $ordem = array_key_exists((string) $request->get('ordem'), self::PERSONAL_ORDERS) ? $request->get('ordem') : 'padrao';
+        $name = fn ($u) => mb_strtolower(\Illuminate\Support\Str::ascii((string) $u->name));
+        $created = fn ($u) => $u->created_at?->timestamp ?? 0;
+        $expires = fn ($u) => $u->professionalSubscription?->expires_at?->timestamp ?? PHP_INT_MAX;
+        $now = now()->timestamp;
+        $all = match ($ordem) {
+            'nome' => $all->sortBy($name, SORT_NATURAL),
+            'nome_desc' => $all->sortByDesc($name, SORT_NATURAL),
+            'cadastro' => $all->sortByDesc($created),
+            // Próximos a vencer primeiro; os já vencidos e sem assinatura vão para o fim
+            'vencimento' => $all->sortBy(fn ($u) => [$expires($u) < $now ? 1 : 0, $expires($u) < $now ? -$expires($u) : $expires($u)]),
+            'ativos' => $all->sortBy(fn ($u) => [$isActive($u) ? 0 : 1, -$created($u)]),
+            'inativos' => $all->sortBy(fn ($u) => [$isActive($u) ? 1 : 0, -$created($u)]),
+            default => $all,
+        };
+        $all = $all->values();
+
         $page = \Illuminate\Pagination\Paginator::resolveCurrentPage();
         $personals = new \Illuminate\Pagination\LengthAwarePaginator(
             $all->forPage($page, 15)->values(), $all->count(), 15, $page,
             ['path' => $request->url(), 'query' => $request->query()]
         );
         $filters = [
-            'situacao' => $situacao, 'campo' => $field, 'periodo' => $request->get('periodo'),
-            'de' => $from?->format('Y-m-d'), 'ate' => $to?->format('Y-m-d'), 'counts' => $counts,
-            'active' => $situacao || $from || $to || $request->filled('search'),
+            'situacao' => $situacao, 'ordem' => $ordem, 'orders' => self::PERSONAL_ORDERS, 'counts' => $counts,
+            'active' => $situacao || $ordem !== 'padrao' || $request->filled('search'),
         ];
 
         return view('admin.personals.index', compact('personals', 'filters'));
     }
+
+    private const PERSONAL_ORDERS = [
+        'padrao' => 'Padrão',
+        'nome' => 'Nome (A–Z)',
+        'nome_desc' => 'Nome (Z–A)',
+        'cadastro' => 'Data de cadastro (mais recentes)',
+        'vencimento' => 'Vencimento (mais próximo)',
+        'ativos' => 'Ativos primeiro',
+        'inativos' => 'Inativos primeiro',
+    ];
 
     /**
      * Visualizar detalhes de um personal

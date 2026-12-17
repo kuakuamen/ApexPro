@@ -39,6 +39,11 @@ class Affiliate extends Model
         return $this->hasMany(AffiliateCommission::class);
     }
 
+    public function payouts()
+    {
+        return $this->hasMany(AffiliatePayout::class);
+    }
+
     public function isActive(): bool
     {
         return $this->status === 'ativo';
