@@ -133,14 +133,39 @@ class AdminDashboardGrowthTest extends TestCase
         $this->user('aluno', 'carlos.aluno@apex.test');
 
         $res = $this->actingAs($admin)->get(route('admin.users.index'))->assertOk()
-            ->assertSee('apx-admin-users-open')->assertSee('Alunos dos personais');
-        $this->assertSame(2, $res->viewData('team')->total());
+            ->assertSee('apx-admin-users-open')->assertSee('Administradores do Apex')->assertDontSee('carla@apex.test');
+        $this->assertSame(1, $res->viewData('team')->total()); // só admins; personais ficam no menu Personais
         $this->assertSame(2, $res->viewData('students')->total());
 
         $res = $this->actingAs($admin)->get(route('admin.users.index', ['search' => 'carl']))->assertOk()
-            ->assertSee('carla@apex.test')->assertSee('carlos.aluno@apex.test')->assertDontSee('bruno@apex.test');
-        $this->assertSame(1, $res->viewData('team')->total());
+            ->assertSee('carlos.aluno@apex.test')->assertDontSee('bruno@apex.test');
+        $this->assertSame(0, $res->viewData('team')->total());
         $this->assertSame(1, $res->viewData('students')->total());
+    }
+
+    public function test_personais_filtra_por_situacao_e_data(): void
+    {
+        Carbon::setTestNow('2026-12-17 12:00:00');
+        $admin = $this->user('admin', 'admin@apex.test');
+        $ana = $this->user('personal', 'ana@apex.test', '2026-12-05');
+        $this->sub($ana, '2026-12-05', '2027-01-05', 'active');
+        $bia = $this->user('personal', 'bia@apex.test', '2026-05-10');
+        $this->sub($bia, '2026-05-10', '2026-06-10', 'suspended');
+        $cid = $this->user('personal', 'cid@apex.test', '2026-11-20');
+        $this->sub($cid, '2026-11-20', '2026-12-28', 'active');
+
+        $r = $this->actingAs($admin)->get(route('admin.personals.index'))->assertOk()->assertSee('Padrão')->assertSee('3 personais encontrados');
+        $this->assertSame(['todos' => 3, 'ativos' => 2, 'inativos' => 1], $r->viewData('filters')['counts']);
+
+        $this->actingAs($admin)->get(route('admin.personals.index', ['situacao' => 'inativos']))
+            ->assertSee('bia@apex.test')->assertDontSee('ana@apex.test')->assertSee('1 personal encontrado');
+        $this->actingAs($admin)->get(route('admin.personals.index', ['situacao' => 'ativos']))
+            ->assertSee('ana@apex.test')->assertSee('cid@apex.test')->assertDontSee('bia@apex.test');
+        $this->actingAs($admin)->get(route('admin.personals.index', ['periodo' => 'mes']))
+            ->assertSee('ana@apex.test')->assertDontSee('cid@apex.test')->assertDontSee('bia@apex.test');
+        $this->actingAs($admin)->get(route('admin.personals.index', ['campo' => 'vencimento', 'de' => '2026-12-01', 'ate' => '2026-12-31']))
+            ->assertSee('cid@apex.test')->assertDontSee('ana@apex.test')->assertDontSee('bia@apex.test');
+        $this->actingAs($admin)->get(route('admin.personals.index', ['sort_by' => 'x;drop', 'de' => 'lixo']))->assertOk();
     }
 
     public function test_personal_nao_abre_o_dashboard_do_admin(): void

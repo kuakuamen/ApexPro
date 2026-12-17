@@ -115,47 +115,7 @@
     </a>
 </div>
 
-{{-- Stats --}}
-@php
-    $total   = $personals->total();
-    $ativos  = \App\Models\User::where('role','personal')->where('is_active',true)->count();
-    $inativos = \App\Models\User::where('role','personal')->where('is_active',false)->count();
-@endphp
-<div class="row g-3 mb-4">
-    <div class="col-4"><div class="stat-mini"><div class="stat-mini-value">{{ $total }}</div><div class="stat-mini-label">Total</div></div></div>
-    <div class="col-4"><div class="stat-mini"><div class="stat-mini-value">{{ $ativos }}</div><div class="stat-mini-label">Ativos</div></div></div>
-    <div class="col-4"><div class="stat-mini" style="border-color:rgba(239,68,68,0.2);"><div class="stat-mini-value" style="color:#ef4444;">{{ $inativos }}</div><div class="stat-mini-label">Inativos</div></div></div>
-</div>
-
-{{-- Filtros --}}
-<div class="card mb-4">
-    <div class="card-body" style="padding:1.25rem 1.5rem;">
-        <form method="GET" action="{{ route('admin.personals.index') }}">
-            <div class="d-flex flex-wrap gap-3 align-items-end">
-                <div style="flex:1;min-width:200px;">
-                    <label style="font-size:0.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.06em;font-weight:700;display:block;margin-bottom:6px;">Buscar</label>
-                    <input type="text" name="search" class="filter-input w-100" placeholder="Nome, email ou telefone..." value="{{ request('search') }}">
-                </div>
-                <div style="min-width:160px;">
-                    <label style="font-size:0.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.06em;font-weight:700;display:block;margin-bottom:6px;">Status</label>
-                    <select name="status" class="filter-input w-100">
-                        <option value="">Todos os status</option>
-                        <option value="1" {{ request('status')==='1' ? 'selected':'' }}>Ativos</option>
-                        <option value="0" {{ request('status')==='0' ? 'selected':'' }}>Inativos</option>
-                    </select>
-                </div>
-                <div class="d-flex gap-2">
-                    <button type="submit" class="btn btn-primary" style="padding:0.6rem 1.25rem;white-space:nowrap;">
-                        <i class="fas fa-search me-1"></i> Filtrar
-                    </button>
-                    <a href="{{ route('admin.personals.index') }}" class="btn btn-secondary" style="padding:0.6rem 1rem;">
-                        <i class="fas fa-times"></i>
-                    </a>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
+@include('admin.personals._filters')
 
 {{-- Lista --}}
 <div style="display:flex;flex-direction:column;gap:0.75rem;">
@@ -163,8 +123,9 @@
         @php
             $initial = strtoupper(substr($personal->name, 0, 1));
             $pSub = $personal->professionalSubscription;
-            $isActive = $pSub && $pSub->isActive();
-            $isExpired = $pSub && ($pSub->isExpired() || in_array($pSub->status, ['overdue','suspended']));
+            // Mesma regra do dashboard e do filtro: conta ligada + acesso liberado
+            $isActive = $personal->is_active && $personal->hasActiveSubscription();
+            $isExpired = ! $isActive && $pSub && ($pSub->isExpired() || in_array($pSub->status, ['overdue','suspended']));
         @endphp
         <div class="personal-card">
             {{-- Avatar --}}
@@ -174,7 +135,12 @@
             <div style="flex:1;min-width:0;">
                 <div class="d-flex align-items-center gap-2 flex-wrap">
                     <span style="font-weight:700;color:#0b0b12;font-size:0.95rem;">{{ $personal->name }}</span>
-                    @if($isExpired)
+                    @if($isActive)
+                        <span class="status-badge status-active">
+                            <span style="width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block;"></span>
+                            Ativo
+                        </span>
+                    @elseif($isExpired)
                         <span class="status-badge status-expired">
                             <span style="width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block;"></span>
                             Vencido

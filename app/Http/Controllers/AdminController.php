@@ -108,16 +108,10 @@ class AdminController extends Controller
      */
     public function listPersonals(Request $request)
     {
-        $query = User::where('role', 'personal');
+        $query = User::where('role', 'personal')->with(['professionalSubscription', 'affiliate']);
 
-        // Filtro por status
-        if ($request->has('status') && $request->status !== '') {
-            $status = $request->status;
-            $query->where('is_active', $status);
-        }
-
-        // Busca por nome ou email
-        if ($request->has('search') && $request->search !== '') {
+        // Busca por nome, e-mail ou telefone
+        if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
@@ -126,14 +120,54 @@ class AdminController extends Controller
             });
         }
 
-        // Ordenação
-        $sortBy = $request->get('sort_by', 'created_at');
-        $sortOrder = $request->get('sort_order', 'desc');
-        $query->orderBy($sortBy, $sortOrder);
+        // Período: por data de cadastro ou de vencimento da assinatura. Atalhos: este mês, últimos 30 dias.
+        $field = $request->get('campo') === 'vencimento' ? 'vencimento' : 'cadastro';
+        [$from, $to] = match ($request->get('periodo')) {
+            'mes' => [now()->startOfMonth(), now()->endOfMonth()],
+            '30d' => [now()->subDays(30)->startOfDay(), now()->endOfDay()],
+            default => [
+                $request->filled('de') ? rescue(fn () => \Illuminate\Support\Carbon::parse($request->de)->startOfDay(), null, false) : null,
+                $request->filled('ate') ? rescue(fn () => \Illuminate\Support\Carbon::parse($request->ate)->endOfDay(), null, false) : null,
+            ],
+        };
+        if ($from || $to) {
+            if ($field === 'cadastro') {
+                $from && $query->where('created_at', '>=', $from);
+                $to && $query->where('created_at', '<=', $to);
+            } else {
+                $query->whereHas('professionalSubscription', function ($q) use ($from, $to) {
+                    $from && $q->where('expires_at', '>=', $from);
+                    $to && $q->where('expires_at', '<=', $to);
+                });
+            }
+        }
 
-        $personals = $query->paginate(15);
+        $all = $query->orderByDesc('created_at')->get();
+        if ($field === 'vencimento' && ($from || $to || $request->get('campo') === 'vencimento')) {
+            $all = $all->sortBy(fn ($u) => $u->professionalSubscription?->expires_at?->timestamp ?? PHP_INT_MAX)->values();
+        }
 
-        return view('admin.personals.index', compact('personals'));
+        // Situação: mesma regra do dashboard (conta ligada + acesso liberado). Vencido, suspenso e cancelado = inativo.
+        $situacao = in_array($request->get('situacao'), ['ativos', 'inativos'], true) ? $request->get('situacao') : null;
+        $isActive = fn (User $u) => $u->is_active && $u->hasActiveSubscription();
+        $counts = ['todos' => $all->count(), 'ativos' => $all->filter($isActive)->count()];
+        $counts['inativos'] = $counts['todos'] - $counts['ativos'];
+        if ($situacao) {
+            $all = $all->filter(fn ($u) => $situacao === 'ativos' ? $isActive($u) : ! $isActive($u))->values();
+        }
+
+        $page = \Illuminate\Pagination\Paginator::resolveCurrentPage();
+        $personals = new \Illuminate\Pagination\LengthAwarePaginator(
+            $all->forPage($page, 15)->values(), $all->count(), 15, $page,
+            ['path' => $request->url(), 'query' => $request->query()]
+        );
+        $filters = [
+            'situacao' => $situacao, 'campo' => $field, 'periodo' => $request->get('periodo'),
+            'de' => $from?->format('Y-m-d'), 'ate' => $to?->format('Y-m-d'), 'counts' => $counts,
+            'active' => $situacao || $from || $to || $request->filled('search'),
+        ];
+
+        return view('admin.personals.index', compact('personals', 'filters'));
     }
 
     /**
@@ -358,8 +392,8 @@ class AdminController extends Controller
             });
         }
 
-        // Dois grupos na tela: equipe/clientes do Apex (admin, personal, afiliado, nutri) e alunos.
-        $team = (clone $query)->where('role', '!=', 'aluno')->with(['professionalSubscription'])->latest()
+        // Dois grupos na tela: administradores do Apex e alunos. Personais ficam no menu Personais.
+        $team = (clone $query)->where('role', 'admin')->with(['professionalSubscription'])->latest()
             ->paginate(20, ['*'], 'pu')->withQueryString();
         $students = (clone $query)->where('role', 'aluno')->latest()
             ->paginate(20, ['*'], 'pa')->withQueryString();

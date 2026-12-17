@@ -123,16 +123,14 @@
 
 {{-- Stats rápidas --}}
 @php
-    $totalUsers    = \App\Models\User::count();
-    $totalPersonal = \App\Models\User::where('role','personal')->count();
+    $totalAdmins   = \App\Models\User::where('role','admin')->count();
     $totalAlunos   = \App\Models\User::where('role','aluno')->count();
-    $totalAtivos   = \App\Models\User::where('is_active', true)->count();
+    $totalAtivos   = \App\Models\User::where('role','aluno')->where('is_active', true)->count();
 @endphp
 <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3"><div class="stat-mini"><div class="stat-mini-value">{{ $totalUsers }}</div><div class="stat-mini-label">Total</div></div></div>
-    <div class="col-6 col-md-3"><div class="stat-mini" style="border-color:rgba(6,182,212,0.2);"><div class="stat-mini-value" style="color:#06b6d4;">{{ $totalPersonal }}</div><div class="stat-mini-label">Personals</div></div></div>
-    <div class="col-6 col-md-3"><div class="stat-mini" style="border-color:rgba(168,85,247,0.2);"><div class="stat-mini-value" style="color:#a855f7;">{{ $totalAlunos }}</div><div class="stat-mini-label">Alunos</div></div></div>
-    <div class="col-6 col-md-3"><div class="stat-mini"><div class="stat-mini-value">{{ $totalAtivos }}</div><div class="stat-mini-label">Ativos</div></div></div>
+    <div class="col-4"><div class="stat-mini"><div class="stat-mini-value">{{ $totalAdmins }}</div><div class="stat-mini-label">Administradores</div></div></div>
+    <div class="col-4"><div class="stat-mini" style="border-color:rgba(168,85,247,0.2);"><div class="stat-mini-value" style="color:#a855f7;">{{ $totalAlunos }}</div><div class="stat-mini-label">Alunos</div></div></div>
+    <div class="col-4"><div class="stat-mini"><div class="stat-mini-value">{{ $totalAtivos }}</div><div class="stat-mini-label">Alunos ativos</div></div></div>
 </div>
 
 {{-- Filtros --}}
@@ -149,9 +147,6 @@
                     <select name="role" class="filter-input w-100">
                         <option value="">Todos os tipos</option>
                         <option value="admin"    {{ request('role')==='admin'    ? 'selected':'' }}>Admin</option>
-                        <option value="personal" {{ request('role')==='personal' ? 'selected':'' }}>Personal</option>
-                        <option value="nutri"    {{ request('role')==='nutri'    ? 'selected':'' }}>Nutricionista</option>
-                        <option value="affiliate" {{ request('role')==='affiliate' ? 'selected':'' }}>Afiliado</option>
                         <option value="aluno"    {{ request('role')==='aluno'    ? 'selected':'' }}>Aluno</option>
                     </select>
                 </div>
@@ -191,7 +186,7 @@
     .ug-empty { text-align: center; padding: 2rem 1rem; color: #6b7280; font-size: .92rem; }
 </style>
 @foreach ([
-    ['team', 'Usuários', 'Admins, personais e afiliados', $team, 'fa-user-tie'],
+    ['team', 'Usuários', 'Administradores do Apex', $team, 'fa-user-shield'],
     ['students', 'Alunos', 'Alunos dos personais', $students, 'fa-user-graduate'],
 ] as [$key, $title, $sub, $list, $icon])
     <details class="ug" data-key="{{ $key }}" {{ $key === 'team' ? 'open' : '' }}>
