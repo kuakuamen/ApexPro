@@ -95,6 +95,7 @@ Route::prefix('assistant')
 
         // Agenda do personal
         Route::get('agenda', [AgendaController::class, 'index']);
+        Route::get('agenda/check', [AgendaController::class, 'check']);
         Route::post('agenda', [AgendaController::class, 'store']);
         Route::post('agenda/slots/change', [AgendaController::class, 'changeSlots']); // horários fixos da semana
         Route::patch('agenda/{event}', [AgendaController::class, 'update'])->whereNumber('event');

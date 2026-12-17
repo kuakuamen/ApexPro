@@ -173,9 +173,24 @@ class AgendaController extends Controller
             ->all();
     }
 
+    /** GET agenda/check — os mesmos campos do POST: diz se o compromisso já existe agora. Não grava nada. */
+    public function check(Request $request): JsonResponse
+    {
+        $found = $this->agenda->conflicts($this->me(), $request->all());
+
+        return $this->ok([
+            'exists' => $found['exists']?->toApi(),
+            'same_time' => $found['same_time']->map->toApi()->values(),
+        ]);
+    }
+
     /** POST agenda {"type":"avaliacao","starts_at":"2026-12-08 08:00","student_id":12} (ou "person_name") */
     public function store(Request $request): JsonResponse
     {
+        if ($existing = $this->agenda->conflicts($this->me(), $request->all())['exists']) {
+            return $this->fail('already_exists', 'Esse compromisso já está na agenda. Nada foi duplicado.', 409, ['event' => $existing->toApi()]);
+        }
+
         $event = $this->agenda->create($this->me(), $request->all(), 'whatsapp');
 
         return $this->ok([

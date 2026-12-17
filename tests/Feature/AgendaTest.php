@@ -96,6 +96,50 @@ class AgendaTest extends TestCase
         ])->assertCreated()->assertJsonPath('event.person', 'Maria')->assertJsonPath('event.title', 'Reposição de aula · Maria');
     }
 
+    public function test_whatsapp_does_not_duplicate_but_books_again_after_panel_deletion(): void
+    {
+        $p = $this->personal();
+        $glaucia = $this->student($p, 'Glaucia Mulinari', 'F');
+        $jose = ['type' => 'avaliacao', 'starts_at' => '2026-12-12 08:30', 'person_name' => 'José'];
+        $gla = ['type' => 'avaliacao', 'starts_at' => '2026-12-12 08:00', 'student_id' => $glaucia->id];
+        $check = fn (array $d) => $this->api()->getJson('/api/assistant/agenda/check?' . http_build_query($d))->assertOk();
+
+        foreach ([$jose, $gla] as $d) {
+            $check($d)->assertJsonPath('exists', null);
+            $id = $this->api()->postJson('/api/assistant/agenda', $d)->assertCreated()->json('event.id');
+            $check($d)->assertJsonPath('exists.id', $id);
+            $this->api()->postJson('/api/assistant/agenda', $d)->assertStatus(409)
+                ->assertJsonPath('error', 'already_exists')->assertJsonPath('event.id', $id);
+        }
+        $this->assertSame(2, AgendaEvent::count());
+        $check(['person_name' => 'JOSE'] + $jose)->assertJsonPath('exists.person', 'José');
+
+        // Excluídos no painel: pedir de novo agenda de novo.
+        foreach (AgendaEvent::all() as $e) {
+            $this->flushHeaders()->actingAs($p)->delete('/personal/agenda/' . $e->id)->assertRedirect();
+        }
+        foreach ([$jose, $gla] as $d) {
+            $check($d)->assertJsonPath('exists', null);
+            $this->api()->postJson('/api/assistant/agenda', $d)->assertCreated();
+        }
+        $this->assertSame(2, AgendaEvent::where('status', 'scheduled')->count());
+    }
+
+    public function test_check_shows_others_at_same_time_and_never_another_personals(): void
+    {
+        $p = $this->personal();
+        $other = $this->personal('(45) 98888-7777', 'Outro');
+        $d = ['type' => 'aula', 'starts_at' => '2026-12-12 08:00', 'person_name' => 'Ana'];
+        app(\App\Services\AgendaService::class)->create($other, $d);
+        $url = fn (array $x) => '/api/assistant/agenda/check?' . http_build_query($x + $d);
+
+        $this->api()->getJson($url([]))->assertOk()->assertJsonPath('exists', null)->assertJsonCount(0, 'same_time');
+        $this->api()->postJson('/api/assistant/agenda', $d)->assertCreated();
+        $this->api()->getJson($url(['person_name' => 'Bia']))->assertJsonPath('exists', null)->assertJsonPath('same_time.0.person', 'Ana');
+        $this->api()->getJson($url(['starts_at' => '2026-12-01 08:00']))->assertStatus(422);
+        $this->assertSame(1, AgendaEvent::where('personal_id', $p->id)->count());
+    }
+
     public function test_past_date_and_foreign_student_are_refused(): void
     {
         $this->personal();

@@ -9,6 +9,7 @@ use App\Support\BrazilPhone;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -65,6 +66,35 @@ class AgendaService
         }
 
         return $data;
+    }
+
+    /**
+     * O que já está marcado na mesma data e hora, lido do banco neste momento.
+     * "exists" é o mesmo compromisso (mesmo tipo e mesma pessoa); "same_time" são os outros do horário.
+     *
+     * @return array{exists: ?AgendaEvent, same_time: Collection}
+     *
+     * @throws ValidationException
+     */
+    public function conflicts(User $personal, array $input): array
+    {
+        $data = $this->validate($personal, $input);
+        $key = fn (?string $s) => Str::lower(Str::ascii(trim((string) $s)));
+        $person = $key($data['person_name'] ?? null);
+        $title = $key($data['title'] ?? null);
+
+        $same = AgendaEvent::with('student')->scheduled()
+            ->where('personal_id', $personal->id)
+            ->whereBetween('starts_at', [$data['starts_at']->copy()->startOfMinute(), $data['starts_at']->copy()->endOfMinute()])
+            ->get();
+
+        $exists = $same->first(fn (AgendaEvent $e) => $e->type === $data['type'] && match (true) {
+            ! empty($data['student_id']) => (int) $e->student_id === (int) $data['student_id'],
+            $person !== '' => $key($e->personLabel()) === $person,
+            default => $e->personLabel() === null && $key($e->title) === ($title ?: $key(AgendaEvent::defaultTitle($data['type'], null))),
+        });
+
+        return ['exists' => $exists, 'same_time' => $same->reject(fn (AgendaEvent $e) => $e->is($exists))->values()];
     }
 
     public function create(User $personal, array $input, string $source = 'painel'): AgendaEvent
