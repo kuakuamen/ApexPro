@@ -1,6 +1,6 @@
 {{-- Novidades do ApexPro (Tela Inicial do personal): banner com setinhas. Para lançar uma novidade, acrescente um item na lista.
      title + hl: o pedaço "hl" do título sai em degradê. chips: cartõezinhos que flutuam em volta do celular.
-     pay: tela do Apex Pay no celular, com notas e moedas em volta. --}}
+     pay: tela do Apex Pay no celular, com notas e moedas em volta. aff: painel de afiliado no celular. --}}
 @php
     $news = [
         [
@@ -60,6 +60,28 @@
             ],
         ]);
     }
+    // Programa de afiliados: primeiro card para quem já vê a aba Afiliados
+    if (\App\Support\Affiliates::enabledFor(auth()->user())) {
+        array_unshift($news, [
+            'id' => 'afiliados-2026-12',
+            'tag' => 'Novidade',
+            'title' => 'Indique o Apex',
+            'hl' => 'e ganhe todo mês',
+            'text' => 'Indique o Apex para outros personais e ganhe ' . rtrim(rtrim(number_format((float) config('affiliates.commission_percent'), 2, ',', ''), '0'), ',') . '% de todas as mensalidades que eles pagarem, enquanto continuarem assinando. Quem assina com o seu cupom ganha ' . rtrim(rtrim(number_format((float) config('affiliates.discount_percent'), 2, ',', ''), '0'), ',') . '% de desconto na primeira mensalidade. Entrar é grátis.',
+            'cta' => auth()->user()?->affiliate ? 'Ver meus ganhos' : 'Quero ser afiliado',
+            'url' => route('affiliates.index'),
+            'aff' => [ // valores de exemplo
+                'code' => 'SEUCUPOM10',
+                'total' => '776,00',
+                'rows' => [['M', 'Marcos', 'Mensal', '19,40'], ['J', 'Julia', 'Anual', '194,00'], ['P', 'Paulo', 'Mensal', '19,40']],
+            ],
+            'chips' => [
+                ['🎟️', 'Cupom usado', 'Novo personal assinou'],
+                ['🔁', '20% todo mês', 'Enquanto ele pagar'],
+                ['🏆', 'Ranking', 'Veja quem mais indica'],
+            ],
+        ]);
+    }
 @endphp
 <style>
     .nw { position: relative; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); min-height: 300px; border-radius: 24px; overflow: hidden; color: #fff; isolation: isolate;
@@ -108,6 +130,12 @@
     .nw.pay .nw-glow.b { background: rgba(52, 211, 153, .5); }
     .nw.pay .nw-title em { background-image: linear-gradient(90deg, #6ee7b7, #a7f3d0 45%, #fde68a); }
     .nw.pay .nw-tag i { background: #34d399; box-shadow: 0 0 0 4px rgba(52, 211, 153, .25); }
+    .nw.aff { background: radial-gradient(70% 120% at 0% 0%, #4c1d95 0%, transparent 60%), radial-gradient(65% 100% at 100% 100%, #be185d 0%, transparent 65%), linear-gradient(135deg, #1e0b3d 0%, #2e1065 45%, #3b0a26 100%); }
+    .nw.aff .nw-glow.b { background: rgba(244, 63, 94, .45); }
+    .nw.aff .nw-title em { background-image: linear-gradient(90deg, #fda4af, #f0abfc 45%, #fde68a); }
+    .nw.aff .nw-tag i { background: #fb7185; box-shadow: 0 0 0 4px rgba(251, 113, 133, .25); }
+    .nw-aff-code { margin-top: 6px; border: 1.5px dashed #c4b5fd; border-radius: 11px; padding: 7px 9px; display: flex; justify-content: space-between; align-items: center; background: #fff; font-size: 9px; color: #6b6b80; font-weight: 700; }
+    .nw-aff-code b { font-size: 12.5px; color: #4c1d95; letter-spacing: .05em; }
     .nw-pay { background: #f6f7fb; color: #14141c; padding: 20px 9px 46px; }
     .nw-pay-top { font-size: 11px; font-weight: 800; padding: 2px 2px 7px; }
     .nw-pay-bal { border-radius: 14px; padding: 11px; color: #fff; background: linear-gradient(120deg, #111827, #312e81 55%, #6d28d9); }
@@ -168,7 +196,7 @@
 </svg>
 <div x-data="apxNews(@js($news))" x-show="list.length" x-cloak>
     <template x-if="cur()">
-        <div class="nw" :class="cur().pay && 'pay'">
+        <div class="nw" :class="(cur().pay && 'pay') || (cur().aff && 'aff')">
             <span class="nw-glow a"></span><span class="nw-glow b"></span>
             <button type="button" class="nw-x" @click="hide()" title="Esconder esta novidade">
                 <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="2.2" d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -204,6 +232,16 @@
                             <div class="nw-pay-top">Apex Pay</div>
                             <div class="nw-pay-bal"><small>Saldo disponível</small><b x-text="'R$ ' + cur().pay.balance"></b><span>Sacar</span></div>
                             <template x-for="(p, k) in cur().pay.rows" :key="k">
+                                <div class="nw-pay-row"><i x-text="p[0]"></i><span><span x-text="p[1]"></span><small x-text="p[2]"></small></span><b x-text="'+ R$ ' + p[3]"></b></div>
+                            </template>
+                        </div>
+                    </template>
+                    <template x-if="cur().aff">
+                        <div class="nw-pay">
+                            <div class="nw-pay-top">Afiliados</div>
+                            <div class="nw-pay-bal"><small>Total ganho com indicação</small><b x-text="'R$ ' + cur().aff.total"></b><span>Copiar meu link</span></div>
+                            <div class="nw-aff-code">Seu cupom <b x-text="cur().aff.code"></b></div>
+                            <template x-for="(p, k) in cur().aff.rows" :key="k">
                                 <div class="nw-pay-row"><i x-text="p[0]"></i><span><span x-text="p[1]"></span><small x-text="p[2]"></small></span><b x-text="'+ R$ ' + p[3]"></b></div>
                             </template>
                         </div>

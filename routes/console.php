@@ -22,3 +22,9 @@ Schedule::command('apexpay:sync')->dailyAt('05:00')->when(fn () => config('apexp
 
 // Remove usuários criados via PIX que não pagaram e o QR Code expirou
 Schedule::command('subscriptions:cleanup-abandoned-pix')->everyFiveMinutes();
+
+// Afiliados: comissão com 30 dias sem estorno passa de "a liberar" para "disponível"
+Artisan::command('affiliates:release', function () {
+    $this->info(\App\Support\Affiliates::releaseDue() . ' comissão(ões) liberada(s).');
+})->purpose('Libera as comissões de afiliados que passaram do prazo de proteção contra estorno');
+Schedule::command('affiliates:release')->dailyAt('04:30');

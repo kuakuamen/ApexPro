@@ -37,6 +37,7 @@ Route::get('/cobrar/{kind}/{id}/{sig}', [\App\Http\Controllers\BillingReminderCo
     ->whereIn('kind', ['s', 'p', 'a'])->whereNumber('id')->where('sig', '[a-f0-9]{12}')->middleware('throttle:60,1')->name('billing.message');
 Route::get('/planos/{plan}/checkout', [SubscriptionController::class, 'checkout'])->name('plans.checkout');
 Route::post('/planos/{plan}/process', [SubscriptionController::class, 'processPayment'])->name('plans.process');
+Route::get('/cupom/{code}', [SubscriptionController::class, 'checkCoupon'])->where('code', '[A-Za-z0-9]{1,30}')->middleware('throttle:30,1')->name('coupon.check');
 Route::post('/planos/{plan}/card-test', [SubscriptionController::class, 'processCardTest'])->name('plans.card-test');
 Route::get('/assinatura/cadastro', [SubscriptionController::class, 'showRegisterForm'])->name('subscription.register');
 Route::post('/assinatura/cadastro', [SubscriptionController::class, 'storePersonal'])->name('subscription.store');
@@ -240,6 +241,13 @@ Route::patch('/alunos/{student}/reset-password', [PersonalController::class, 're
     });
 });
 
+// Programa de afiliados: aba do personal (no piloto, só para quem está na lista) e área do afiliado que não é personal
+Route::middleware(['auth', 'role:personal,affiliate', 'subscription'])->prefix('afiliados')->name('affiliates.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\AffiliateController::class, 'index'])->name('index');
+    Route::get('/termos', [\App\Http\Controllers\AffiliateController::class, 'terms'])->name('terms');
+    Route::post('/', [\App\Http\Controllers\AffiliateController::class, 'store'])->middleware('throttle:10,1')->name('store');
+});
+
 // Rotas do Administrador
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
@@ -273,6 +281,12 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::patch('/usuarios/{user}/assinatura/estender', [AdminController::class, 'extendSubscription'])->name('users.subscription.extend');
     Route::patch('/usuarios/{user}/assinatura/plano', [AdminController::class, 'changeSubscriptionPlan'])->name('users.subscription.change-plan');
     Route::patch('/usuarios/{user}/assinatura/converter-pagante', [AdminController::class, 'convertSponsoredToPaid'])->name('users.subscription.convert-paid');
+
+    // Programa de afiliados
+    Route::get('/afiliados', [\App\Http\Controllers\AdminAffiliateController::class, 'index'])->name('affiliates.index');
+    Route::patch('/afiliados/{affiliate}', [\App\Http\Controllers\AdminAffiliateController::class, 'update'])->name('affiliates.update');
+    Route::get('/afiliados/comissoes', [\App\Http\Controllers\AdminAffiliateController::class, 'commissions'])->name('affiliates.commissions');
+    Route::patch('/afiliados/comissoes/pagar', [\App\Http\Controllers\AdminAffiliateController::class, 'markPaid'])->name('affiliates.commissions.pay');
 
     // Logs
     Route::get('/logs', [AdminController::class, 'logs'])->name('logs');
@@ -350,6 +364,10 @@ Route::middleware(['auth', 'subscription'])->group(function () {
 
 // Rota raiz inteligente
 Route::match(['get', 'head'], '/', function () {
+    // Link de indicação (/?ref=CODIGO): o código já ficou guardado, e quem chega vê os planos
+    if (!Auth::check() && request()->filled('ref')) {
+        return redirect()->route('plans.index');
+    }
     if (!Auth::check()) {
         return redirect()->route('login');
     }
@@ -359,8 +377,8 @@ Route::match(['get', 'head'], '/', function () {
     if ($user->role === 'admin') {
         return redirect()->route('admin.dashboard');
     } elseif ($user->role === 'personal') {
-        // Verificar se a assinatura expirou
-        if ($user->subscription_expires_at && $user->subscription_expires_at->isPast()) {
+        // Verificar se a assinatura expirou (parceiro isento não paga mensalidade)
+        if ($user->subscription_expires_at && $user->subscription_expires_at->isPast() && ! $user->hasAffiliateExemption()) {
             return redirect()->route('subscription.renew');
         }
         return redirect()->route('personal.dashboard');
@@ -368,6 +386,8 @@ Route::match(['get', 'head'], '/', function () {
         return redirect()->route('diets.index');
     } elseif ($user->role === 'aluno') {
         return redirect()->route('student.dashboard');
+    } elseif ($user->role === 'affiliate') {
+        return redirect()->route('affiliates.index');
     } else {
         return redirect()->route('workouts.index'); // Fallback seguro
     }

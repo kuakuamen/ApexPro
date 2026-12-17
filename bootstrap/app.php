@@ -20,6 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
         'assistant.service' => \App\Http\Middleware\AssistantServiceAuth::class,
         'ai.quota' => \App\Http\Middleware\AiQuota::class,
     ]);
+    // Link de indicação dos afiliados (?ref=CODIGO)
+    $middleware->web(append: [\App\Http\Middleware\CaptureAffiliateRef::class]);
     $middleware->validateCsrfTokens(except: [
         'webhooks/*',
     ]);

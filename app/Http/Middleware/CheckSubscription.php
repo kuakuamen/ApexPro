@@ -45,6 +45,11 @@ class CheckSubscription
                 }
             }
 
+            // Parceiro do programa de afiliados com isenção marcada pelo admin: usa o Apex sem mensalidade
+            if ($user->hasAffiliateExemption()) {
+                return $next($request);
+            }
+
             if (!$user->is_active) {
                 return redirect()->to($this->renewRedirectUrl($user));
             }

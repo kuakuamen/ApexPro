@@ -6,6 +6,9 @@
     $period = $plan['period_label'] ?? '/mês';
     $bad = fn ($field) => $errors->has($field) ? ' bad' : '';
     $trial = !$isRenewal && $trialEnabled;
+    $showCoupon = $showCoupon ?? false;
+    $couponPercent = $couponPercent ?? null;
+    $couponFirst = $couponPercent ? number_format(round($plan['price'] * (1 - $couponPercent / 100), 2), 2, ',', '.') : null;
 @endphp
 <style>
     .ck-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 28px; align-items: start; margin-top: 28px; }
@@ -251,6 +254,16 @@
                 <div class="ck-card">
                     <h2>@if(!$isRenewal)<span class="ck-step">3</span>@endif Forma de pagamento</h2>
 
+                    @if($showCoupon)
+                    {{-- Cupom de afiliado: desconto só na 1ª cobrança --}}
+                    <div style="margin-top:14px;">
+                        <label class="ck-label" for="coupon_input">Cupom de desconto</label>
+                        <input type="text" name="coupon" id="coupon_input" value="{{ old('coupon', $couponCode) }}" maxlength="30" autocomplete="off" class="ck-in{{ $bad('coupon') }}" style="text-transform:uppercase;">
+                        <p id="coupon_msg" style="margin-top:6px;font-size:13px;font-weight:600;color:#15803d;">@if($couponPercent && !$errors->has('coupon'))Cupom aplicado: {{ rtrim(rtrim(number_format($couponPercent, 2, ',', ''), '0'), ',') }}% de desconto na primeira cobrança.@endif</p>
+                        @error('coupon')<p class="ck-err">{{ $message }}</p>@enderror
+                    </div>
+                    @endif
+
                     <div class="ck-tabs">
                         <button type="button" id="tab-pix" class="tab-btn tab-active" onclick="switchTab('pix')">
                             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.3 13.35L13.35 17.3a1.5 1.5 0 01-2.7 0L6.7 13.35a1.5 1.5 0 010-2.7L10.65 6.7a1.5 1.5 0 012.7 0l3.95 3.95a1.5 1.5 0 010 2.7z"/></svg>
@@ -345,9 +358,38 @@
                     <p class="ck-note">Seu acesso volta assim que a cobrança for confirmada.</p>
                 </div>
             @endif
+            @if($showCoupon)
+                <div id="coupon-sum" class="ck-total" style="margin-top:12px;" @if(!$couponPercent) hidden @endif>
+                    <div class="ck-row"><span>Com o cupom (1ª cobrança)</span><strong id="coupon-first">R$ {{ $couponFirst }}</strong></div>
+                    <p class="ck-note">O desconto vale só na primeira cobrança. As seguintes são de R$ {{ $price }}.</p>
+                </div>
+            @endif
         </aside>
     </div>
 </div>
+
+@if($showCoupon)
+<script>
+(function () {
+    var input = document.getElementById('coupon_input'), msg = document.getElementById('coupon_msg'), sum = document.getElementById('coupon-sum'), first = document.getElementById('coupon-first');
+    var price = {{ json_encode((float) $plan['price']) }}, timer = null;
+    var brl = function (v) { return 'R$ ' + v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+    function check() {
+        var code = (input.value || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+        if (!code) { msg.textContent = ''; sum.hidden = true; return; }
+        fetch('{{ url('/cupom') }}/' + encodeURIComponent(code), { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (d.valid) {
+                    msg.style.color = '#15803d'; msg.textContent = 'Cupom aplicado: ' + String(d.percent).replace('.', ',') + '% de desconto na primeira cobrança.';
+                    first.textContent = brl(Math.round(price * (1 - d.percent / 100) * 100) / 100); sum.hidden = false;
+                } else { msg.style.color = '#be123c'; msg.textContent = d.message; sum.hidden = true; }
+            }).catch(function () {});
+    }
+    input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(check, 450); });
+})();
+</script>
+@endif
 
 @if (!$isRenewal)
 @php

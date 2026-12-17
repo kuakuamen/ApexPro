@@ -46,7 +46,7 @@ class AuthController extends Controller
             $user = Auth::user();
 
             // Verificar se o usuário está ativo
-            if (!$user->is_active) {
+            if (!$user->is_active && !$user->hasAffiliateExemption()) {
                 if ($user->role === 'personal') {
                     // Personal inativo: manter logado e redirecionar para renovação
                     $subscription = \App\Models\ProfessionalSubscription::where('user_id', $user->id)->first();
@@ -74,6 +74,8 @@ class AuthController extends Controller
                 return redirect()->route('student.dashboard');
             } elseif ($user->role === 'nutri') {
                 return redirect()->route('diets.index');
+            } elseif ($user->role === 'affiliate') {
+                return redirect()->route('affiliates.index');
             }
 
             return redirect('/');

@@ -150,8 +150,22 @@ class User extends Authenticatable
         return $this->hasMany(SubscriptionTransaction::class);
     }
 
+    public function affiliate()
+    {
+        return $this->hasOne(Affiliate::class);
+    }
+
+    /** Parceiro isento da mensalidade (marcado pelo admin no programa de afiliados). */
+    public function hasAffiliateExemption(): bool
+    {
+        return (bool) $this->affiliate?->grantsExemption();
+    }
+
     public function hasActiveSubscription(): bool
     {
+        if ($this->hasAffiliateExemption()) {
+            return true;
+        }
         $sub = $this->professionalSubscription;
         if (!$sub) return false;
         return $sub->canAccessPlatform();

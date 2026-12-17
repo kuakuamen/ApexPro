@@ -501,6 +501,11 @@
                 </a>
             </li>
             <li class="sidebar-menu-item">
+                <a href="{{ route('admin.affiliates.index') }}" class="sidebar-menu-link {{ str_starts_with(request()->route()->getName(), 'admin.affiliates') ? 'active' : '' }}">
+                    <i class="fas fa-handshake"></i> Afiliados
+                </a>
+            </li>
+            <li class="sidebar-menu-item">
                 <a href="{{ route('admin.logs') }}" class="sidebar-menu-link {{ request()->route()->getName() === 'admin.logs' ? 'active' : '' }}">
                     <i class="fas fa-history"></i> Logs
                 </a>

@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Rules\Cpf;
 use App\Services\AsaasService;
 use App\Services\MercadoPagoService;
+use App\Support\Affiliates;
 use App\Support\ApexPlans;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -179,6 +180,35 @@ class SubscriptionController extends Controller
         return $this->plans;
     }
 
+    /**
+     * Campo de cupom no checkout. No piloto ele só aparece para quem chegou pelo link de um afiliado
+     * (ou já digitou um cupom); com AFFILIATES_ENABLED_FOR_ALL aparece para todos os novos assinantes.
+     */
+    protected function couponViewData(?User $user): array
+    {
+        $code = old('coupon') ?: Affiliates::refFromCookie(request());
+        $affiliate = Affiliates::findByCode($code);
+        $firstPurchase = !$user || Affiliates::canGetFirstDiscount($user);
+        $show = $firstPurchase && (config('affiliates.enabled_for_all') || $affiliate || old('coupon'));
+
+        return [
+            'showCoupon'      => (bool) $show,
+            'couponCode'      => $show ? ($affiliate?->code ?? old('coupon')) : null,
+            'couponPercent'   => $affiliate ? (float) $affiliate->discount_percent : null,
+        ];
+    }
+
+    /** Confere o cupom enquanto a pessoa digita no checkout. */
+    public function checkCoupon(Request $request, string $code)
+    {
+        $user = Auth::check() && Auth::user()->role === 'personal' ? Auth::user() : null;
+        [$affiliate, $error] = Affiliates::checkCoupon($code, $user);
+
+        return response()->json($affiliate
+            ? ['valid' => true, 'code' => $affiliate->code, 'percent' => (float) $affiliate->discount_percent]
+            : ['valid' => false, 'message' => $error ?? 'Cupom inválido.']);
+    }
+
     public function checkout($planId)
     {
         if (!isset($this->plans[$planId])) {
@@ -203,7 +233,7 @@ class SubscriptionController extends Controller
             'defaultMethod' => $defaultMethod,
             'trialEnabled'  => (int) config('services.asaas.trial_days', 7) > 0,
             'trialDays'     => (int) config('services.asaas.trial_days', 7),
-        ]);
+        ] + $this->couponViewData(null));
     }
 
         public function processPayment(Request $request, $planId, AsaasService $asaas)
@@ -245,11 +275,18 @@ class SubscriptionController extends Controller
             'password'       => ['required', 'confirmed', Rules\Password::defaults()],
             'payment_method' => ['required', 'in:pix,credit_card'],
             'accepted_terms' => ['accepted'],
+            'coupon'         => ['nullable', 'string', 'max:30'],
         ], [
             'accepted_terms.accepted' => 'Nao podemos concluir a assinatura sem o aceite dos Termos de Uso ApexPro.',
         ]);
 
-        return DB::transaction(function () use ($validated, $plan, $planId, $paymentMethod, $request, $asaas) {
+        // Cupom de afiliado: 10% só na 1ª cobrança; o próprio cupom não vale
+        [$couponAffiliate, $couponError] = Affiliates::checkCoupon($validated['coupon'] ?? null, null, $validated['email'], $validated['cpf']);
+        if ($couponError) {
+            return back()->withInput($request->except('password', 'password_confirmation'))->withErrors(['coupon' => $couponError]);
+        }
+
+        return DB::transaction(function () use ($validated, $plan, $planId, $paymentMethod, $request, $asaas, $couponAffiliate) {
             $isPixPayment = $paymentMethod === 'pix';
             $trialDays    = $isPixPayment ? 0 : (int) config('services.asaas.trial_days', 7);
             $isTrial      = !$isPixPayment && $trialDays > 0;
@@ -283,6 +320,8 @@ class SubscriptionController extends Controller
                 'subscription_expires_at' => $trialEndsAt,
             ]);
 
+            Affiliates::attach($user, $couponAffiliate, Affiliates::refFromCookie($request), (float) $plan['price']);
+
             $subscription = ProfessionalSubscription::create([
                 'user_id'       => $user->id,
                 'plan_id'       => $planId,
@@ -299,7 +338,7 @@ class SubscriptionController extends Controller
                 'subscription_id'       => $subscription->id,
                 'user_id'               => $user->id,
                 'plan_id'               => $planId,
-                'amount'                => $plan['price'],
+                'amount'                => Affiliates::chargeValue($user, (float) $plan['price']),
                 'payment_method'        => $paymentMethod,
                 'status'                => 'pending',
                 'mp_external_reference' => Str::uuid()->toString(),
@@ -416,7 +455,7 @@ class SubscriptionController extends Controller
             'defaultMethod' => $defaultMethod,
             'trialEnabled'  => false,
             'trialDays'     => 0,
-        ]);
+        ] + $this->couponViewData(Auth::user()));
     }
 
     public function processRenew(Request $request, $planId, AsaasService $asaas)
@@ -432,11 +471,19 @@ class SubscriptionController extends Controller
         }
         $request->merge(['payment_method' => $paymentMethod]);
 
-        $rules = ['payment_method' => ['required', 'in:pix,credit_card']];
+        $rules = ['payment_method' => ['required', 'in:pix,credit_card'], 'coupon' => ['nullable', 'string', 'max:30']];
         $request->validate($rules);
 
         /** @var User $user */
         $user = Auth::user();
+
+        [$couponAffiliate, $couponError] = Affiliates::checkCoupon($request->input('coupon'), $user);
+        if ($couponError) {
+            return back()->withInput()->withErrors(['coupon' => $couponError]);
+        }
+        if (Affiliates::canGetFirstDiscount($user)) {
+            Affiliates::attach($user, $couponAffiliate, Affiliates::refFromCookie($request), (float) $plan['price']);
+        }
 
         return DB::transaction(function () use ($user, $plan, $planId, $paymentMethod, $request, $asaas) {
             $existingSubscription = ProfessionalSubscription::where('user_id', $user->id)->first();
@@ -493,7 +540,7 @@ class SubscriptionController extends Controller
                 'subscription_id'       => $subscription->id,
                 'user_id'               => $user->id,
                 'plan_id'               => $planId,
-                'amount'                => $plan['price'],
+                'amount'                => Affiliates::chargeValue($user, (float) $plan['price']),
                 'payment_method'        => $paymentMethod,
                 'status'                => 'pending',
                 'mp_external_reference' => $externalRef,
@@ -565,7 +612,8 @@ class SubscriptionController extends Controller
                     ? 'Assinatura recorrente ' . ($plan['cycle_label'] ?? 'mensal')
                     : 'Pagamento via PIX',
                 'quantity' => 1,
-                'value' => $plan['price'],
+                // Com cupom de afiliado, a 1ª cobrança vai com desconto (no cartão, o preço volta ao cheio no CHECKOUT_PAID)
+                'value' => (float) $transaction->amount,
             ]],
             'billingTypes' => [$paymentMethod === 'credit_card' ? 'CREDIT_CARD' : 'PIX'],
             'chargeTypes' => [$paymentMethod === 'credit_card' ? 'RECURRENT' : 'DETACHED'],

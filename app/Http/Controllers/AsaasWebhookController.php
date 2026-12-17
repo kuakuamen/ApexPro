@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ProfessionalSubscription;
 use App\Models\SubscriptionTransaction;
 use App\Services\AsaasService;
+use App\Support\Affiliates;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -157,6 +158,9 @@ class AsaasWebhookController extends Controller
                     'error' => $e->getMessage(),
                 ]);
             }
+
+            // Cupom de afiliado: a 1ª cobrança já saiu com desconto; as próximas voltam ao preço cheio
+            Affiliates::restoreFullPrice($subscription->fresh(), $asaas);
         }
 
         if ($subscription->trial_ends_at && $subscription->trial_ends_at->isFuture()) {
@@ -244,6 +248,12 @@ class AsaasWebhookController extends Controller
         ]);
 
         $this->syncUserAccess($subscription, $expiresAt, true);
+
+        // Programa de afiliados: 20% desta mensalidade para quem indicou (uma vez por pagamento)
+        Affiliates::recordCommission($subscription, $payment);
+        if (!empty($payment['subscription'])) {
+            Affiliates::restoreFullPrice($subscription->fresh(), $asaas);
+        }
     }
 
     /**
@@ -288,6 +298,7 @@ class AsaasWebhookController extends Controller
                 'asaas_raw_response' => $payment,
             ]);
             $recovered++;
+            Affiliates::recordCommission($subscription, $payment);
 
             $yearly = \App\Support\ApexPlans::isYearly($subscription->plan_id);
             $until = empty($payment['subscription'])
@@ -370,6 +381,7 @@ class AsaasWebhookController extends Controller
     protected function handlePaymentDeleted(array $payload): void
     {
         $payment = $payload['payment'] ?? [];
+        Affiliates::cancelCommission($payment['id'] ?? null, 'payment_deleted');
         $transaction = $this->findTransactionForPayment($payment);
 
         if (!$transaction) {
@@ -405,6 +417,7 @@ class AsaasWebhookController extends Controller
     protected function handlePaymentRefunded(array $payload): void
     {
         $payment = $payload['payment'] ?? [];
+        Affiliates::cancelCommission($payment['id'] ?? null, $payload['event'] ?? 'payment_refunded');
         $subscription = $this->findSubscription(
             $payment['subscription'] ?? null,
             $payment['id'] ?? null,

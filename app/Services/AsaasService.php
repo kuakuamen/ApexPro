@@ -400,6 +400,23 @@ class AsaasService
     }
 
     /**
+     * Muda o valor das próximas cobranças da assinatura. updatePendingPayments=false deixa como está
+     * a cobrança que já foi gerada (ex.: a 1ª, com o desconto do cupom de afiliado).
+     */
+    public function updateSubscriptionValue(string $id, float $value): bool
+    {
+        $response = $this->http()->put("/subscriptions/{$id}", [
+            'value' => round($value, 2),
+            'updatePendingPayments' => false,
+        ]);
+        if (!$response->successful()) {
+            Log::warning('Asaas updateSubscriptionValue failed', ['id' => $id, 'status' => $response->status(), 'body' => $response->json()]);
+        }
+
+        return $response->successful();
+    }
+
+    /**
      * Cancela assinatura.
      */
     public function cancelSubscription(string $id): bool
