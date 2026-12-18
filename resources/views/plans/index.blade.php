@@ -770,7 +770,7 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
     @php
       $depoimentos = [
         ['nome' => 'Guilherme', 'papel' => 'Personal trainer', 'texto' => 'Dei uma mexida a mais hoje e… muito top! Curti demais, tenho até que te parabenizar: muito completo e simples de mexer. Tudo bem detalhado, as partes das avaliações e do financeiro… muito top.'],
-        ['nome' => 'Jardel', 'papel' => 'Personal trainer', 'texto' => 'Cara, muito prático! Uma IA inteligente que economiza muito tempo. Parabéns, mano, muito prático em tudo. Até agora, sensacional.'],
+        ['nome' => 'Jardel', 'papel' => 'Personal trainer', 'texto' => 'Cara, muito prático! Uma IA inteligente que economiza muito tempo. Parabéns, muito prático em tudo. Até agora, sensacional.'],
       ];
     @endphp
     <div class="depo-grid rv">
