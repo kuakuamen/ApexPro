@@ -471,7 +471,7 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
     <div class="hero-copy">
       <span class="pill"><i>{!! $waIcon !!}</i> Agora também no seu WhatsApp</span>
       <h1>Melhore seus atendimentos e atenda mais alunos, <span class="grad">sem abrir mão da sua vida particular.</span></h1>
-      <p class="sub">A plataforma com IA que monta o protocolo completo do seu aluno em <strong>40 segundos</strong>, com um <strong>assessor no seu WhatsApp</strong> que faz tudo por mensagem.</p>
+      <p class="sub">Enquanto as outras plataformas decidem pelo personal, o Apex segue as <strong>suas ordens</strong> e monta o protocolo completo do aluno <strong>muito mais rápido e assertivo</strong>, com um <strong>assessor no seu WhatsApp</strong> que faz tudo por mensagem.</p>
       <div class="hero-ctas">
         <a href="#planos" class="btn btn-main">
           {{ $trialDays > 0 ? "Testar {$trialDays} dias grátis" : 'Quero começar agora' }}
