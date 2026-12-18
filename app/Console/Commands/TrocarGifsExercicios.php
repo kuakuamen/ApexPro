@@ -26,13 +26,16 @@ class TrocarGifsExercicios extends Command
 {
     protected $signature = 'apex:trocar-gifs
         {origem? : Pasta "GIF Real" com os GIFs novos (pode omitir se os GIFs já foram copiados)}
+        {--origem-3d= : Pasta "GIF 3D" com os GIFs 3D (pode omitir se já foram copiados)}
         {--manter-antigos : Não apaga a pasta public/media/gifdotreino nem o catálogo antigo}
         {--simular : Só mostra o que seria feito, sem mudar nada}';
 
     protected $description = 'Troca os GIFs antigos dos exercícios pelos GIFs reais e atualiza todas as referências';
 
     private const LISTA = 'database/data/exercicios_gifs.json';
+    private const LISTA_3D = 'database/data/exercicios_gifs_3d.json';
     private const MAPA = 'database/data/gifdotreino_para_reais.json';
+    private const MAPA_3D = 'database/data/gifdotreino_para_3d.json';
     private const PASTA_NOVA = 'media/exercicios';
     private const PASTA_ANTIGA = 'media/gifdotreino';
 
@@ -50,9 +53,13 @@ class TrocarGifsExercicios extends Command
             return self::FAILURE;
         }
 
-        if (! $this->copiarGifs($lista)) {
+        $lista3d = $this->lerJson(base_path(self::LISTA_3D));
+        if (! $this->copiarGifs($lista, $this->argument('origem'), 'GIF Real')
+            || ($lista3d && ! $this->copiarGifs($lista3d, $this->option('origem-3d'), 'GIF 3D'))) {
             return self::FAILURE;
         }
+        // Os GIFs 3D são um adicional: entram depois, sem mudar nome nem endereço dos atuais.
+        $lista = array_merge($lista, $lista3d);
         $this->gerarCatalogo($lista);
         $this->atualizarBanco($lista, $mapa);
 
@@ -66,19 +73,18 @@ class TrocarGifsExercicios extends Command
         return self::SUCCESS;
     }
 
-    private function copiarGifs(array $lista): bool
+    private function copiarGifs(array $lista, ?string $origem, string $rotulo): bool
     {
         $destino = public_path(self::PASTA_NOVA);
-        $origem = $this->argument('origem');
 
         if (! $origem) {
             $faltando = collect($lista)->reject(fn ($g) => is_file($destino . '/' . $g['arquivo']))->count();
             if ($faltando > 0) {
-                $this->error("Faltam {$faltando} GIFs em public/" . self::PASTA_NOVA . '. Informe a pasta "GIF Real".');
+                $this->error("Faltam {$faltando} GIFs em public/" . self::PASTA_NOVA . ". Informe a pasta \"{$rotulo}\".");
 
                 return false;
             }
-            $this->info('GIFs já estão em public/' . self::PASTA_NOVA . '.');
+            $this->info("GIFs ({$rotulo}) já estão em public/" . self::PASTA_NOVA . '.');
 
             return true;
         }
@@ -115,7 +121,7 @@ class TrocarGifsExercicios extends Command
         }
         $bar->finish();
         $this->newLine();
-        $this->info("GIFs copiados: {$copiados} (já estavam lá: {$iguais}).");
+        $this->info("GIFs copiados ({$rotulo}): {$copiados} (já estavam lá: {$iguais}).");
 
         if ($naoAchados) {
             $this->warn(count($naoAchados) . ' GIFs da lista não estão na pasta de origem:');
@@ -170,6 +176,18 @@ class TrocarGifsExercicios extends Command
             $novo = ['name' => $g['nome'], 'url' => $base . '/' . self::PASTA_NOVA . '/' . $g['arquivo']];
             $porNomeNovo[Str::slug(pathinfo($g['arquivo'], PATHINFO_FILENAME))] ??= $novo;
             $porNomeNovo[Str::slug($g['nome'])] ??= $novo;
+        }
+        // GIF 3D com sufixo "(3D)"/"(variação)" no nome: também casa pelo nome sem o sufixo, se nenhum atual casou.
+        foreach ($lista as $g) {
+            $semSufixo = preg_replace('/\s*\((3D|variação)[^)]*\)$/u', '', $g['nome']);
+            $porNomeNovo[Str::slug($semSufixo)] ??= ['name' => $g['nome'], 'url' => $base . '/' . self::PASTA_NOVA . '/' . $g['arquivo']];
+        }
+        // Equivalências conferidas à mão (nome antigo => arquivo novo), para nomes que não batem letra por letra.
+        foreach ($this->lerJson(base_path(self::MAPA_3D)) as $antigo => $arquivo) {
+            $g = collect($lista)->firstWhere('arquivo', $arquivo);
+            if ($g) {
+                $porChave[Str::slug($antigo)] ??= ['name' => $g['nome'], 'url' => $base . '/' . self::PASTA_NOVA . '/' . $g['arquivo']];
+            }
         }
 
         $resolver = function (string $url, string $nome) use ($porChave, $porNomeNovo): ?array {
