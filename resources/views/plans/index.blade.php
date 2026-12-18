@@ -262,12 +262,13 @@
   .yes svg, .no svg { width: 14px; height: 14px; }
   .cmp-note { font-size: 12px; color: #8b8aa0; margin-top: 12px; text-align: center; }
   /* Depoimentos */
-  .depo-grid { display: flex; justify-content: center; margin-top: 36px; }
-  .depo { position: relative; max-width: 720px; width: 100%; background: #fff; border: 1px solid #ececf3; border-radius: 22px; padding: 34px 34px 28px; box-shadow: 0 18px 50px rgba(17, 17, 34, .08); }
+  .depo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 44px 26px; max-width: 1000px; margin: 46px auto 0; }
+  .depo-grid > .depo:only-child { max-width: 720px; justify-self: center; }
+  .depo { position: relative; display: flex; flex-direction: column; width: 100%; background: #fff; border: 1px solid #ececf3; border-radius: 22px; padding: 34px 34px 28px; box-shadow: 0 18px 50px rgba(17, 17, 34, .08); }
   .depo::before { content: '“'; position: absolute; top: -26px; left: 26px; font-size: 96px; line-height: 1; font-weight: 900; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .depo-stars { color: #f5b301; font-size: 18px; letter-spacing: 3px; }
   .depo-text { margin-top: 12px; font-size: clamp(17px, 2vw, 20px); line-height: 1.6; color: #22223a; font-weight: 500; }
-  .depo-who { display: flex; align-items: center; gap: 12px; margin-top: 22px; }
+  .depo-who { display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 22px; }
   .depo-av { width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 19px; color: #fff; background: var(--grad); flex-shrink: 0; }
   .depo-name { font-weight: 800; color: #0b0b12; }
   .depo-role { font-size: 13px; color: #77728a; }
@@ -769,6 +770,7 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
     @php
       $depoimentos = [
         ['nome' => 'Guilherme', 'papel' => 'Personal trainer', 'texto' => 'Dei uma mexida a mais hoje e… muito top! Curti demais, tenho até que te parabenizar: muito completo e simples de mexer. Tudo bem detalhado, as partes das avaliações e do financeiro… muito top.'],
+        ['nome' => 'Jardel', 'papel' => 'Personal trainer', 'texto' => 'Cara, muito prático! Uma IA inteligente que economiza muito tempo. Parabéns, mano, muito prático em tudo. Até agora, sensacional.'],
       ];
     @endphp
     <div class="depo-grid rv">
