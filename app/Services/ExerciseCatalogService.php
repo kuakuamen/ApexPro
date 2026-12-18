@@ -7,6 +7,12 @@ use Illuminate\Support\Str;
 
 class ExerciseCatalogService
 {
+    /** Catálogo dos GIFs reais (gerado por php artisan apex:trocar-gifs), em storage/app. */
+    public const CATALOG_FILE = 'exercicios_catalog.json';
+
+    /** Pasta pública dos GIFs reais. */
+    public const MEDIA_PATH = '/media/exercicios/';
+
     private ?array $catalogNames = null;
     private ?array $normalizedMap = null;
     private ?array $mediaMap = null;
@@ -27,7 +33,7 @@ class ExerciseCatalogService
             $names[] = $canonical !== null ? $canonical : $jsonName;
         }
 
-        // Also include DB entries that already have gifdotreino media.
+        // Also include DB entries that already have catalog media.
         foreach ($this->getDbMediaRows() as $row) {
             if (!empty($row['name'])) {
                 $names[] = $row['name'];
@@ -245,16 +251,20 @@ class ExerciseCatalogService
     }
 
     /**
-     * Exercícios do catálogo com o grupo muscular (pasta de origem do GIF: Peitoral, Costas, Pernas...).
+     * Exercícios do catálogo com o grupo muscular (campo group do catálogo: Peitoral, Costas, Pernas...).
      * @return array<int, array{name:string, media_url:string, group:?string}>
      */
     public function getCatalogItemsWithGroups(): array
     {
         $groups = [];
-        $jsonPath = storage_path('app/gifdotreino_catalog.json');
+        $jsonPath = storage_path('app/' . self::CATALOG_FILE);
         $decoded = is_file($jsonPath) ? json_decode((string) @file_get_contents($jsonPath), true) : null;
         foreach (is_array($decoded) ? $decoded : [] as $row) {
             if (! is_array($row) || empty($row['name'])) {
+                continue;
+            }
+            if (! empty($row['group'])) {
+                $groups[$this->normalize((string) $row['name'])] = (string) $row['group'];
                 continue;
             }
             $parts = explode('/', str_replace('\\', '/', (string) ($row['source_path'] ?? '')));
@@ -289,7 +299,7 @@ class ExerciseCatalogService
 
         $map = [];
         $nameMap = [];
-        $jsonPath = storage_path('app/gifdotreino_catalog.json');
+        $jsonPath = storage_path('app/' . self::CATALOG_FILE);
 
         if (is_file($jsonPath)) {
             $raw = @file_get_contents($jsonPath);
@@ -416,10 +426,7 @@ class ExerciseCatalogService
         $rows = Exercise::query()
             ->whereNotNull('name')
             ->whereNotNull('video_url')
-            ->where(function ($q) {
-                $q->where('video_url', 'like', '%/media/gifdotreino/%')
-                    ->orWhere('video_url', 'like', '%gifdotreino.com%');
-            })
+            ->where('video_url', 'like', '%' . self::MEDIA_PATH . '%')
             ->orderByDesc('id')
             ->get(['name', 'video_url']);
 

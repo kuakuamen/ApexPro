@@ -1,0 +1,1052 @@
+{
+ "afundo": {
+  "antigo": "Afundo",
+  "novo": "Afundo",
+  "arquivo": "afundo.gif"
+ },
+ "afundo-alternado-com-salto": {
+  "antigo": "Afundo Alternado com Salto",
+  "novo": "Afundo alternado",
+  "arquivo": "afundo-alternado.gif"
+ },
+ "afundo-com-barra": {
+  "antigo": "Afundo com Barra",
+  "novo": "Afundo com barra",
+  "arquivo": "afundo-com-barra.gif"
+ },
+ "afundo-com-halteres": {
+  "antigo": "Afundo com Halteres",
+  "novo": "Afundo curto com halteres",
+  "arquivo": "afundo-curto-com-halteres.gif"
+ },
+ "afundo-lateral": {
+  "antigo": "Afundo Lateral",
+  "novo": "Afundo lateral",
+  "arquivo": "afundo-lateral.gif"
+ },
+ "afundo-lateral-com-barra": {
+  "antigo": "Afundo Lateral com Barra",
+  "novo": "Afundo lateral",
+  "arquivo": "afundo-lateral.gif"
+ },
+ "agachamento": {
+  "antigo": "Agachamento",
+  "novo": "Agachamento",
+  "arquivo": "agachamento.gif"
+ },
+ "agachamento-barra": {
+  "antigo": "Agachamento Barra",
+  "novo": "Agachamento livre com barra (back squat)",
+  "arquivo": "agachamento-livre-com-barra-back-squat.gif"
+ },
+ "agachamento-bulgaro-calistenia": {
+  "antigo": "Agachamento Búlgaro Calistenia",
+  "novo": "Agachamento búlgaro",
+  "arquivo": "agachamento-bulgaro.gif"
+ },
+ "agachamento-bulgaro-com-barra": {
+  "antigo": "Agachamento Búlgaro com Barra",
+  "novo": "Agachamento búlgaro com barra",
+  "arquivo": "agachamento-bulgaro-com-barra.gif"
+ },
+ "agachamento-bulgaro-com-halteres": {
+  "antigo": "Agachamento Búlgaro com Halteres",
+  "novo": "Agachamento búlgaro com halteres",
+  "arquivo": "agachamento-bulgaro-com-halteres.gif"
+ },
+ "agachamento-bulgaro-com-salto": {
+  "antigo": "Agachamento búlgaro com salto",
+  "novo": "Agachamento búlgaro com salto",
+  "arquivo": "agachamento-bulgaro-com-salto.gif"
+ },
+ "agachamento-com-barra-e-salto": {
+  "antigo": "Agachamento com barra e salto",
+  "novo": "Agachamento com salto",
+  "arquivo": "agachamento-com-salto.gif"
+ },
+ "agachamento-com-elevacao-dos-joelhos": {
+  "antigo": "Agachamento com Elevação dos Joelhos",
+  "novo": "Agachamento com elevação de joelho",
+  "arquivo": "agachamento-com-elevacao-de-joelho.gif"
+ },
+ "agachamento-com-halteres-no-banco": {
+  "antigo": "Agachamento com Halteres no Banco",
+  "novo": "Agachamento com halteres",
+  "arquivo": "agachamento-com-halteres.gif"
+ },
+ "agachamento-com-kettlebell": {
+  "antigo": "Agachamento com kettlebell",
+  "novo": "Agachamento com kettlebell",
+  "arquivo": "agachamento-com-kettlebell.gif"
+ },
+ "agachamento-com-salto": {
+  "antigo": "Agachamento com Salto",
+  "novo": "Agachamento com salto",
+  "arquivo": "agachamento-com-salto.gif"
+ },
+ "agachamento-com-salto-e-halteres": {
+  "antigo": "Agachamento com salto e halteres",
+  "novo": "Agachamento com salto",
+  "arquivo": "agachamento-com-salto.gif"
+ },
+ "agachamento-com-sustentacao-e-elevacao-de-panturrilhas": {
+  "antigo": "Agachamento com Sustentação e Elevação de Panturrilhas",
+  "novo": "Agachamento com elevação de panturrilha",
+  "arquivo": "agachamento-com-elevacao-de-panturrilha.gif"
+ },
+ "agachamento-e-press-com-kettlebell": {
+  "antigo": "Agachamento e press com kettlebell",
+  "novo": "Agachamento com kettlebell",
+  "arquivo": "agachamento-com-kettlebell.gif"
+ },
+ "agachamento-em-plie-com-halteres": {
+  "antigo": "Agachamento em plié com halteres",
+  "novo": "Agachamento com halteres",
+  "arquivo": "agachamento-com-halteres.gif"
+ },
+ "agachamento-frontal": {
+  "antigo": "Agachamento Frontal",
+  "novo": "Agachamento frontal",
+  "arquivo": "agachamento-frontal.gif"
+ },
+ "agachamento-frontal-com-barra-no-banco": {
+  "antigo": "Agachamento Frontal com Barra no Banco",
+  "novo": "Agachamento frontal com barra",
+  "arquivo": "agachamento-frontal-com-barra.gif"
+ },
+ "agachamento-frontal-com-barra-no-smith": {
+  "antigo": "Agachamento Frontal com Barra no Smith",
+  "novo": "Agachamento frontal com barra",
+  "arquivo": "agachamento-frontal-com-barra.gif"
+ },
+ "agachamento-frontal-com-cabo": {
+  "antigo": "Agachamento Frontal com Cabo",
+  "novo": "Agachamento frontal",
+  "arquivo": "agachamento-frontal.gif"
+ },
+ "agachamento-frontal-com-kettlebell": {
+  "antigo": "Agachamento Frontal com Kettlebell",
+  "novo": "Agachamento frontal com kettlebell",
+  "arquivo": "agachamento-frontal-com-kettlebell.gif"
+ },
+ "agachamento-frontal-com-polia": {
+  "antigo": "Agachamento Frontal com Polia",
+  "novo": "Agachamento frontal",
+  "arquivo": "agachamento-frontal.gif"
+ },
+ "agachamento-goblet-com-haltere": {
+  "antigo": "Agachamento Goblet com Haltere",
+  "novo": "Agachamento goblet com halter",
+  "arquivo": "agachamento-goblet-com-halter.gif"
+ },
+ "agachamento-na-parede-com-bola-de-exercicio": {
+  "antigo": "Agachamento na Parede com Bola de Exercício",
+  "novo": "Agachamento na parede com bola",
+  "arquivo": "agachamento-na-parede-com-bola.gif"
+ },
+ "agachamento-pistol-com-trx": {
+  "antigo": "Agachamento Pistol com TRX",
+  "novo": "Agachamento unilateral no TRX",
+  "arquivo": "agachamento-unilateral-no-trx.gif"
+ },
+ "agachamento-pistola-com-halteres": {
+  "antigo": "Agachamento Pistola com Halteres",
+  "novo": "Agachamento pistol",
+  "arquivo": "agachamento-pistol.gif"
+ },
+ "agachamento-pistola-com-kettlebell": {
+  "antigo": "Agachamento Pistola com Kettlebell",
+  "novo": "Agachamento pistol com kettlebell",
+  "arquivo": "agachamento-pistol-com-kettlebell.gif"
+ },
+ "agachamento-sumo-com-halteres": {
+  "antigo": "Agachamento Sumô com Halteres",
+  "novo": "Agachamento sumô com halteres",
+  "arquivo": "agachamento-sumo-com-halteres.gif"
+ },
+ "agachamento-unilateral-cruzado": {
+  "antigo": "Agachamento unilateral cruzado",
+  "novo": "Agachamento unilateral",
+  "arquivo": "agachamento-unilateral.gif"
+ },
+ "agachamento-unilateral-cruzado-com-haltere": {
+  "antigo": "Agachamento unilateral cruzado com haltere",
+  "novo": "Agachamento unilateral com halteres",
+  "arquivo": "agachamento-unilateral-com-halteres.gif"
+ },
+ "alongamento-de-gluteos-deitado": {
+  "antigo": "Alongamento de Glúteos Deitado",
+  "novo": "Alongamento de glúteo",
+  "arquivo": "alongamento-de-gluteo.gif"
+ },
+ "alongamento-de-punho": {
+  "antigo": "Alongamento de Punho",
+  "novo": "Alongamento do dorso do punho",
+  "arquivo": "alongamento-do-dorso-do-punho.gif"
+ },
+ "alongamento-de-quadriceps-ajoelhado": {
+  "antigo": "Alongamento de Quadríceps ajoelhado",
+  "novo": "Alongamento de quadríceps ajoelhado",
+  "arquivo": "alongamento-de-quadriceps-ajoelhado.gif"
+ },
+ "alongamento-de-triceps-em-pe": {
+  "antigo": "Alongamento de tríceps em pé",
+  "novo": "Alongamento de tríceps",
+  "arquivo": "alongamento-de-triceps.gif"
+ },
+ "alongamento-do-ombro-com-toalha": {
+  "antigo": "Alongamento do ombro com toalha",
+  "novo": "Alongamento de ombros",
+  "arquivo": "alongamento-de-ombros.gif"
+ },
+ "alongamento-do-peitoral-e-do-ombro-na-porta": {
+  "antigo": "Alongamento do peitoral e do ombro na porta",
+  "novo": "Alongamento de peitoral e ombros",
+  "arquivo": "alongamento-de-peitoral-e-ombros.gif"
+ },
+ "alongamento-em-pe-dos-quadriceps": {
+  "antigo": "Alongamento em Pé dos Quadríceps",
+  "novo": "Alongamento de quadríceps",
+  "arquivo": "alongamento-de-quadriceps.gif"
+ },
+ "alongamento-piriforme": {
+  "antigo": "Alongamento Piriforme",
+  "novo": "Alongamento de piriforme em dupla",
+  "arquivo": "alongamento-de-piriforme-em-dupla.gif"
+ },
+ "avanco-com-barra": {
+  "antigo": "Avanço com Barra",
+  "novo": "Afundo com barra",
+  "arquivo": "afundo-com-barra.gif"
+ },
+ "avanco-com-halteres": {
+  "antigo": "Avanço com Halteres",
+  "novo": "Afundo curto com halteres",
+  "arquivo": "afundo-curto-com-halteres.gif"
+ },
+ "barra-fixa": {
+  "antigo": "Barra fixa",
+  "novo": "Barra fixa",
+  "arquivo": "barra-fixa.gif"
+ },
+ "barra-fixa-assistida": {
+  "antigo": "Barra Fixa Assistida",
+  "novo": "Barra fixa",
+  "arquivo": "barra-fixa.gif"
+ },
+ "barra-fixa-com-arco": {
+  "antigo": "Barra fixa com Arco",
+  "novo": "Barra fixa",
+  "arquivo": "barra-fixa.gif"
+ },
+ "barra-fixa-com-giro": {
+  "antigo": "Barra Fixa com Giro",
+  "novo": "Barra fixa",
+  "arquivo": "barra-fixa.gif"
+ },
+ "barra-fixa-com-pegada-supinada": {
+  "antigo": "Barra Fixa com Pegada Supinada",
+  "novo": "Barra fixa supinada",
+  "arquivo": "barra-fixa-supinada.gif"
+ },
+ "barra-fixa-com-peso": {
+  "antigo": "Barra fixa com peso",
+  "novo": "Barra fixa",
+  "arquivo": "barra-fixa.gif"
+ },
+ "barra-fixa-com-salto": {
+  "antigo": "Barra fixa com Salto",
+  "novo": "Barra fixa",
+  "arquivo": "barra-fixa.gif"
+ },
+ "barra-fixa-para-o-braquial": {
+  "antigo": "Barra Fixa para o Braquial",
+  "novo": "Barra fixa",
+  "arquivo": "barra-fixa.gif"
+ },
+ "bom-dia": {
+  "antigo": "Bom dia",
+  "novo": "Bom dia (good morning)",
+  "arquivo": "bom-dia-good-morning.gif"
+ },
+ "bom-dia-1": {
+  "antigo": "Bom dia (1)",
+  "novo": "Bom dia (good morning)",
+  "arquivo": "bom-dia-good-morning.gif"
+ },
+ "burpees": {
+  "antigo": "Burpees",
+  "novo": "Burpee",
+  "arquivo": "burpee.gif"
+ },
+ "cadeira-extensora": {
+  "antigo": "Cadeira extensora",
+  "novo": "Cadeira extensora",
+  "arquivo": "cadeira-extensora.gif"
+ },
+ "corrida-com-joelhos-altos": {
+  "antigo": "Corrida com Joelhos Altos",
+  "novo": "Corrida estacionária com joelho alto",
+  "arquivo": "corrida-estacionaria-com-joelho-alto.gif"
+ },
+ "corrida-estacionaria": {
+  "antigo": "Corrida Estacionária",
+  "novo": "Corrida estacionária",
+  "arquivo": "corrida-estacionaria.gif"
+ },
+ "desenvolvimento-arnold": {
+  "antigo": "Desenvolvimento Arnold",
+  "novo": "Desenvolvimento Arnold",
+  "arquivo": "desenvolvimento-arnold.gif"
+ },
+ "desenvolvimento-arnold-com-kettlebell": {
+  "antigo": "Desenvolvimento Arnold com kettlebell",
+  "novo": "Desenvolvimento Arnold unilateral com kettlebell",
+  "arquivo": "desenvolvimento-arnold-unilateral-com-kettlebell.gif"
+ },
+ "desenvolvimento-arnold-com-um-braco": {
+  "antigo": "Desenvolvimento arnold com um braço",
+  "novo": "Desenvolvimento Arnold",
+  "arquivo": "desenvolvimento-arnold.gif"
+ },
+ "desenvolvimento-arnold-metade": {
+  "antigo": "Desenvolvimento Arnold (metade)",
+  "novo": "Desenvolvimento Arnold",
+  "arquivo": "desenvolvimento-arnold.gif"
+ },
+ "desenvolvimento-cubano-com-halteres": {
+  "antigo": "Desenvolvimento Cubano com Halteres",
+  "novo": "Desenvolvimento com halteres",
+  "arquivo": "desenvolvimento-com-halteres.gif"
+ },
+ "desenvolvimento-de-ombro-com-kettlebell": {
+  "antigo": "Desenvolvimento de ombro com kettlebell",
+  "novo": "Desenvolvimento com 2 kettlebells",
+  "arquivo": "desenvolvimento-com-2-kettlebells.gif"
+ },
+ "desenvolvimentos-com-kettlebell-unilateral-de-joelhos": {
+  "antigo": "Desenvolvimentos com kettlebell unilateral de joelhos",
+  "novo": "Desenvolvimento unilateral com kettlebell",
+  "arquivo": "desenvolvimento-unilateral-com-kettlebell.gif"
+ },
+ "dumbbell-power-clean": {
+  "antigo": "Dumbbell Power Clean",
+  "novo": "Power clean",
+  "arquivo": "power-clean.gif"
+ },
+ "elevacao-de-panturrilha-em-pe": {
+  "antigo": "Elevação de panturrilha em pé",
+  "novo": "Panturrilha em pé",
+  "arquivo": "panturrilha-em-pe.gif"
+ },
+ "elevacao-de-panturrilha-no-leg-press": {
+  "antigo": "Elevação de Panturrilha no Leg Press",
+  "novo": "Panturrilha no leg press",
+  "arquivo": "panturrilha-no-leg-press.gif"
+ },
+ "elevacao-de-panturrilhas": {
+  "antigo": "Elevação de Panturrilhas",
+  "novo": "Panturrilha em pé",
+  "arquivo": "panturrilha-em-pe.gif"
+ },
+ "elevacao-frontal-alternada-com-halteres": {
+  "antigo": "Elevação Frontal Alternada Com Halteres",
+  "novo": "Elevação frontal com halteres",
+  "arquivo": "elevacao-frontal-com-halteres.gif"
+ },
+ "elevacao-frontal-com-halteres": {
+  "antigo": "Elevação frontal com halteres",
+  "novo": "Elevação frontal com halteres",
+  "arquivo": "elevacao-frontal-com-halteres.gif"
+ },
+ "elevacao-frontal-com-halteres-sentado": {
+  "antigo": "Elevação frontal com halteres sentado",
+  "novo": "Elevação frontal com halteres",
+  "arquivo": "elevacao-frontal-com-halteres.gif"
+ },
+ "elevacao-frontal-lateral-com-elastico": {
+  "antigo": "Elevação frontal lateral com elástico",
+  "novo": "Elevação frontal com elástico",
+  "arquivo": "elevacao-frontal-com-elastico.gif"
+ },
+ "elevacao-lateral-alternada-com-halteres": {
+  "antigo": "Elevação lateral alternada com halteres",
+  "novo": "Elevação lateral com halteres",
+  "arquivo": "elevacao-lateral-com-halteres.gif"
+ },
+ "elevacao-lateral-com-halteres-sentado": {
+  "antigo": "Elevação lateral com halteres sentado",
+  "novo": "Elevação lateral com halteres",
+  "arquivo": "elevacao-lateral-com-halteres.gif"
+ },
+ "elevacao-lateral-de-bracos-com-halteres": {
+  "antigo": "Elevação lateral de braços com halteres",
+  "novo": "Elevação lateral com halteres",
+  "arquivo": "elevacao-lateral-com-halteres.gif"
+ },
+ "elevacao-lateral-de-halteres-inclinada": {
+  "antigo": "Elevação lateral de halteres inclinada",
+  "novo": "Elevação lateral com halteres",
+  "arquivo": "elevacao-lateral-com-halteres.gif"
+ },
+ "elevacao-lateral-deitado": {
+  "antigo": "Elevação lateral deitado",
+  "novo": "Elevação lateral",
+  "arquivo": "elevacao-lateral.gif"
+ },
+ "elevacao-lateral-na-maquina": {
+  "antigo": "Elevação lateral na máquina",
+  "novo": "Elevação lateral",
+  "arquivo": "elevacao-lateral.gif"
+ },
+ "elevacao-lateral-unilateral-com-halteres": {
+  "antigo": "Elevação lateral unilateral com halteres",
+  "novo": "Elevação lateral com halteres",
+  "arquivo": "elevacao-lateral-com-halteres.gif"
+ },
+ "elevacao-pelvica-com-barra": {
+  "antigo": "Elevação Pélvica Com Barra",
+  "novo": "Elevação pélvica com barra",
+  "arquivo": "elevacao-pelvica-com-barra.gif"
+ },
+ "elevacao-pelvica-com-barra-declinado": {
+  "antigo": "Elevação Pélvica Com Barra Declinado",
+  "novo": "Elevação pélvica com barra",
+  "arquivo": "elevacao-pelvica-com-barra.gif"
+ },
+ "elevacao-pelvica-declinado": {
+  "antigo": "Elevação Pélvica Declinado",
+  "novo": "Elevação pélvica",
+  "arquivo": "elevacao-pelvica.gif"
+ },
+ "elevacao-pelvica-na-maquina": {
+  "antigo": "Elevação Pélvica Na Máquina",
+  "novo": "Elevação pélvica",
+  "arquivo": "elevacao-pelvica.gif"
+ },
+ "elevacao-pelvica-unilateral-com-barra": {
+  "antigo": "Elevação Pélvica Unilateral Com Barra",
+  "novo": "Elevação pélvica com barra",
+  "arquivo": "elevacao-pelvica-com-barra.gif"
+ },
+ "exercicios-de-escada-de-agilidade": {
+  "antigo": "Exercícios de Escada de Agilidade",
+  "novo": "Escada de agilidade",
+  "arquivo": "escada-de-agilidade.gif"
+ },
+ "extensao-de-triceps": {
+  "antigo": "Extensão de tríceps",
+  "novo": "Tríceps extensão com barra",
+  "arquivo": "triceps-extensao-com-barra.gif"
+ },
+ "extensao-de-triceps-com-barra-em-pe": {
+  "antigo": "Extensão de tríceps com barra em pé",
+  "novo": "Tríceps extensão com barra",
+  "arquivo": "triceps-extensao-com-barra.gif"
+ },
+ "extensao-de-triceps-com-deitado-com-barra": {
+  "antigo": "Extensão de Tríceps com deitado com Barra",
+  "novo": "Tríceps extensão com barra",
+  "arquivo": "triceps-extensao-com-barra.gif"
+ },
+ "face-pull": {
+  "antigo": "Face Pull",
+  "novo": "Face pull na polia",
+  "arquivo": "face-pull-na-polia.gif"
+ },
+ "flexao-com-cruzamento-dos-bracos": {
+  "antigo": "Flexão com Cruzamento dos Braços",
+  "novo": "Flexão de braço",
+  "arquivo": "flexao-de-braco.gif"
+ },
+ "flexao-com-rotacao": {
+  "antigo": "Flexão com Rotação",
+  "novo": "Flexão de braço com rotação",
+  "arquivo": "flexao-de-braco-com-rotacao.gif"
+ },
+ "flexao-com-um-braco": {
+  "antigo": "Flexão com um braço",
+  "novo": "Flexão de braço unilateral",
+  "arquivo": "flexao-de-braco-unilateral.gif"
+ },
+ "flexao-de-braco-com-arqueamento": {
+  "antigo": "Flexão de Braço com Arqueamento",
+  "novo": "Flexão de braço",
+  "arquivo": "flexao-de-braco.gif"
+ },
+ "flexao-de-braco-com-as-maos-entre-bancos": {
+  "antigo": "Flexão de braço com as mãos entre bancos",
+  "novo": "Flexão de braço com mãos no banco",
+  "arquivo": "flexao-de-braco-com-maos-no-banco.gif"
+ },
+ "flexao-de-braco-com-palmas": {
+  "antigo": "Flexão de braço com palmas",
+  "novo": "Flexão de braço",
+  "arquivo": "flexao-de-braco.gif"
+ },
+ "flexao-de-braco-com-uma-perna": {
+  "antigo": "Flexão de Braço com Uma Perna",
+  "novo": "Flexão de braço com elevação de perna",
+  "arquivo": "flexao-de-braco-com-elevacao-de-perna.gif"
+ },
+ "flexao-de-braco-declinada-com-bola-de-estabilidade": {
+  "antigo": "Flexão de Braço Declinada com Bola de Estabilidade",
+  "novo": "Flexão de braço declinada na bola suíça",
+  "arquivo": "flexao-de-braco-declinada-na-bola-suica.gif"
+ },
+ "flexao-de-braco-no-bosu": {
+  "antigo": "Flexão de Braço no Bosu",
+  "novo": "Flexão de braço",
+  "arquivo": "flexao-de-braco.gif"
+ },
+ "flexao-de-joelhos": {
+  "antigo": "Flexão de joelhos",
+  "novo": "Flexão de braço com joelhos apoiados",
+  "arquivo": "flexao-de-braco-com-joelhos-apoiados.gif"
+ },
+ "flexao-de-parede": {
+  "antigo": "Flexão de Parede",
+  "novo": "Flexão na parede com impulso",
+  "arquivo": "flexao-na-parede-com-impulso.gif"
+ },
+ "flexao-de-um-braco-com-apoio": {
+  "antigo": "Flexão de um braço com apoio",
+  "novo": "Flexão de braço unilateral",
+  "arquivo": "flexao-de-braco-unilateral.gif"
+ },
+ "flexao-declinada": {
+  "antigo": "Flexão Declinada",
+  "novo": "Flexão de braço declinada",
+  "arquivo": "flexao-de-braco-declinada.gif"
+ },
+ "flexao-diamante": {
+  "antigo": "Flexão diamante",
+  "novo": "Flexão de braço diamante",
+  "arquivo": "flexao-de-braco-diamante.gif"
+ },
+ "flexao-inclinada": {
+  "antigo": "Flexão inclinada",
+  "novo": "Flexão de braço inclinada",
+  "arquivo": "flexao-de-braco-inclinada.gif"
+ },
+ "flexao-na-parede": {
+  "antigo": "Flexão na parede",
+  "novo": "Flexão na parede com impulso",
+  "arquivo": "flexao-na-parede-com-impulso.gif"
+ },
+ "gluteo-coice-com-gymstick": {
+  "antigo": "Glúteo Coice com Gymstick",
+  "novo": "Coice de glúteo",
+  "arquivo": "coice-de-gluteo.gif"
+ },
+ "gluteo-coice-na-alavanca": {
+  "antigo": "Glúteo Coice Na Alavanca",
+  "novo": "Coice de glúteo",
+  "arquivo": "coice-de-gluteo.gif"
+ },
+ "gluteo-coice-na-maquina": {
+  "antigo": "Glúteo Coice Na Máquina",
+  "novo": "Coice de glúteo",
+  "arquivo": "coice-de-gluteo.gif"
+ },
+ "gluteo-coice-no-smith": {
+  "antigo": "Glúteo Coice No Smith",
+  "novo": "Coice de glúteo",
+  "arquivo": "coice-de-gluteo.gif"
+ },
+ "leg-press": {
+  "antigo": "Leg Press",
+  "novo": "Leg press",
+  "arquivo": "leg-press.gif"
+ },
+ "leg-press-90-no-smith": {
+  "antigo": "Leg press 90 no smith",
+  "novo": "Leg press",
+  "arquivo": "leg-press.gif"
+ },
+ "leg-press-horizontal": {
+  "antigo": "Leg Press Horizontal",
+  "novo": "Leg press",
+  "arquivo": "leg-press.gif"
+ },
+ "leg-press-unilateral": {
+  "antigo": "Leg Press unilateral",
+  "novo": "Leg press",
+  "arquivo": "leg-press.gif"
+ },
+ "levantamento-terra-com-alavanca": {
+  "antigo": "Levantamento Terra com Alavanca",
+  "novo": "Levantamento terra",
+  "arquivo": "levantamento-terra.gif"
+ },
+ "levantamento-terra-com-barra-hexagonal": {
+  "antigo": "Levantamento Terra com Barra Hexagonal",
+  "novo": "Levantamento terra com barra",
+  "arquivo": "levantamento-terra-com-barra.gif"
+ },
+ "levantamento-terra-com-barra-no-landmine": {
+  "antigo": "Levantamento Terra com Barra no Landmine",
+  "novo": "Levantamento terra com barra",
+  "arquivo": "levantamento-terra-com-barra.gif"
+ },
+ "levantamento-terra-com-halteres": {
+  "antigo": "Levantamento Terra com Halteres",
+  "novo": "Levantamento terra com halteres",
+  "arquivo": "levantamento-terra-com-halteres.gif"
+ },
+ "levantamento-terra-com-kettlebell": {
+  "antigo": "Levantamento Terra com Kettlebell",
+  "novo": "Levantamento terra com kettlebell",
+  "arquivo": "levantamento-terra-com-kettlebell.gif"
+ },
+ "levantamento-terra-romeno-com-halteres": {
+  "antigo": "Levantamento terra romeno com halteres",
+  "novo": "Levantamento terra com halteres",
+  "arquivo": "levantamento-terra-com-halteres.gif"
+ },
+ "levantamento-terra-sumo": {
+  "antigo": "Levantamento Terra Sumô",
+  "novo": "Levantamento terra",
+  "arquivo": "levantamento-terra.gif"
+ },
+ "levantamento-terra-sumo-com-halteres": {
+  "antigo": "Levantamento Terra Sumô com Halteres",
+  "novo": "Levantamento terra com halteres",
+  "arquivo": "levantamento-terra-com-halteres.gif"
+ },
+ "levantamento-terra-unilateral": {
+  "antigo": "Levantamento Terra Unilateral",
+  "novo": "Levantamento terra unilateral",
+  "arquivo": "levantamento-terra-unilateral.gif"
+ },
+ "levantamento-terra-zercher": {
+  "antigo": "Levantamento Terra Zercher",
+  "novo": "Levantamento terra",
+  "arquivo": "levantamento-terra.gif"
+ },
+ "levantamento-turco": {
+  "antigo": "Levantamento Turco",
+  "novo": "Levantamento turco com kettlebell",
+  "arquivo": "levantamento-turco-com-kettlebell.gif"
+ },
+ "maquina-de-elevacao-lateral": {
+  "antigo": "Máquina de elevação lateral",
+  "novo": "Elevação lateral",
+  "arquivo": "elevacao-lateral.gif"
+ },
+ "mergulho-de-triceps": {
+  "antigo": "Mergulho de tríceps",
+  "novo": "Tríceps no banco (mergulho)",
+  "arquivo": "triceps-no-banco-mergulho.gif"
+ },
+ "mesa-flexora": {
+  "antigo": "Mesa flexora",
+  "novo": "Mesa flexora",
+  "arquivo": "mesa-flexora.gif"
+ },
+ "mesa-flexora-unilateral": {
+  "antigo": "Mesa Flexora Unilateral",
+  "novo": "Mesa flexora",
+  "arquivo": "mesa-flexora.gif"
+ },
+ "panturrilha-em-pe-no-smith": {
+  "antigo": "Panturrilha em Pé no Smith",
+  "novo": "Panturrilha em pé",
+  "arquivo": "panturrilha-em-pe.gif"
+ },
+ "panturrilhas-em-pe": {
+  "antigo": "Panturrilhas em Pé",
+  "novo": "Panturrilha em pé",
+  "arquivo": "panturrilha-em-pe.gif"
+ },
+ "patinador": {
+  "antigo": "Patinador",
+  "novo": "Patinador",
+  "arquivo": "patinador.gif"
+ },
+ "polichinelos": {
+  "antigo": "Polichinelos",
+  "novo": "Polichinelo",
+  "arquivo": "polichinelo.gif"
+ },
+ "ponte-de-gluteos": {
+  "antigo": "Ponte de Glúteos",
+  "novo": "Ponte de glúteo",
+  "arquivo": "ponte-de-gluteo.gif"
+ },
+ "ponte-de-gluteos-com-barra": {
+  "antigo": "Ponte de Glúteos com Barra",
+  "novo": "Ponte de glúteo",
+  "arquivo": "ponte-de-gluteo.gif"
+ },
+ "ponte-em-unilateral": {
+  "antigo": "Ponte em Unilateral",
+  "novo": "Ponte unilateral",
+  "arquivo": "ponte-unilateral.gif"
+ },
+ "ponte-unilateral-no-banco": {
+  "antigo": "Ponte Unilateral no Banco",
+  "novo": "Ponte unilateral",
+  "arquivo": "ponte-unilateral.gif"
+ },
+ "power-clean": {
+  "antigo": "Power Clean",
+  "novo": "Power clean",
+  "arquivo": "power-clean.gif"
+ },
+ "pular-corda": {
+  "antigo": "Pular Corda",
+  "novo": "Pular corda",
+  "arquivo": "pular-corda.gif"
+ },
+ "pullover-com-haltere": {
+  "antigo": "Pullover com haltere",
+  "novo": "Pullover com halter",
+  "arquivo": "pullover-com-halter.gif"
+ },
+ "remada-alta-1": {
+  "antigo": "Remada Alta (1)",
+  "novo": "Remada alta",
+  "arquivo": "remada-alta.gif"
+ },
+ "remada-alta-com-cabo": {
+  "antigo": "Remada Alta com Cabo",
+  "novo": "Remada alta",
+  "arquivo": "remada-alta.gif"
+ },
+ "remada-alta-com-halter": {
+  "antigo": "Remada Alta com Halter",
+  "novo": "Remada alta",
+  "arquivo": "remada-alta.gif"
+ },
+ "remada-com-barra": {
+  "antigo": "Remada com barra",
+  "novo": "Remada curvada com barra",
+  "arquivo": "remada-curvada-com-barra.gif"
+ },
+ "remada-com-barra-curvada-para-tras": {
+  "antigo": "Remada com barra curvada para trás",
+  "novo": "Remada curvada com barra",
+  "arquivo": "remada-curvada-com-barra.gif"
+ },
+ "remada-curvada-com-barra": {
+  "antigo": "Remada Curvada com Barra",
+  "novo": "Remada curvada com barra",
+  "arquivo": "remada-curvada-com-barra.gif"
+ },
+ "remada-curvada-com-halteres": {
+  "antigo": "Remada curvada com halteres",
+  "novo": "Remada curvada com halteres",
+  "arquivo": "remada-curvada-com-halteres.gif"
+ },
+ "remada-curvada-com-kettlebell": {
+  "antigo": "Remada curvada com kettlebell",
+  "novo": "Remada curvada com kettlebell",
+  "arquivo": "remada-curvada-com-kettlebell.gif"
+ },
+ "remada-curvada-em-t": {
+  "antigo": "Remada Curvada em T",
+  "novo": "Remada curvada",
+  "arquivo": "remada-curvada.gif"
+ },
+ "remada-curvada-inclinada-com-barra": {
+  "antigo": "Remada Curvada Inclinada com Barra",
+  "novo": "Remada curvada com barra",
+  "arquivo": "remada-curvada-com-barra.gif"
+ },
+ "remada-curvada-no-smith": {
+  "antigo": "Remada Curvada no Smith",
+  "novo": "Remada curvada",
+  "arquivo": "remada-curvada.gif"
+ },
+ "remada-invertida": {
+  "antigo": "Remada Invertida",
+  "novo": "Remada invertida na barra",
+  "arquivo": "remada-invertida-na-barra.gif"
+ },
+ "remada-sentada-com-anilhas": {
+  "antigo": "Remada Sentada com Anilhas",
+  "novo": "Remada sentada",
+  "arquivo": "remada-sentada.gif"
+ },
+ "remada-sentada-com-cabo": {
+  "antigo": "Remada Sentada com Cabo",
+  "novo": "Remada sentada",
+  "arquivo": "remada-sentada.gif"
+ },
+ "remada-sentada-com-corda-na-polia": {
+  "antigo": "Remada Sentada com Corda na Polia",
+  "novo": "Remada sentada na polia",
+  "arquivo": "remada-sentada-na-polia.gif"
+ },
+ "remada-sentada-com-faixa": {
+  "antigo": "Remada sentada com faixa",
+  "novo": "Remada sentada",
+  "arquivo": "remada-sentada.gif"
+ },
+ "remada-sentada-na-maquina": {
+  "antigo": "Remada Sentada na Máquina",
+  "novo": "Remada sentada",
+  "arquivo": "remada-sentada.gif"
+ },
+ "remada-unilateral-com-barra": {
+  "antigo": "Remada Unilateral com Barra",
+  "novo": "Remada unilateral com barra",
+  "arquivo": "remada-unilateral-com-barra.gif"
+ },
+ "remada-unilateral-com-barra-landmine": {
+  "antigo": "Remada unilateral com barra landmine",
+  "novo": "Remada unilateral com barra",
+  "arquivo": "remada-unilateral-com-barra.gif"
+ },
+ "remada-unilateral-com-cabo": {
+  "antigo": "Remada Unilateral com Cabo",
+  "novo": "Remada unilateral",
+  "arquivo": "remada-unilateral.gif"
+ },
+ "remada-unilateral-com-gymstick": {
+  "antigo": "Remada unilateral com gymstick",
+  "novo": "Remada unilateral",
+  "arquivo": "remada-unilateral.gif"
+ },
+ "rosca-alternada-com-barra": {
+  "antigo": "Rosca alternada com barra",
+  "novo": "Rosca alternada",
+  "arquivo": "rosca-alternada.gif"
+ },
+ "rosca-alternada-com-halteres-sentado": {
+  "antigo": "Rosca alternada com halteres sentado",
+  "novo": "Rosca alternada com halteres",
+  "arquivo": "rosca-alternada-com-halteres.gif"
+ },
+ "rosca-banco-inclinado": {
+  "antigo": "Rosca Banco Inclinado",
+  "novo": "Rosca no banco inclinado com halteres",
+  "arquivo": "rosca-no-banco-inclinado-com-halteres.gif"
+ },
+ "rosca-com-barra": {
+  "antigo": "Rosca com barra",
+  "novo": "Rosca direta com barra",
+  "arquivo": "rosca-direta-com-barra.gif"
+ },
+ "rosca-com-halteres": {
+  "antigo": "Rosca com halteres",
+  "novo": "Rosca direta com halteres",
+  "arquivo": "rosca-direta-com-halteres.gif"
+ },
+ "rosca-concentrada": {
+  "antigo": "Rosca concentrada",
+  "novo": "Rosca concentrada",
+  "arquivo": "rosca-concentrada.gif"
+ },
+ "rosca-concentrada-com-cabo": {
+  "antigo": "Rosca concentrada com cabo",
+  "novo": "Rosca concentrada",
+  "arquivo": "rosca-concentrada.gif"
+ },
+ "rosca-concentrada-com-perna": {
+  "antigo": "Rosca concentrada com perna",
+  "novo": "Rosca concentrada",
+  "arquivo": "rosca-concentrada.gif"
+ },
+ "rosca-de-punho-com-barra": {
+  "antigo": "Rosca de punho com barra",
+  "novo": "Rosca de punho com barra",
+  "arquivo": "rosca-de-punho-com-barra.gif"
+ },
+ "rosca-de-punho-reversa-com-barra": {
+  "antigo": "Rosca de Punho Reversa com Barra",
+  "novo": "Rosca de punho com barra",
+  "arquivo": "rosca-de-punho-com-barra.gif"
+ },
+ "rosca-direta-com-barra": {
+  "antigo": "Rosca Direta com Barra",
+  "novo": "Rosca direta com barra",
+  "arquivo": "rosca-direta-com-barra.gif"
+ },
+ "rosca-direta-com-barra-em-pegada-fechada": {
+  "antigo": "Rosca Direta com Barra em Pegada Fechada",
+  "novo": "Rosca direta com pegada fechada",
+  "arquivo": "rosca-direta-com-pegada-fechada.gif"
+ },
+ "rosca-direta-com-barra-w": {
+  "antigo": "Rosca direta com barra w",
+  "novo": "Rosca direta com barra",
+  "arquivo": "rosca-direta-com-barra.gif"
+ },
+ "rosca-inversa-com-barra": {
+  "antigo": "Rosca Inversa com Barra",
+  "novo": "Rosca inversa com barra W",
+  "arquivo": "rosca-inversa-com-barra-w.gif"
+ },
+ "rosca-martelo": {
+  "antigo": "Rosca martelo",
+  "novo": "Rosca martelo",
+  "arquivo": "rosca-martelo.gif"
+ },
+ "rosca-martelo-com-corda": {
+  "antigo": "Rosca martelo com corda",
+  "novo": "Rosca martelo",
+  "arquivo": "rosca-martelo.gif"
+ },
+ "rosca-martelo-sentada": {
+  "antigo": "Rosca martelo sentada",
+  "novo": "Rosca martelo",
+  "arquivo": "rosca-martelo.gif"
+ },
+ "rosca-scott-com-alavanca": {
+  "antigo": "Rosca Scott com Alavanca",
+  "novo": "Rosca Scott",
+  "arquivo": "rosca-scott.gif"
+ },
+ "rosca-scott-com-halteres": {
+  "antigo": "Rosca scott com halteres",
+  "novo": "Rosca Scott",
+  "arquivo": "rosca-scott.gif"
+ },
+ "saltos-de-afastamento": {
+  "antigo": "Saltos de afastamento",
+  "novo": "Salto com afastamento das pernas",
+  "arquivo": "salto-com-afastamento-das-pernas.gif"
+ },
+ "stiff-com-halter": {
+  "antigo": "Stiff com Halter",
+  "novo": "Stiff com halteres",
+  "arquivo": "stiff-com-halteres.gif"
+ },
+ "stiff-unilateral-com-barra": {
+  "antigo": "Stiff Unilateral com Barra",
+  "novo": "Stiff unilateral",
+  "arquivo": "stiff-unilateral.gif"
+ },
+ "stiff-unilateral-com-halteres": {
+  "antigo": "Stiff Unilateral com Halteres",
+  "novo": "Stiff unilateral com halteres",
+  "arquivo": "stiff-unilateral-com-halteres.gif"
+ },
+ "supino-alternado-com-halteres": {
+  "antigo": "Supino Alternado com Halteres",
+  "novo": "Supino alternado com halteres",
+  "arquivo": "supino-alternado-com-halteres.gif"
+ },
+ "supino-com-halteres": {
+  "antigo": "Supino com Halteres",
+  "novo": "Supino com halteres",
+  "arquivo": "supino-com-halteres.gif"
+ },
+ "supino-com-kettlebell-no-chao": {
+  "antigo": "Supino com kettlebell no chão",
+  "novo": "Supino no chão com kettlebell",
+  "arquivo": "supino-no-chao-com-kettlebell.gif"
+ },
+ "supino-com-pegada-fechada": {
+  "antigo": "Supino com pegada fechada",
+  "novo": "Supino reto pegada fechada",
+  "arquivo": "supino-reto-pegada-fechada.gif"
+ },
+ "supino-declinado-com-halteres": {
+  "antigo": "Supino Declinado com Halteres",
+  "novo": "Supino com halteres",
+  "arquivo": "supino-com-halteres.gif"
+ },
+ "supino-inclinado-com-barra": {
+  "antigo": "Supino inclinado com barra",
+  "novo": "Supino inclinado com barra",
+  "arquivo": "supino-inclinado-com-barra.gif"
+ },
+ "supino-inclinado-com-halteres": {
+  "antigo": "Supino Inclinado com Halteres",
+  "novo": "Supino inclinado com halteres",
+  "arquivo": "supino-inclinado-com-halteres.gif"
+ },
+ "supino-inclinado-com-halteres-em-martelo": {
+  "antigo": "Supino Inclinado com Halteres em Martelo",
+  "novo": "Supino inclinado com halteres",
+  "arquivo": "supino-inclinado-com-halteres.gif"
+ },
+ "supino-reto": {
+  "antigo": "Supino Reto",
+  "novo": "Supino reto",
+  "arquivo": "supino-reto.gif"
+ },
+ "supino-reto-na-maquina": {
+  "antigo": "Supino Reto na Máquina",
+  "novo": "Supino reto",
+  "arquivo": "supino-reto.gif"
+ },
+ "supino-unilateral-com-alavanca": {
+  "antigo": "Supino unilateral com Alavanca",
+  "novo": "Supino unilateral",
+  "arquivo": "supino-unilateral.gif"
+ },
+ "supino-unilateral-no-cabo": {
+  "antigo": "Supino Unilateral no Cabo",
+  "novo": "Supino unilateral",
+  "arquivo": "supino-unilateral.gif"
+ },
+ "swing-de-kettlebell": {
+  "antigo": "Swing de kettlebell",
+  "novo": "Swing com kettlebell",
+  "arquivo": "swing-com-kettlebell.gif"
+ },
+ "swing-de-kettlebell-de-um-braco": {
+  "antigo": "Swing de kettlebell de um braço",
+  "novo": "Swing com kettlebell",
+  "arquivo": "swing-com-kettlebell.gif"
+ },
+ "triceps-coice-com-cabo": {
+  "antigo": "Tríceps Coice com Cabo",
+  "novo": "Tríceps coice",
+  "arquivo": "triceps-coice.gif"
+ },
+ "triceps-coice-com-halteres": {
+  "antigo": "Tríceps Coice com Halteres",
+  "novo": "Tríceps coice com halteres",
+  "arquivo": "triceps-coice-com-halteres.gif"
+ },
+ "triceps-frances-com-halter-bilateral": {
+  "antigo": "Tríceps Francês com Halter Bilateral",
+  "novo": "Tríceps francês com halter",
+  "arquivo": "triceps-frances-com-halter.gif"
+ },
+ "triceps-frances-com-halteres": {
+  "antigo": "Tríceps Francês com Halteres",
+  "novo": "Tríceps francês com halter",
+  "arquivo": "triceps-frances-com-halter.gif"
+ },
+ "triceps-frances-na-polia-com-corda": {
+  "antigo": "Tríceps francês na polia com corda",
+  "novo": "Tríceps na polia com corda",
+  "arquivo": "triceps-na-polia-com-corda.gif"
+ },
+ "triceps-no-banco": {
+  "antigo": "Tríceps no Banco",
+  "novo": "Tríceps no banco (mergulho)",
+  "arquivo": "triceps-no-banco-mergulho.gif"
+ },
+ "triceps-no-banco-1": {
+  "antigo": "Tríceps no Banco(1)",
+  "novo": "Tríceps no banco (mergulho)",
+  "arquivo": "triceps-no-banco-mergulho.gif"
+ },
+ "triceps-pulley-barra": {
+  "antigo": "Tríceps pulley barra",
+  "novo": "Tríceps pulley",
+  "arquivo": "triceps-pulley.gif"
+ },
+ "triceps-pulley-corda": {
+  "antigo": "Tríceps pulley corda",
+  "novo": "Tríceps pulley",
+  "arquivo": "triceps-pulley.gif"
+ },
+ "triceps-pulley-pegada-invertida": {
+  "antigo": "Tríceps pulley pegada invertida",
+  "novo": "Tríceps pulley pegada invertida",
+  "arquivo": "triceps-pulley-pegada-invertida.gif"
+ },
+ "triceps-testa-com-barra": {
+  "antigo": "Tríceps testa com barra",
+  "novo": "Tríceps testa",
+  "arquivo": "triceps-testa.gif"
+ }
+}
