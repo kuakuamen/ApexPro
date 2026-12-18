@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
  * 2. Gera o catálogo novo em storage/app/exercicios_catalog.json (nome, grupo e endereço de cada GIF).
  * 3. Atualiza os treinos e modelos salvos que apontavam para um GIF antigo:
  *    - com correspondência (database/data/gifdotreino_para_reais.json): passa a usar o GIF novo e o nome novo;
- *    - sem correspondência: o exercício fica com o mesmo nome, sem GIF (vira exercício personalizado).
+ *    - sem equivalente: o exercício fica como está, com o GIF antigo (use --manter-antigos para não apagar os arquivos).
  * 4. Apaga os GIFs antigos (public/media/gifdotreino) e o catálogo antigo.
  *
  * Uso: php artisan apex:trocar-gifs "C:\Users\...\GIF Real"
@@ -196,7 +196,6 @@ class TrocarGifsExercicios extends Command
                         } else {
                             $semGif++;
                             $semGifNomes[$ex->name] = true;
-                            $this->simular || $ex->forceFill(['video_url' => null])->save();
                         }
                     }
                 });
@@ -218,7 +217,7 @@ class TrocarGifsExercicios extends Command
                         } else {
                             $semGif++;
                             $semGifNomes[(string) ($ex['name'] ?? '')] = true;
-                            $data['days'][$d]['exercises'][$e]['video_url'] = null;
+                            continue; // sem equivalente: mantém o GIF antigo
                         }
                         $mudou = true;
                     }
@@ -231,9 +230,9 @@ class TrocarGifsExercicios extends Command
 
         $this->simular ? $run() : DB::transaction($run);
 
-        $this->info("Exercícios salvos com GIF novo: {$trocados}. Sem correspondência (ficaram sem GIF): {$semGif}.");
+        $this->info("Exercícios salvos com GIF novo: {$trocados}. Sem equivalente (mantêm o GIF antigo): {$semGif}.");
         if ($semGifNomes) {
-            $this->line('  Sem GIF agora: ' . implode('; ', array_slice(array_keys($semGifNomes), 0, 60)) . (count($semGifNomes) > 60 ? '; ...' : ''));
+            $this->line('  Mantêm o GIF antigo: ' . implode('; ', array_slice(array_keys($semGifNomes), 0, 60)) . (count($semGifNomes) > 60 ? '; ...' : ''));
         }
     }
 

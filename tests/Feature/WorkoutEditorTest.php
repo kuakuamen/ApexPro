@@ -126,4 +126,20 @@ class WorkoutEditorTest extends TestCase
             ->assertSee('40/45/50')
             ->assertSee('Bi-set');
     }
+
+    public function test_exercicio_com_gif_antigo_salva_como_esta(): void
+    {
+        [$p, $s] = $this->personalWithStudent();
+        $gif = "https://apexproai.com.br/media/gifdotreino/123.gif";
+        $this->actingAs($p)->post(route("workouts.store"), [
+            "student_id" => $s->id, "name" => "Treino",
+            "days" => [["name" => "Treino A", "exercises" => [
+                $this->ex("Exercicio antigo sem equivalente xyz", ["custom_exercise" => 0, "video_url" => $gif]),
+            ]]],
+        ])->assertSessionHasNoErrors()->assertRedirect(route("workouts.index"));
+
+        $ex = Exercise::firstOrFail();
+        $this->assertSame("Exercicio antigo sem equivalente xyz", $ex->name);
+        $this->assertSame($gif, $ex->video_url);
+    }
 }

@@ -571,6 +571,10 @@ class WorkoutPlanController extends Controller
                         throw new \RuntimeException('Exercicio personalizado sem nome.');
                     }
                     $resolvedExercise = ['name' => $customName, 'media_url' => null];
+                } elseif (str_contains((string) ($exerciseData['video_url'] ?? ''), '/media/gifdotreino/')) {
+                    // GIF antigo mantido (exercício sem equivalente no catálogo novo): fica como está.
+                    $resolvedExercise = ['name' => trim((string) $exerciseData['name']), 'media_url' => (string) $exerciseData['video_url']];
+                    $exerciseData['keep_gif'] = true;
                 } else {
                     try {
                         $resolvedExercise = $this->exerciseCatalog->resolveCatalogExerciseOrFail((string) $exerciseData['name']);
