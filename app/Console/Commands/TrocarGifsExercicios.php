@@ -34,6 +34,7 @@ class TrocarGifsExercicios extends Command
 
     private const LISTA = 'database/data/exercicios_gifs.json';
     private const LISTA_3D = 'database/data/exercicios_gifs_3d.json';
+    private const LISTA_VIDEOS = 'database/data/exercicios_videos_3d.json';
     private const MAPA = 'database/data/gifdotreino_para_reais.json';
     private const MAPA_3D = 'database/data/gifdotreino_para_3d.json';
     private const PASTA_NOVA = 'media/exercicios';
@@ -60,7 +61,14 @@ class TrocarGifsExercicios extends Command
         }
         // Os GIFs 3D são um adicional: entram depois, sem mudar nome nem endereço dos atuais.
         $lista = array_merge($lista, $lista3d);
-        $this->gerarCatalogo($lista);
+
+        // Vídeos 3D (mp4 sem som + capa jpg, já convertidos em public/media/exercicios/videos):
+        // só entram no catálogo; não trocam a mídia de treinos já salvos.
+        $videos = $this->lerJson(base_path(self::LISTA_VIDEOS));
+        if ($videos && ! $this->copiarGifs($videos, null, 'vídeos 3D')) {
+            return self::FAILURE;
+        }
+        $this->gerarCatalogo(array_merge($lista, $videos));
         $this->atualizarBanco($lista, $mapa);
 
         if (! $this->option('manter-antigos')) {

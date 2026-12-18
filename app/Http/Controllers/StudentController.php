@@ -339,7 +339,8 @@ class StudentController extends Controller
                 'rest_label' => \App\Support\SetPlan::restLabel($ex->rest_time),
                 'group' => $ex->group_key ? ([2 => 'Bi-set', 3 => 'Tri-set'][$groupSizes[$ex->group_key] ?? 0] ?? 'Circuito') : null,
                 'media' => $media,
-                'media_type' => \App\Support\SetPlan::isImage($media) ? 'image' : (preg_match('/\.(mp4|webm|ogg)(\?|$)/i', (string) $media) ? 'video' : ($media ? 'iframe' : null)),
+                'media_type' => \App\Support\SetPlan::isImage($media) ? 'image' : (\App\Support\SetPlan::isCatalogVideo($media) ? 'clip' : (preg_match('/\.(mp4|webm|ogg)(\?|$)/i', (string) $media) ? 'video' : ($media ? 'iframe' : null))),
+                'poster' => \App\Support\SetPlan::posterUrl($media),
                 'done_today' => $doneToday,
                 'rows' => collect(\App\Support\SetPlan::rows($ex))->map(function ($r, $i) use ($todaySets, $ex, $doneToday) {
                     $saved = $todaySets->get($ex->id)?->sets_data[$i] ?? null;

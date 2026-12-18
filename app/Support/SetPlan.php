@@ -120,9 +120,23 @@ class SetPlan
         return (bool) preg_match('/\.(mp4|webm|mov)(\?|$)/i', (string) $url);
     }
 
-    /** Capa (1º quadro em JPG) do vídeo do personal, quando existe. */
+    /** Vídeo 3D do catálogo da plataforma (public/media/exercicios/videos/...). */
+    public static function isCatalogVideo(?string $url): bool
+    {
+        return self::isVideo($url) && str_contains((string) $url, '/media/exercicios/');
+    }
+
+    /** Capa (1º quadro em JPG) do vídeo do personal ou do vídeo 3D do catálogo, quando existe. */
     public static function posterUrl(?string $url): ?string
     {
+        if (self::isCatalogVideo($url)) {
+            $path = (string) parse_url((string) $url, PHP_URL_PATH);
+            $jpg = preg_replace('~\.(mp4|webm|mov)$~i', '.jpg', $path);
+
+            return is_file(public_path(ltrim(rawurldecode($jpg), '/')))
+                ? preg_replace('~\.(mp4|webm|mov)(\?.*)?$~i', '.jpg', (string) $url)
+                : null;
+        }
         if (! self::isVideo($url) || ! preg_match('~/storage/(personal-videos/.+)\.(mp4|webm|mov)~i', (string) $url, $m)) {
             return null;
         }

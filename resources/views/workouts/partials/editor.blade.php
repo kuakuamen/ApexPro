@@ -166,6 +166,8 @@
     .wk-cat-item { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 8px; border-radius: 10px; font-size: 14px; color: #0b0b12; }
     .wk-cat-item:hover { background: #f5f3ff; }
     .wk-cat-item img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: #f0f0f5; flex-shrink: 0; }
+    .wk-cat-item span { flex: 1; min-width: 0; }
+    .wk-cat-tag { font-style: normal; font-size: 11px; font-weight: 600; color: #6d28d9; background: #f5f3ff; border-radius: 999px; padding: 2px 8px; flex-shrink: 0; }
     .wk-modal-foot { padding: 14px 18px; border-top: 1px solid #f0f0f5; background: #fcfcfe; }
     .wk-imp-plan { font-size: 12px; font-weight: 700; color: #8a8aa0; text-transform: uppercase; letter-spacing: .04em; margin: 12px 0 6px; }
     .wk-imp-sess { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 12px; border: 1px solid #ececf3; border-radius: 10px; margin-bottom: 6px; font-size: 14px; color: #0b0b12; text-align: left; }
@@ -536,8 +538,9 @@
             <div class="wk-modal-body">
                 <template x-for="item in filteredCatalog()" :key="item.name">
                     <button type="button" class="wk-cat-item" @click="applyCatalog(item)">
-                        <img :src="item.media_url" alt="" loading="lazy">
+                        <img :src="isVideo(item.media_url) ? posterOf(item.media_url) : item.media_url" alt="" loading="lazy">
                         <span x-text="item.name"></span>
+                        <em x-show="isVideo(item.media_url)" class="wk-cat-tag">vídeo</em>
                     </button>
                 </template>
                 <p x-show="filteredCatalog().length === 0" class="wk-sub" style="padding:10px 4px;">Nenhum exercício do catálogo com esse nome. Use o campo abaixo para criar um personalizado.</p>
@@ -562,7 +565,7 @@
             <div class="wk-modal-body" x-show="vid">
                 <p style="margin:0 0 8px;font-weight:800;color:#0b0b12;" x-text="vidEx() && vidEx().name"></p>
                 <div class="wk-vprev">
-                    <template x-if="vidEx() && vidEx().video_url && isVideo(vidEx().video_url)"><video :src="vidEx().video_url" controls muted playsinline preload="metadata"></video></template>
+                    <template x-if="vidEx() && vidEx().video_url && isVideo(vidEx().video_url)"><video :src="vidEx().video_url" :poster="posterOf(vidEx().video_url)" controls muted playsinline loop autoplay preload="metadata"></video></template>
                     <template x-if="vidEx() && vidEx().video_url && !isVideo(vidEx().video_url)"><img :src="vidEx().video_url" alt=""></template>
                     <template x-if="vidEx() && !vidEx().video_url"><span class="wk-sub" style="margin:0;">Sem vídeo</span></template>
                 </div>
@@ -596,7 +599,7 @@
                     <div>
                         <p class="wk-vsec">GIF da plataforma</p>
                         <button type="button" class="wk-vrow" :class="vidEx().video_url === gifFor(vidEx().name) && 'on'" @click="applyGif()">
-                            <img :src="gifFor(vidEx().name)" alt="" loading="lazy">
+                            <img :src="isVideo(gifFor(vidEx().name)) ? posterOf(gifFor(vidEx().name)) : gifFor(vidEx().name)" alt="" loading="lazy">
                             <span>Voltar para o GIF da plataforma</span><em x-text="vidEx().video_url === gifFor(vidEx().name) ? 'Em uso' : 'Usar'"></em>
                         </button>
                     </div>
@@ -867,7 +870,12 @@ function workoutEditor(data) {
         // Vídeo do exercício: GIF da plataforma ou vídeo do próprio personal
         isVideo(url) { return /\.(mp4|webm|mov)(\?|$)/i.test(url || ''); },
         isMine(url) { return !!url && this.myVideos.some(v => v.url === url); },
-        posterOf(url) { const v = this.myVideos.find(x => x.url === url); return v && v.poster ? v.poster : ''; },
+        posterOf(url) {
+            const v = this.myVideos.find(x => x.url === url);
+            if (v && v.poster) return v.poster;
+            // vídeo 3D do catálogo: a capa fica ao lado, com o mesmo nome em .jpg
+            return /\/media\/exercicios\//.test(url || '') ? String(url).replace(/\.(mp4|webm|mov)(\?.*)?$/i, '.jpg') : '';
+        },
         keyOf(name) { return (name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); },
         gifFor(name) { const k = this.keyOf(name); const c = k && this.catalog.find(i => this.keyOf(i.name) === k); return c ? (c.media_url || '') : ''; },
         openVideo(bi, ei) { this.vid = { bi, ei }; this.vQ = ''; this.vErr = ''; this.vPct = 0; },

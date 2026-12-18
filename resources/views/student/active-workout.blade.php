@@ -49,7 +49,9 @@
             <template x-if="ex().media_type">
                 <div class="aw-media">
                     <template x-if="ex().media_type === 'image'"><img :src="ex().media" :alt="ex().name"></template>
-                    <template x-if="ex().media_type !== 'image' && !showVideo">
+                    {{-- Vídeo 3D do catálogo: curto e sem som, roda sozinho em loop como um GIF --}}
+                    <template x-if="ex().media_type === 'clip'"><video :src="ex().media" :poster="ex().poster || ''" autoplay loop muted playsinline preload="auto"></video></template>
+                    <template x-if="ex().media_type !== 'image' && ex().media_type !== 'clip' && !showVideo">
                         <button type="button" class="aw-play" @click="showVideo = true"><span>{!! StIcon::svg('play', 'st-i') !!}</span>Ver como fazer</button>
                     </template>
                     <template x-if="ex().media_type === 'video' && showVideo"><video :src="ex().media" controls playsinline autoplay></video></template>

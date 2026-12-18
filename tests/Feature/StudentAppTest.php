@@ -70,6 +70,31 @@ class StudentAppTest extends TestCase
         $r->assertDontSee('placeholder="60"', false)->assertSee('Recado de Eduardo');
     }
 
+    public function test_video_3d_do_catalogo_roda_sozinho_em_loop_com_capa(): void
+    {
+        $dir = public_path('media/exercicios/videos');
+        $criouDir = ! is_dir($dir);
+        @mkdir($dir, 0775, true);
+        $jpg = $dir . '/teste-video-3d.jpg';
+        file_put_contents($jpg, 'x');
+        try {
+            $url = rtrim((string) config('app.url'), '/') . '/media/exercicios/videos/teste-video-3d.mp4';
+            $this->e->update(['video_url' => $url]);
+
+            $plan = $this->actingAs($this->s)->get(route('student.workout.active', ['workout' => $this->w, 'day' => $this->d]))
+                ->assertOk()
+                ->assertSee('autoplay loop muted playsinline', false)
+                ->viewData('plan');
+
+            $this->assertSame('clip', $plan[0]['media_type']);
+            $this->assertStringEndsWith('/media/exercicios/videos/teste-video-3d.jpg', (string) $plan[0]['poster']);
+            $this->assertNull(\App\Support\SetPlan::posterUrl(str_replace('teste-video-3d', 'nao-existe', $url)));
+        } finally {
+            @unlink($jpg);
+            $criouDir && @rmdir($dir);
+        }
+    }
+
     public function test_carga_e_repeticoes_ficam_salvas_e_aparecem_na_proxima_vez(): void
     {
         $this->actingAs($this->s)->postJson(route('student.exercise.toggle', $this->e->id), [
