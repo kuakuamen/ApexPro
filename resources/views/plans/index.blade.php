@@ -522,7 +522,7 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
       <ul class="pain-list">
         @foreach([
           'Das 6h às 23h na academia, sem tempo para almoçar',
-          'Final de semana perdido atualizando alunos de consultoria',
+          'Final de semana inteiro atualizando seus alunos e deixando sua vida particular de lado',
           '1 a 2 horas para montar 1 protocolo por aluno',
           'Família e amigos esperando enquanto você trabalha',
           'Renda travada porque seu tempo é limitado',
