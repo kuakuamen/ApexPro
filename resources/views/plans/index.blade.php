@@ -163,7 +163,6 @@
   .pain-card hr { border: 0; height: 1px; background: rgba(255,255,255,.12); margin: 28px 0; }
   .pain-card .vs { display: flex; align-items: baseline; gap: 12px; }
   .pain-card .vs b { font-size: clamp(44px, 5vw, 64px); font-weight: 900; letter-spacing: -.03em; line-height: 1; background: linear-gradient(90deg, #22d3ee, #818cf8, #c084fc); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .pain-card .vs b.vs-text { font-size: clamp(26px, 3vw, 36px); line-height: 1.15; letter-spacing: -.02em; }
 
   /* Tour do produto */
   .tour-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 40px auto 26px; padding: 6px; border-radius: 999px; background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); width: fit-content; max-width: 100%; }
@@ -569,7 +568,7 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
 <section class="stats">
   <div class="wrap">
     <div class="stats-grid rv">
-      <div class="stat"><b class="grad">40s</b><span>por protocolo com IA</span></div>
+      <div class="stat"><b class="grad">10x</b><span>mais rápido</span></div>
       <div class="stat"><b class="grad">∞</b><span>alunos, sem limite</span></div>
       <div class="stat"><b class="grad">24h</b><span>assessor no WhatsApp</span></div>
       <div class="stat"><b class="grad">0</b><span>instalação para o aluno</span></div>
@@ -599,8 +598,8 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
       <div class="big">2h</div>
       <p>É quanto tempo você gasta hoje para montar 1 protocolo completo para um aluno.</p>
       <hr>
-      <div class="vs"><b class="grad vs-text">Seu método, sem o trabalho braçal</b></div>
-      <p>Você decide cada detalhe, o Apex só acelera. Mais tempo para os alunos e para a sua vida.</p>
+      <div class="vs"><b class="grad">10x</b><span style="font-weight:700;color:#d4d0e2">mais rápido com o ApexPro</span></div>
+      <p><strong style="color:#fff">Seu método, sem o trabalho braçal.</strong> Você decide cada detalhe, o Apex só acelera. Mais tempo para os alunos e para a sua vida.</p>
     </div>
   </div>
 </section>
