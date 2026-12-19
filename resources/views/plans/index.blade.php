@@ -558,7 +558,7 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
       </div>
       <div class="float-card">
         <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>
-        <div><b>Protocolo pronto</b><small>treino + dieta em 40s</small></div>
+        <div><b>Protocolo pronto</b><small>treino + dieta 10x mais rápido</small></div>
       </div>
     </div>
   </div>
@@ -1019,7 +1019,7 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
         ['Existe limite de uso da IA?', 'Sim, um limite justo: 20 análises de IA por dia e 80 por semana, somando painel e WhatsApp. É bem mais do que um personal usa na rotina. O dia renova à meia-noite e a semana, na segunda-feira. Cadastros, medidas e financeiro não contam e são sempre liberados.'],
         ['Se eu atingir o limite da IA, posso continuar trabalhando?', 'Sim. O limite vale só para a geração com IA. Você continua montando treinos e dietas manualmente, cadastrando alunos, lançando medidas e controlando o financeiro, sem nenhuma trava.'],
         ['Posso montar treinos e dietas manualmente também?', 'Sim. Você escolhe os exercícios, séries, cargas, refeições e alimentos do seu jeito. O aluno recebe da mesma forma na área dele, com PDF incluso.'],
-        ['Como funciona a IA do ApexPro?', 'Você insere a avaliação física do aluno e sobe as fotos. A IA analisa os dados e monta o protocolo completo em menos de 40 segundos, levando em conta as correções posturais e os objetivos do aluno.'],
+        ['Como funciona a IA do ApexPro?', 'Você insere a avaliação física do aluno, sobe as fotos e define como quer trabalhar. A IA analisa os dados e monta o protocolo seguindo as suas orientações, até 10x mais rápido, levando em conta as correções posturais e os objetivos do aluno. Antes de enviar, você revisa e ajusta tudo do seu jeito.'],
         ['Posso cancelar quando quiser?', 'Sim. Não há fidelidade nem multa. Você cancela a qualquer momento direto pela plataforma.'],
       ];
     @endphp
