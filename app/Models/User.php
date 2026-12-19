@@ -89,6 +89,7 @@ class User extends Authenticatable
             'workout_summary'         => 'boolean',
             'workout_summary_sent_on' => 'date',
             'boneco_look'             => 'array',
+            'post_style'              => 'array',
         ];
     }
     

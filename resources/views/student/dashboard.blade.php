@@ -125,6 +125,34 @@
         </a>
     @endif
 
+    {{-- Fotos da semana (consultoria online) --}}
+    @if($professional)
+        @php
+            $spLast = \App\Models\PhotoCheckin::where('student_id', auth()->id())->orderByDesc('taken_on')->orderByDesc('id')->first();
+            $spDays = $spLast ? (int) $spLast->taken_on->copy()->startOfDay()->diffInDays(today(), false) : null;
+            $spFeedback = \App\Models\PhotoCheckin::where('student_id', auth()->id())->whereNotNull('feedback_at')->whereNull('feedback_read_at')->exists();
+        @endphp
+        <a href="{{ route('student.photos') }}" class="st-card st-row" @if($spFeedback || $spDays === null || $spDays >= 7) style="border-color:var(--st-v2);background:var(--st-vbg);" @endif>
+            <div class="st-ic {{ $spFeedback ? 'v' : 'p' }}">{!! StIcon::svg('camera') !!}</div>
+            <div style="flex:1;min-width:0;">
+                <div class="st-row-title">Fotos da semana</div>
+                <div class="st-row-sub">
+                    @if($spFeedback)
+                        {{ \App\Support\StudentContext::firstName($professional) }} respondeu suas fotos
+                    @elseif($spDays === null)
+                        Mande suas fotos da semana para {{ \App\Support\StudentContext::firstName($professional) }}
+                    @elseif($spDays >= 7)
+                        Hora de mandar as fotos desta semana
+                    @else
+                        Enviadas {{ $spDays === 0 ? 'hoje' : ($spDays === 1 ? 'ontem' : 'há ' . $spDays . ' dias') }}
+                    @endif
+                </div>
+            </div>
+            @if($spFeedback)<span class="st-pill v">Novo</span>@endif
+            {!! StIcon::svg('chevron-right', 'st-chev') !!}
+        </a>
+    @endif
+
     {{-- Dieta do dia + ranking --}}
     @include('student._score', ['activeDiet' => $activeDiet])
 

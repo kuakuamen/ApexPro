@@ -84,6 +84,7 @@ Route::middleware('auth')->post('/logout', [AuthController::class, 'logout'])->n
 Route::middleware('auth')->get('/photo/{assessmentId}/{type}', [PhotoController::class, 'show'])->name('photo.show');
 Route::middleware('auth')->get('/measurement/{measurementId}/{type}', [PhotoController::class, 'showMeasurement'])->name('measurement.photo');
 Route::middleware('auth')->get('/measurement/{measurementId}/extra/{index}', [PhotoController::class, 'showMeasurementExtra'])->whereNumber('index')->name('measurement.photo.extra');
+Route::middleware('auth')->get('/fotos-checkin/{photo}', [\App\Http\Controllers\PhotoCheckinController::class, 'file'])->whereNumber('photo')->name('checkin-photos.file');
 
 // Rotas do Personal (ÃƒÂrea Administrativa)
 Route::middleware(['auth', 'role:personal', 'subscription'])->prefix('personal')->name('personal.')->group(function () {
@@ -117,6 +118,14 @@ Route::delete('/alunos/{student}/vendas/{sale}', [PersonalController::class, 'de
 Route::post('/alunos/{student}/exames', [\App\Http\Controllers\StudentDocumentController::class, 'store'])->middleware('throttle:30,1')->name('students.documents.store');
 Route::get('/alunos/{student}/exames/{document}', [\App\Http\Controllers\StudentDocumentController::class, 'show'])->whereNumber('document')->name('students.documents.show');
 Route::delete('/alunos/{student}/exames/{document}', [\App\Http\Controllers\StudentDocumentController::class, 'destroy'])->whereNumber('document')->name('students.documents.destroy');
+// Aba "Fotos" do aluno (consultoria online: envios semanais, comparar e responder)
+Route::post('/alunos/{student}/fotos', [\App\Http\Controllers\PhotoCheckinController::class, 'store'])->middleware('throttle:30,1')->name('students.photos.store');
+Route::post('/alunos/{student}/fotos/visto', [\App\Http\Controllers\PhotoCheckinController::class, 'seen'])->name('students.photos.seen');
+Route::patch('/alunos/{student}/fotos/{checkin}/retorno', [\App\Http\Controllers\PhotoCheckinController::class, 'feedback'])->whereNumber('checkin')->name('students.photos.feedback');
+Route::delete('/alunos/{student}/fotos/{checkin}', [\App\Http\Controllers\PhotoCheckinController::class, 'destroy'])->whereNumber('checkin')->name('students.photos.destroy');
+    // Imagem para postar: identidade visual do personal (cores, fontes, logo)
+    Route::post('/comparativo/estilo', [\App\Http\Controllers\StudentPhotoCompareController::class, 'saveStyle'])->middleware('throttle:60,1')->name('compare.style');
+    Route::post('/comparativo/logo', [\App\Http\Controllers\StudentPhotoCompareController::class, 'uploadLogo'])->middleware('throttle:10,1')->name('compare.logo');
     Route::get('/alunos/{student}/comparativo/analise', [\App\Http\Controllers\StudentPhotoCompareController::class, 'cached'])->name('students.compare.cached');
     Route::post('/alunos/{student}/comparativo/analisar', [\App\Http\Controllers\StudentPhotoCompareController::class, 'analyze'])->name('students.compare.analyze')->middleware(['throttle:10,1', 'ai.quota:evolucao']);
 Route::get('/alunos/{student}/editar', [PersonalController::class, 'editStudent'])->name('students.edit'); // Nova rota de ediÃƒÂ§ÃƒÂ£o
@@ -354,6 +363,9 @@ Route::middleware(['auth', 'subscription'])->group(function () {
         Route::get('/aluno/avaliacao/{measurement}/pdf', [StudentController::class, 'measurementPdf'])->whereNumber('measurement')->name('student.measurements.pdf');
         Route::get('/aluno/perfil', [StudentController::class, 'profile'])->name('student.profile');
         Route::get('/aluno/financeiro', [\App\Http\Controllers\StudentFinancialController::class, 'index'])->name('student.financial');
+        // Fotos da semana (consultoria online): o aluno envia e vê o retorno do personal
+        Route::get('/aluno/fotos', [\App\Http\Controllers\PhotoCheckinController::class, 'studentIndex'])->name('student.photos');
+        Route::post('/aluno/fotos', [\App\Http\Controllers\PhotoCheckinController::class, 'studentStore'])->middleware('throttle:20,1')->name('student.photos.store');
         Route::post('/aluno/financeiro/cartao/{plan}', [\App\Http\Controllers\StudentFinancialController::class, 'subscribe'])->whereNumber('plan')->middleware('throttle:10,1')->name('student.financial.subscribe');
         Route::post('/aluno/financeiro/pix/{payment}', [\App\Http\Controllers\StudentFinancialController::class, 'pix'])->whereNumber('payment')->middleware('throttle:10,1')->name('student.financial.pix');
         Route::post('/aluno/financeiro/cancelar/{charge}', [\App\Http\Controllers\StudentFinancialController::class, 'cancel'])->whereNumber('charge')->middleware('throttle:10,1')->name('student.financial.cancel');

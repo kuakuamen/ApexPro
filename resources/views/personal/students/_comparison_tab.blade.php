@@ -26,6 +26,8 @@
         ];
     });
     $personalName = auth()->user()?->name;
+    $postStyle = auth()->user()?->post_style ?: null;
+    $postLogo = \App\Http\Controllers\StudentPhotoCompareController::logoPath(auth()->user());
 @endphp
 <style>
     .cmp { color: #14141c; }
@@ -113,6 +115,39 @@
     .cmp-inp { width: 100%; border: 1px solid #e2e2ea; border-radius: 10px; padding: 8px 10px; font-size: 14px; }
     .cmp-prev { background: #f4f4f8; border-radius: 16px; display: grid; place-items: center; padding: 14px; min-height: 360px; }
     .cmp-prev img { max-width: 100%; max-height: 62vh; border-radius: 10px; box-shadow: 0 14px 40px -16px rgba(20,20,40,.5); }
+    /* Imagem para postar: abas e identidade visual do personal */
+    .cmp-dlg { max-width: 960px; }
+    .cmp-post { grid-template-columns: 320px minmax(0, 1fr); }
+    .cmp-side { max-height: calc(94vh - 90px); overflow-y: auto; padding-right: 6px; }
+    .cmp-prevcol { position: sticky; top: 0; align-self: start; }
+    @media (max-width: 720px) {
+        .cmp-post { grid-template-columns: 1fr; }
+        .cmp-side { max-height: none; overflow: visible; padding-right: 0; }
+        .cmp-prevcol { order: -1; position: static; }
+        .cmp-prev { min-height: 220px; }
+        .cmp-prev img { max-height: 42vh; }
+    }
+    .cmp-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: #f4f4f8; border-radius: 12px; padding: 4px; margin-bottom: 14px; }
+    .cmp-tabs button { border-radius: 9px; padding: 8px; font-size: 13px; font-weight: 800; color: #6b6b80; }
+    .cmp-tabs button.on { background: #fff; color: #6d28d9; box-shadow: 0 2px 8px -4px rgba(20,20,40,.25); }
+    .cmp-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .cmp-presets button { border: 1.5px solid #ececf3; border-radius: 12px; padding: 6px; font-size: 11px; font-weight: 700; color: #3b3b4f; text-align: center; line-height: 1.2; }
+    .cmp-presets button.on { border-color: #8b5cf6; background: #faf8ff; color: #6d28d9; }
+    .cmp-presets span { display: block; height: 30px; border-radius: 8px; margin-bottom: 5px; position: relative; overflow: hidden; }
+    .cmp-presets span b { position: absolute; right: 5px; bottom: 5px; width: 12px; height: 12px; border-radius: 99px; }
+    .cmp-colors { display: grid; gap: 6px; }
+    .cmp-color { display: grid; grid-template-columns: 34px minmax(0, 1fr) 86px; gap: 8px; align-items: center; font-size: 13px; font-weight: 600; color: #3b3b4f; }
+    .cmp-color input[type=color] { width: 34px; height: 30px; padding: 0; border: 1px solid #e2e2ea; border-radius: 8px; background: #fff; cursor: pointer; }
+    .cmp-color input[type=text] { box-sizing: border-box; width: 100%; border: 1px solid #e2e2ea; border-radius: 8px; padding: 5px 7px; font-size: 12.5px; font-family: ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; }
+    .cmp-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+    .cmp-seg button { border: 1.5px solid #ececf3; border-radius: 10px; padding: 7px 4px; font-size: 12px; font-weight: 700; color: #3b3b4f; }
+    .cmp-seg button.on { border-color: #8b5cf6; background: #faf8ff; color: #6d28d9; }
+    .cmp-logo { display: flex; align-items: center; gap: 10px; }
+    .cmp-logo-box { width: 64px; height: 64px; border-radius: 12px; border: 1px dashed #d4d4e0; background: repeating-conic-gradient(#f4f4f8 0 25%, #fff 0 50%) 0 0 / 12px 12px; display: grid; place-items: center; overflow: hidden; flex: none; }
+    .cmp-logo-box img { max-width: 56px; max-height: 56px; object-fit: contain; }
+    .cmp-hint { font-size: 12px; color: #9a9ab0; line-height: 1.5; margin-top: 4px; }
+    .cmp-link { font-size: 12.5px; font-weight: 700; color: #6d28d9; }
+    .cmp-saved { font-size: 12px; font-weight: 700; color: #059669; }
 </style>
 
 <div class="cmp" x-data="cmpTab()">
@@ -222,29 +257,139 @@
         <div class="cmp-dlg">
             <div class="cmp-dlg-h"><h3>Imagem para postar</h3><button type="button" class="cmp-x" @click="post.open = false">×</button></div>
             <div class="cmp-post">
-                <div>
-                    <div class="cmp-opt">
-                        <label class="cmp-lbl">Formato</label>
-                        <div class="cmp-fmts">
-                            <button type="button" :class="{ on: post.fmt === 'story' }" @click="post.fmt = 'story'; render()"><i style="width:14px;height:24px"></i>Story<small>1080×1920</small></button>
-                            <button type="button" :class="{ on: post.fmt === 'feed' }" @click="post.fmt = 'feed'; render()"><i style="width:19px;height:24px"></i>Feed<small>1080×1350</small></button>
-                            <button type="button" :class="{ on: post.fmt === 'square' }" @click="post.fmt = 'square'; render()"><i style="width:22px;height:22px"></i>Quadrado<small>1080×1080</small></button>
+                <div class="cmp-side">
+                    <div class="cmp-tabs">
+                        <button type="button" :class="{ on: post.tab === 'content' }" @click="post.tab = 'content'">Conteúdo</button>
+                        <button type="button" :class="{ on: post.tab === 'brand' }" @click="post.tab = 'brand'">Sua marca</button>
+                    </div>
+
+                    {{-- Conteúdo --}}
+                    <div x-show="post.tab === 'content'">
+                        <div class="cmp-opt">
+                            <label class="cmp-lbl">Formato</label>
+                            <div class="cmp-fmts">
+                                <button type="button" :class="{ on: post.fmt === 'story' }" @click="post.fmt = 'story'; render()"><i style="width:14px;height:24px"></i>Story<small>1080×1920</small></button>
+                                <button type="button" :class="{ on: post.fmt === 'feed' }" @click="post.fmt = 'feed'; render()"><i style="width:19px;height:24px"></i>Feed<small>1080×1350</small></button>
+                                <button type="button" :class="{ on: post.fmt === 'square' }" @click="post.fmt = 'square'; render()"><i style="width:22px;height:22px"></i>Quadrado<small>1080×1080</small></button>
+                            </div>
                         </div>
+                        <div class="cmp-opt">
+                            <label class="cmp-lbl">Título</label>
+                            <input class="cmp-inp" x-model="post.title" @input.debounce.300ms="render()" maxlength="40">
+                        </div>
+                        <div class="cmp-opt">
+                            <label class="cmp-lbl">Mostrar</label>
+                            <label class="cmp-chk"><input type="checkbox" x-model="post.dates" @change="render()"> Datas e intervalo</label>
+                            <label class="cmp-chk"><input type="checkbox" x-model="post.numbers" @change="render()"> Peso, % gordura e cintura</label>
+                            <label class="cmp-chk"><input type="checkbox" x-model="post.name" @change="render()"> Nome do aluno</label>
+                            <label class="cmp-chk"><input type="checkbox" x-model="st.logo" :disabled="!logoUrl"> Sua logo</label>
+                            <label class="cmp-chk"><input type="checkbox" x-model="post.brand" @change="render()"> Rodapé com seu nome e @</label>
+                        </div>
+                        <button type="button" class="cmp-link" @click="post.tab = 'brand'">Personalizar cores, fontes e logo →</button>
+                        <p class="cmp-hint" style="margin-top:12px">A imagem usa o zoom e o enquadramento que estão na tela. Peça autorização ao aluno antes de postar as fotos dele.</p>
                     </div>
-                    <div class="cmp-opt">
-                        <label class="cmp-lbl">Título</label>
-                        <input class="cmp-inp" x-model="post.title" @input.debounce.300ms="render()" maxlength="40">
+
+                    {{-- Sua marca: fica salva para todos os alunos --}}
+                    <div x-show="post.tab === 'brand'" x-cloak>
+                        <div class="cmp-opt">
+                            <label class="cmp-lbl">Sua logo</label>
+                            <div class="cmp-logo">
+                                <div class="cmp-logo-box">
+                                    <template x-if="logoUrl"><img :src="logoUrl" alt="Sua logo"></template>
+                                    <template x-if="!logoUrl"><span style="font-size:11px;color:#9a9ab0">sem logo</span></template>
+                                </div>
+                                <div style="min-width:0">
+                                    <label class="cmp-btn" style="cursor:pointer;padding:8px 12px">
+                                        <span x-text="logoBusy ? 'Enviando…' : (logoUrl ? 'Trocar logo' : 'Enviar logo')"></span>
+                                        <input type="file" accept="image/png,image/jpeg,image/webp" class="hidden" style="display:none" @change="uploadLogo($event)" :disabled="logoBusy">
+                                    </label>
+                                    <label class="cmp-chk" x-show="logoUrl"><input type="checkbox" x-model="st.logo"> Mostrar na imagem</label>
+                                </div>
+                            </div>
+                            <p class="cmp-hint" x-show="logoErr" style="color:#be123c" x-text="logoErr"></p>
+                            <p class="cmp-hint">Use PNG com fundo transparente para ficar melhor. É a mesma logo do seu Perfil e dos PDFs.</p>
+                        </div>
+                        <div class="cmp-opt" x-show="logoUrl && st.logo">
+                            <label class="cmp-lbl">Posição da logo</label>
+                            <div class="cmp-seg">
+                                <button type="button" :class="{ on: st.logoPos === 'tr' }" @click="st.logoPos = 'tr'">Topo direita</button>
+                                <button type="button" :class="{ on: st.logoPos === 'tc' }" @click="st.logoPos = 'tc'">Topo centro</button>
+                                <button type="button" :class="{ on: st.logoPos === 'bc' }" @click="st.logoPos = 'bc'">Rodapé</button>
+                            </div>
+                            <div class="cmp-seg" style="margin-top:6px">
+                                <button type="button" :class="{ on: st.logoSize === 's' }" @click="st.logoSize = 's'">Pequena</button>
+                                <button type="button" :class="{ on: st.logoSize === 'm' }" @click="st.logoSize = 'm'">Média</button>
+                                <button type="button" :class="{ on: st.logoSize === 'l' }" @click="st.logoSize = 'l'">Grande</button>
+                            </div>
+                        </div>
+
+                        <div class="cmp-opt">
+                            <label class="cmp-lbl">Modelos de cores</label>
+                            <div class="cmp-presets">
+                                <template x-for="p in PRESETS" :key="p.id">
+                                    <button type="button" :class="{ on: st.preset === p.id }" @click="usePreset(p)">
+                                        <span :style="`background:linear-gradient(135deg, ${p.bg}, ${p.bg2})`"><b :style="`background:linear-gradient(135deg, ${p.accent}, ${p.accent2})`"></b></span>
+                                        <span style="display:inline;height:auto;margin:0" x-text="p.name"></span>
+                                    </button>
+                                </template>
+                            </div>
+                            <button type="button" class="cmp-btn" style="width:100%;justify-content:center;margin-top:8px" x-show="logoUrl" @click="colorsFromLogo()">Usar as cores da minha logo</button>
+                        </div>
+
+                        <div class="cmp-opt">
+                            <label class="cmp-lbl">Suas cores</label>
+                            <div class="cmp-colors">
+                                <template x-for="c in COLOR_FIELDS" :key="c[0]">
+                                    <label class="cmp-color" x-show="c[0] !== 'bg2' || st.bgMode === 'gradient'">
+                                        <input type="color" :value="st[c[0]]" @input="st[c[0]] = $event.target.value; st.preset = 'custom'">
+                                        <span x-text="c[1]"></span>
+                                        <input type="text" maxlength="7" :value="st[c[0]]" @change="setHex(c[0], $event.target.value); $event.target.value = st[c[0]]">
+                                    </label>
+                                </template>
+                            </div>
+                            <div class="cmp-seg" style="margin-top:8px">
+                                <button type="button" :class="{ on: st.bgMode === 'solid' }" @click="st.bgMode = 'solid'">Fundo liso</button>
+                                <button type="button" :class="{ on: st.bgMode === 'gradient' }" @click="st.bgMode = 'gradient'">Degradê</button>
+                            </div>
+                            <label class="cmp-chk" style="margin-top:4px"><input type="checkbox" x-model="st.glow"> Brilho no canto (cor de destaque)</label>
+                        </div>
+
+                        <div class="cmp-opt">
+                            <label class="cmp-lbl">Cor dos resultados</label>
+                            <div class="cmp-seg">
+                                <button type="button" :class="{ on: st.numColor === 'traffic' }" @click="st.numColor = 'traffic'">Verde / vermelho</button>
+                                <button type="button" :class="{ on: st.numColor === 'brand' }" @click="st.numColor = 'brand'">Cor da marca</button>
+                            </div>
+                        </div>
+
+                        <div class="cmp-opt">
+                            <label class="cmp-lbl">Fonte dos títulos</label>
+                            <select class="cmp-inp" x-model="st.titleFont" :style="`font-family:'${st.titleFont}', sans-serif`">
+                                <template x-for="f in FONTS" :key="f.name"><option :value="f.name" :selected="f.name === st.titleFont" x-text="f.name + ' — ' + f.hint"></option></template>
+                            </select>
+                            <label class="cmp-chk"><input type="checkbox" x-model="st.upper"> Título em letras maiúsculas</label>
+                            <label class="cmp-lbl" style="margin-top:8px">Fonte dos textos</label>
+                            <select class="cmp-inp" x-model="st.bodyFont" :style="`font-family:'${st.bodyFont}', sans-serif`">
+                                <template x-for="f in FONTS" :key="f.name"><option :value="f.name" :selected="f.name === st.bodyFont" x-text="f.name + ' — ' + f.hint"></option></template>
+                            </select>
+                        </div>
+
+                        <div class="cmp-opt">
+                            <label class="cmp-lbl">Rodapé</label>
+                            <input class="cmp-inp" x-model.debounce.400ms="st.footer" maxlength="60" :placeholder="'Acompanhamento: ' + (PERSONAL || 'seu nome')">
+                            <input class="cmp-inp" style="margin-top:6px" x-model.debounce.400ms="st.handle" maxlength="40" placeholder="@seuinstagram">
+                            <p class="cmp-hint">Aparece embaixo da imagem quando "Rodapé com seu nome e @" está marcado.</p>
+                        </div>
+
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                            <button type="button" class="cmp-link" style="color:#6b6b80" @click="usePreset(PRESETS[0], true)">Voltar ao padrão Apex</button>
+                            <span class="cmp-saved" x-show="styleSaved" x-transition.opacity>Salvo ✓</span>
+                            <span class="cmp-hint" style="margin:0;color:#be123c" x-show="styleErr" x-text="styleErr"></span>
+                        </div>
+                        <p class="cmp-hint">Suas escolhas ficam salvas e valem para as imagens de todos os alunos.</p>
                     </div>
-                    <div class="cmp-opt">
-                        <label class="cmp-lbl">Mostrar</label>
-                        <label class="cmp-chk"><input type="checkbox" x-model="post.dates" @change="render()"> Datas e intervalo</label>
-                        <label class="cmp-chk"><input type="checkbox" x-model="post.numbers" @change="render()"> Peso, % gordura e cintura</label>
-                        <label class="cmp-chk"><input type="checkbox" x-model="post.name" @change="render()"> Nome do aluno</label>
-                        <label class="cmp-chk"><input type="checkbox" x-model="post.brand" @change="render()"> Seu nome no rodapé</label>
-                    </div>
-                    <p style="font-size:12px;color:#9a9ab0;line-height:1.5">A imagem usa o zoom e o enquadramento que estão na tela. Peça autorização ao aluno antes de postar as fotos dele.</p>
                 </div>
-                <div>
+                <div class="cmp-prevcol">
                     <div class="cmp-prev">
                         <template x-if="post.url"><img :src="post.url" alt="Prévia da imagem"></template>
                         <template x-if="!post.url"><span style="color:#9a9ab0;font-size:13px" x-text="post.err || 'Gerando…'"></span></template>
@@ -268,6 +413,36 @@
         const PERSONAL = @js($personalName);
         const URL_CACHED = @js(route('personal.students.compare.cached', $student));
         const URL_ANALYZE = @js(route('personal.students.compare.analyze', $student));
+        const URL_STYLE = @js(route('personal.compare.style', [], false));
+        const URL_LOGO = @js(route('personal.compare.logo', [], false));
+        const SAVED_STYLE = @js($postStyle);
+        const LOGO = @js($postLogo);
+        // Fontes do Google Fonts (single: só tem um peso; max: peso mais forte disponível)
+        const FONTS = [
+            { name: 'Inter', hint: 'moderna', q: 'Inter:wght@600;700;800' },
+            { name: 'Montserrat', hint: 'geométrica', q: 'Montserrat:wght@600;700;800' },
+            { name: 'Poppins', hint: 'arredondada', q: 'Poppins:wght@600;700;800' },
+            { name: 'Raleway', hint: 'elegante', q: 'Raleway:wght@600;700;800' },
+            { name: 'Oswald', hint: 'condensada', q: 'Oswald:wght@500;600;700', max: 700 },
+            { name: 'Bebas Neue', hint: 'impacto', q: 'Bebas+Neue', single: true },
+            { name: 'Anton', hint: 'forte', q: 'Anton', single: true },
+            { name: 'Barlow Condensed', hint: 'esportiva', q: 'Barlow+Condensed:wght@600;700;800' },
+            { name: 'Archivo Black', hint: 'pesada', q: 'Archivo+Black', single: true },
+            { name: 'Playfair Display', hint: 'sofisticada', q: 'Playfair+Display:wght@600;700;800' },
+        ];
+        const PRESETS = [
+            { id: 'apex', name: 'Apex', bg: '#0b0b14', bg2: '#1a1030', accent: '#22d3ee', accent2: '#a855f7', text: '#ffffff' },
+            { id: 'gold', name: 'Dourado', bg: '#0a0a0a', bg2: '#1f1a0c', accent: '#d4af37', accent2: '#f5d77a', text: '#ffffff' },
+            { id: 'clean', name: 'Branco', bg: '#ffffff', bg2: '#eef1f6', accent: '#111827', accent2: '#4b5563', text: '#111827' },
+            { id: 'nude', name: 'Nude', bg: '#f6eee5', bg2: '#e7d5c1', accent: '#8b5e3c', accent2: '#c08a5b', text: '#3b2a1e' },
+            { id: 'blue', name: 'Azul', bg: '#071633', bg2: '#0f3d91', accent: '#38bdf8', accent2: '#3b82f6', text: '#ffffff' },
+            { id: 'green', name: 'Verde', bg: '#04210f', bg2: '#0b5132', accent: '#22c55e', accent2: '#a3e635', text: '#ffffff' },
+            { id: 'pink', name: 'Rosa', bg: '#2a0a1f', bg2: '#5b1040', accent: '#f472b6', accent2: '#fb7185', text: '#ffffff' },
+            { id: 'fire', name: 'Vermelho', bg: '#140404', bg2: '#450a0a', accent: '#ef4444', accent2: '#f97316', text: '#ffffff' },
+        ];
+        const COLOR_FIELDS = [['bg', 'Fundo'], ['bg2', 'Fundo 2 (degradê)'], ['accent', 'Destaque'], ['accent2', 'Destaque 2'], ['text', 'Textos']];
+        const DEFAULT_STYLE = { preset: 'apex', bg: '#0b0b14', bg2: '#1a1030', accent: '#22d3ee', accent2: '#a855f7', text: '#ffffff', bgMode: 'gradient', glow: true,
+            numColor: 'traffic', titleFont: 'Inter', bodyFont: 'Inter', upper: false, logo: true, logoPos: 'tr', logoSize: 'm', footer: '', handle: '' };
         const VIEW_NAMES = { front: 'Frente', back: 'Costas', side_right: 'Lado direito', side_left: 'Lado esquerdo' };
         const MAX = 8;
         return {
@@ -277,8 +452,12 @@
             z: { L: { s: 1, x: 0, y: 0 }, R: { s: 1, x: 0, y: 0 } },
             dragging: null, pts: {}, pinch: null,
             ai: null, aiBusy: false, aiErr: '',
-            post: { open: false, fmt: 'story', title: 'Evolução', dates: true, numbers: true, name: false, brand: true, url: '', blob: null, err: '' },
+            post: { open: false, tab: 'content', fmt: 'story', title: 'Evolução', dates: true, numbers: true, name: false, brand: true, url: '', blob: null, err: '' },
             canShare: false,
+            PRESETS, FONTS, COLOR_FIELDS, PERSONAL,
+            st: { ...DEFAULT_STYLE, ...(SAVED_STYLE || {}) },
+            logoUrl: LOGO, logoBusy: false, logoErr: '', logoImg: null,
+            styleSaved: false, styleErr: '', fontsReady: false,
             init() {
                 const withPhotos = this.list.filter(m => m.count > 0);
                 const pool = withPhotos.length >= 2 ? withPhotos : this.list;
@@ -288,6 +467,15 @@
                 this.$watch('leftId', () => this.changed());
                 this.$watch('rightId', () => this.changed());
                 this.loadCached();
+                if (FONTS.every(f => f.name !== this.st.titleFont)) this.st.titleFont = 'Inter';
+                if (FONTS.every(f => f.name !== this.st.bodyFont)) this.st.bodyFont = 'Inter';
+                // qualquer mudança na marca: refaz a prévia e salva (com espera, para não salvar a cada tecla)
+                let saveT = null, renT = null;
+                this.$watch('st', () => {
+                    if (!this.post.open) return;
+                    clearTimeout(renT); renT = setTimeout(() => this.render(), 120);
+                    clearTimeout(saveT); saveT = setTimeout(() => this.saveStyle(), 900);
+                });
             },
             M(side) { return (side === 'L' ? this.L : this.R); },
             get L() { return this.list.find(m => m.id === this.leftId) || { photos: {} }; },
@@ -383,7 +571,89 @@
             },
 
             // ── Postar ──
-            openPost() { this.post.open = true; this.post.url = ''; this.canShare = !!(navigator.canShare && navigator.share); this.$nextTick(() => this.render()); },
+            openPost() { this.post.open = true; this.post.url = ''; this.canShare = !!(navigator.canShare && navigator.share); this.loadFonts(); this.$nextTick(() => this.render()); },
+
+            // ── Sua marca ──
+            loadFonts() {
+                if (document.getElementById('cmp-post-fonts')) return;
+                const l = document.createElement('link');
+                l.id = 'cmp-post-fonts'; l.rel = 'stylesheet';
+                l.href = 'https://fonts.googleapis.com/css2?' + FONTS.map(f => 'family=' + f.q).join('&') + '&display=swap';
+                l.onload = () => { this.fontsReady = true; this.render(); };
+                document.head.appendChild(l);
+            },
+            fontInfo(name) { return FONTS.find(f => f.name === name) || FONTS[0]; },
+            // texto do canvas na fonte escolhida (com reserva caso a fonte não carregue)
+            cf(name, w, s) {
+                const f = this.fontInfo(name);
+                const ww = f.single ? 400 : Math.min(w, f.max || 900);
+                return `${ww} ${s}px "${f.name}", Inter, Roboto, "Segoe UI", Arial, sans-serif`;
+            },
+            async ensureFonts() {
+                if (!document.fonts?.load) return;
+                const jobs = [];
+                [[this.st.titleFont, 800, 60], [this.st.bodyFont, 800, 30], [this.st.bodyFont, 700, 30], [this.st.bodyFont, 600, 30]].forEach(([n, w, sz]) => jobs.push(document.fonts.load(this.cf(n, w, sz), 'Evolução 0123')));
+                try { await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
+            },
+            usePreset(p, all) {
+                const keep = all ? { ...DEFAULT_STYLE, footer: this.st.footer, handle: this.st.handle } : this.st;
+                this.st = { ...keep, preset: p.id, bg: p.bg, bg2: p.bg2, accent: p.accent, accent2: p.accent2, text: p.text };
+            },
+            setHex(k, v) {
+                v = String(v || '').trim(); if (!v.startsWith('#')) v = '#' + v;
+                if (/^#[0-9a-fA-F]{3}$/.test(v)) v = '#' + v.slice(1).split('').map(c => c + c).join('');
+                if (/^#[0-9a-fA-F]{6}$/.test(v)) { this.st[k] = v.toLowerCase(); this.st.preset = 'custom'; }
+            },
+            rgb(hex) { const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; },
+            rgba(hex, a) { const [r, g, b] = this.rgb(hex); return `rgba(${r},${g},${b},${a})`; },
+            lum(hex) { const c = this.rgb(hex).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; },
+            toHex(r, g, b) { return '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join(''); },
+            // pega as 2 cores mais marcantes da logo (ignora transparente, branco, preto e cinzas)
+            async colorsFromLogo() {
+                try {
+                    const img = this.logoImg || await this.loadImg(this.logoUrl);
+                    const c = document.createElement('canvas'); c.width = c.height = 64;
+                    const x = c.getContext('2d'); x.drawImage(img, 0, 0, 64, 64);
+                    const d = x.getImageData(0, 0, 64, 64).data, buckets = {};
+                    for (let i = 0; i < d.length; i += 4) {
+                        if (d[i + 3] < 128) continue;
+                        const r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+                        if (mx - mn < 28 || mx < 30 || mn > 235) continue; // cinza, preto ou branco
+                        const k = (r >> 5) + ',' + (g >> 5) + ',' + (b >> 5);
+                        const o = buckets[k] || (buckets[k] = { n: 0, r: 0, g: 0, b: 0 });
+                        o.n++; o.r += r; o.g += g; o.b += b;
+                    }
+                    const list = Object.values(buckets).sort((a, b) => b.n - a.n).map(o => [o.r / o.n, o.g / o.n, o.b / o.n]);
+                    if (!list.length) { this.logoErr = 'Sua logo é preto e branco: escolha a cor de destaque abaixo.'; return; }
+                    const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 70;
+                    const c1 = list[0], c2 = list.find(c => far(c, c1)) || c1;
+                    this.logoErr = '';
+                    this.st = { ...this.st, preset: 'custom', accent: this.toHex(...c1), accent2: this.toHex(...c2) };
+                } catch (e) { this.logoErr = 'Não consegui ler as cores da logo.'; }
+            },
+            async uploadLogo(ev) {
+                const file = ev.target.files?.[0]; ev.target.value = '';
+                if (!file) return;
+                if (file.size > 4 * 1024 * 1024) { this.logoErr = 'A logo pode ter no máximo 4 MB.'; return; }
+                this.logoBusy = true; this.logoErr = '';
+                try {
+                    const fd = new FormData(); fd.append('logo', file);
+                    const r = await fetch(URL_LOGO, { method: 'POST', body: fd, headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content || '' } });
+                    const j = await r.json().catch(() => ({}));
+                    if (!r.ok) throw new Error(j.errors?.logo?.[0] || j.message || 'Não consegui enviar a logo.');
+                    this.logoUrl = j.url; this.logoImg = null; this.st.logo = true;
+                    this.render();
+                } catch (e) { this.logoErr = e.message; }
+                this.logoBusy = false;
+            },
+            async saveStyle() {
+                this.styleErr = '';
+                try {
+                    const r = await fetch(URL_STYLE, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content || '' }, body: JSON.stringify(this.st) });
+                    if (!r.ok) throw new Error();
+                    this.styleSaved = true; clearTimeout(this._savedT); this._savedT = setTimeout(() => this.styleSaved = false, 1800);
+                } catch (e) { this.styleErr = 'Não salvou agora. Suas mudanças valem para esta imagem.'; }
+            },
             fileName() { return 'evolucao-' + (this.post.fmt) + '.png'; },
             loadImg(src) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }); },
             // recorte que está visível na tela (mesmo zoom/posição), no tamanho da imagem original
@@ -406,32 +676,62 @@
                 const tok = this.post.tok = (this.post.tok || 0) + 1;
                 this.post.url = ''; this.post.err = '';
                 try {
-                    const [iL, iR] = await Promise.all([this.loadImg(this.L.photos[this.view]), this.loadImg(this.R.photos[this.view])]);
+                    const st = this.st;
+                    const wantLogo = !!(st.logo && this.logoUrl);
+                    const [iL, iR, logo] = await Promise.all([
+                        this.loadImg(this.L.photos[this.view]), this.loadImg(this.R.photos[this.view]),
+                        wantLogo ? (this.logoImg ? Promise.resolve(this.logoImg) : this.loadImg(this.logoUrl).then(i => (this.logoImg = i)).catch(() => null)) : Promise.resolve(null),
+                        this.ensureFonts(),
+                    ]);
+                    if (tok !== this.post.tok) return;
                     const W = 1080, H = { story: 1920, feed: 1350, square: 1080 }[this.post.fmt];
+                    const story = this.post.fmt === 'story';
                     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
                     const ctx = cv.getContext('2d');
-                    const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0b0b14'); bg.addColorStop(1, '#1a1030');
-                    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-                    const glow = ctx.createRadialGradient(W * .85, H * .1, 10, W * .85, H * .1, W * .7); glow.addColorStop(0, 'rgba(168,85,247,.35)'); glow.addColorStop(1, 'rgba(168,85,247,0)');
-                    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
-                    const font = (w, s) => `${w} ${s}px Inter, Roboto, "Segoe UI", Arial, sans-serif`;
+                    // fundo
+                    if (st.bgMode === 'gradient') { const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, st.bg); bg.addColorStop(1, st.bg2); ctx.fillStyle = bg; } else { ctx.fillStyle = st.bg; }
+                    ctx.fillRect(0, 0, W, H);
+                    const light = (this.lum(st.bg) + this.lum(st.bgMode === 'gradient' ? st.bg2 : st.bg)) / 2 > .45;
+                    if (st.glow) {
+                        const glow = ctx.createRadialGradient(W * .85, H * .1, 10, W * .85, H * .1, W * .7); glow.addColorStop(0, this.rgba(st.accent2, light ? .22 : .35)); glow.addColorStop(1, this.rgba(st.accent2, 0));
+                        ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+                    }
+                    const tf = (w, s) => this.cf(st.titleFont, w, s), bf = (w, s) => this.cf(st.bodyFont, w, s);
                     const pad = 56, gap = 20;
                     const stats = this.post.numbers ? [['Peso', this.R.weight, this.L.weight, ' kg'], ['% Gordura', this.R.fat, this.L.fat, '%'], ['Cintura', this.R.waist, this.L.waist, ' cm']].filter(s => s[1] != null && s[2] != null) : [];
-                    const top = this.post.fmt === 'story' ? 150 : 56;
-                    // título
-                    ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-                    ctx.font = font(800, this.post.fmt === 'story' ? 76 : 58);
-                    ctx.fillText(this.post.title || 'Evolução', pad, top + 60);
-                    let y = top + 60;
+                    // logo: tamanho dentro de uma caixa (mantém a proporção)
+                    const lh = { s: 70, m: 104, l: 150 }[st.logoSize] * (story ? 1.15 : 1), lwMax = { s: 240, m: 340, l: 460 }[st.logoSize];
+                    let lw = 0, lH = 0;
+                    if (logo) { const k = Math.min(lwMax / logo.naturalWidth, lh / logo.naturalHeight); lw = logo.naturalWidth * k; lH = logo.naturalHeight * k; }
+                    const logoAt = logo ? st.logoPos : null;
+                    // rodapé
+                    const handle = (st.handle || '').trim() ? '@' + st.handle.trim().replace(/^@+/, '') : '';
+                    const footTxt = this.post.brand ? [(st.footer || '').trim() || (PERSONAL ? 'Acompanhamento: ' + PERSONAL : ''), handle].filter(Boolean) : [];
+                    const footH = (logoAt === 'bc' ? lH + (footTxt.length ? 18 : 0) : 0) + footTxt.length * 40;
+                    let y = story ? 150 : 56;
+                    // cabeçalho
+                    const center = logoAt === 'tc';
+                    if (logoAt === 'tc') { ctx.drawImage(logo, (W - lw) / 2, y, lw, lH); y += lH + 28; }
+                    const titleSize = story ? 76 : 58;
+                    const title = (this.post.title || 'Evolução');
+                    ctx.fillStyle = st.text; ctx.textBaseline = 'alphabetic'; ctx.textAlign = center ? 'center' : 'left';
+                    ctx.font = tf(800, titleSize);
+                    const tx = center ? W / 2 : pad, tMax = W - pad * 2 - (logoAt === 'tr' ? lw + 24 : 0);
+                    const lt = Math.max(28, y + 38 - lH / 2); if (logoAt === 'tr') ctx.drawImage(logo, W - pad - lw, lt, lw, lH);
+                    ctx.fillText(st.upper ? title.toLocaleUpperCase('pt-BR') : title, tx, y + 60, tMax);
+                    y += 60;
                     const sub = [this.post.name ? STUDENT : null, this.post.dates && this.days() ? this.days() + ' dias de evolução' : null].filter(Boolean).join(' · ');
-                    if (sub) { ctx.font = font(600, 32); ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillText(sub, pad, y + 50); y += 50; }
+                    if (sub) { ctx.font = bf(600, 32); ctx.fillStyle = this.rgba(st.text, .7); ctx.fillText(sub, tx, y + 50, tMax); y += 50; }
+                    if (logoAt === 'tr') y = Math.max(y, lt + lH - 10);
                     y += 36;
+                    ctx.textAlign = 'left';
                     // fotos
-                    const footer = (this.post.fmt === 'story' ? 230 : (this.post.brand ? 70 : 20)) + (stats.length ? (this.post.fmt === 'square' ? 120 : 150) : 0);
-                    let fw = (W - pad * 2 - gap) / 2, fh = fw * (this.post.fmt === 'story' ? 2 : 4 / 3);
+                    const footer = (story ? Math.max(230, footH + 90) : (footH ? footH + 50 : 20)) + (stats.length ? (this.post.fmt === 'square' ? 120 : 150) : 0);
+                    let fw = (W - pad * 2 - gap) / 2, fh = fw * (story ? 2 : 4 / 3);
                     const avail = H - y - footer - 30;
-                    if (fh > avail) { fh = avail; if (this.post.fmt !== 'story') fw = fh * 3 / 4; }
+                    if (fh > avail) { fh = avail; if (!story) fw = fh * 3 / 4; }
                     const x0 = (W - (fw * 2 + gap)) / 2;
+                    const onAccent = this.lum(st.accent) > .55 ? '#111111' : '#ffffff';
                     [[iL, 'L', 'ANTES', this.L.date], [iR, 'R', 'DEPOIS', this.R.date]].forEach(([img, side, lab, date], i) => {
                         const fx = x0 + i * (fw + gap);
                         ctx.save(); this.rr(ctx, fx, y, fw, fh, 28); ctx.clip();
@@ -442,35 +742,43 @@
                         ctx.fillStyle = sh2; ctx.fillRect(fx, y + fh - 160, fw, 160);
                         ctx.restore();
                         // etiqueta
-                        ctx.font = font(800, 30);
+                        ctx.font = bf(800, 30);
                         const tw = ctx.measureText(lab).width + 40;
                         ctx.save(); this.rr(ctx, fx + 20, y + 20, tw, 54, 27);
-                        if (i === 1) { const g = ctx.createLinearGradient(fx + 20, 0, fx + 20 + tw, 0); g.addColorStop(0, '#22d3ee'); g.addColorStop(1, '#a855f7'); ctx.fillStyle = g; } else { ctx.fillStyle = 'rgba(15,15,23,.75)'; }
+                        if (i === 1) { const g = ctx.createLinearGradient(fx + 20, 0, fx + 20 + tw, 0); g.addColorStop(0, st.accent); g.addColorStop(1, st.accent2); ctx.fillStyle = g; } else { ctx.fillStyle = 'rgba(15,15,23,.75)'; }
                         ctx.fill(); ctx.restore();
-                        ctx.fillStyle = '#fff'; ctx.fillText(lab, fx + 40, y + 58);
-                        if (this.post.dates && date) { ctx.font = font(700, 30); ctx.fillText(date, fx + 24, y + fh - 26); }
+                        ctx.fillStyle = i === 1 ? onAccent : '#fff'; ctx.fillText(lab, fx + 40, y + 58);
+                        ctx.fillStyle = '#fff';
+                        if (this.post.dates && date) { ctx.font = bf(700, 30); ctx.fillText(date, fx + 24, y + fh - 26); }
                     });
                     y += fh + 34;
                     // números
                     if (stats.length) {
                         const cw = (W - pad * 2 - gap * (stats.length - 1)) / stats.length, ch = this.post.fmt === 'square' ? 100 : 124;
+                        const good = light ? '#059669' : '#6ee7b7', bad = light ? '#e11d48' : '#fda4af';
                         stats.forEach(([lab, a, b, u], i) => {
                             const cx = pad + i * (cw + gap);
-                            ctx.save(); this.rr(ctx, cx, y, cw, ch, 22); ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+                            ctx.save(); this.rr(ctx, cx, y, cw, ch, 22); ctx.fillStyle = this.rgba(st.text, light ? .05 : .07); ctx.fill(); ctx.strokeStyle = st.numColor === 'brand' ? this.rgba(st.accent, .45) : this.rgba(st.text, .12); ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
                             const d = a - b, txt = (d > 0 ? '+' : (d < 0 ? '−' : '')) + Math.abs(d).toFixed(1).replace('.', ',') + u;
                             ctx.textAlign = 'center';
-                            ctx.font = font(700, 26); ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.fillText(lab, cx + cw / 2, y + (ch === 100 ? 36 : 44));
-                            ctx.font = font(800, ch === 100 ? 40 : 48); ctx.fillStyle = d < 0 ? '#6ee7b7' : (d > 0 ? '#fda4af' : '#fff'); ctx.fillText(txt, cx + cw / 2, y + (ch === 100 ? 84 : 100));
+                            ctx.font = bf(700, 26); ctx.fillStyle = this.rgba(st.text, .65); ctx.fillText(lab, cx + cw / 2, y + (ch === 100 ? 36 : 44));
+                            ctx.font = tf(800, ch === 100 ? 40 : 48);
+                            ctx.fillStyle = st.numColor === 'brand' ? (this.lum(st.accent) > .85 && light ? st.text : st.accent) : (d < 0 ? good : (d > 0 ? bad : st.text));
+                            ctx.fillText(txt, cx + cw / 2, y + (ch === 100 ? 84 : 100));
                             ctx.textAlign = 'left';
                         });
                         y += ch;
                     }
-                    if (this.post.brand && PERSONAL) {
-                        ctx.font = font(700, 28); ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.textAlign = 'center';
-                        ctx.fillText('Acompanhamento: ' + PERSONAL, W / 2, this.post.fmt === 'story' ? y + 90 : H - 36);
+                    // rodapé (logo embaixo e/ou nome e @)
+                    if (footH) {
+                        let fy = story ? y + 60 : H - 30 - footH;
+                        if (logoAt === 'bc') { ctx.drawImage(logo, (W - lw) / 2, fy, lw, lH); fy += lH + (footTxt.length ? 18 : 0); }
+                        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+                        footTxt.forEach((t, i) => { ctx.font = bf(i === 0 && footTxt.length > 1 ? 700 : 700, 28); ctx.fillStyle = this.rgba(st.text, i === footTxt.length - 1 && handle ? .85 : .6); ctx.fillText(t, W / 2, fy + i * 40, W - pad * 2); });
+                        ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
                     }
                     cv.toBlob(b => { if (tok !== this.post.tok || !b) return; this.post.blob = b; this.post.url = URL.createObjectURL(b); }, 'image/png');
-                } catch (e) { this.post.err = 'Não consegui montar a imagem. Confira se as duas fotos abrem na tela.'; }
+                } catch (e) { if (tok === this.post.tok) this.post.err = 'Não consegui montar a imagem. Confira se as duas fotos abrem na tela.'; }
             },
             async share() {
                 if (!this.post.blob) return;

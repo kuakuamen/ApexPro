@@ -75,10 +75,11 @@
 @php
     $planFields = ['plan_id', 'plan_price', 'plan_start', 'plan_paid', 'plan_method', 'plan_next_due', 'plan_reason'];
     $saleFieldsTab = ['sale_plan_id', 'sale_price', 'sale_start', 'sale_paid', 'sale_method', 'sale_reason'];
-    $initialTab = $errors->hasAny($planFields) ? 'plan' : ($errors->hasAny($saleFieldsTab) ? 'sales' : ($errors->hasAny(['doc_file', 'doc_kind', 'doc_title', 'doc_date', 'doc_notes']) ? 'documents' : (['evolucao' => 'evolution', 'plano' => 'plan', 'comparativo' => 'comparison', 'treinos' => 'workouts', 'vendas' => 'sales', 'financeiro' => 'finance', 'exames' => 'documents'][request('aba')] ?? 'overview')));
+    $initialTab = $errors->hasAny($planFields) ? 'plan' : ($errors->hasAny($saleFieldsTab) ? 'sales' : ($errors->hasAny(['doc_file', 'doc_kind', 'doc_title', 'doc_date', 'doc_notes']) ? 'documents' : ($errors->hasAny(['ph_photos', 'ph_photos.*', 'ph_date', 'ph_weight', 'ph_note']) ? 'photos' : (['evolucao' => 'evolution', 'plano' => 'plan', 'comparativo' => 'comparison', 'treinos' => 'workouts', 'vendas' => 'sales', 'financeiro' => 'finance', 'exames' => 'documents', 'fotos' => 'photos'][request('aba')] ?? 'overview'))));
+    $photosNew = \App\Models\PhotoCheckin::where('student_id', $student->id)->where('personal_id', auth()->id())->where('sent_by', 'aluno')->whereNull('seen_at')->count();
 @endphp
 <div class="stu-lt" x-data="{ activeTab: @js($initialTab), showResetPassword: false, showDelete: @js($errors->has('confirm')), deleteText: '' }"
-     x-init="$watch('activeTab', v => { const u = new URL(location.href); const m = { evolution: 'evolucao', plan: 'plano', comparison: 'comparativo', workouts: 'treinos', sales: 'vendas', finance: 'financeiro', documents: 'exames' }; if (m[v]) u.searchParams.set('aba', m[v]); else { u.searchParams.delete('aba'); u.searchParams.delete('de'); u.searchParams.delete('ate'); } history.replaceState(null, '', u); })">
+     x-init="$watch('activeTab', v => { const u = new URL(location.href); const m = { evolution: 'evolucao', plan: 'plano', comparison: 'comparativo', workouts: 'treinos', sales: 'vendas', finance: 'financeiro', documents: 'exames', photos: 'fotos' }; if (m[v]) u.searchParams.set('aba', m[v]); else { u.searchParams.delete('aba'); u.searchParams.delete('de'); u.searchParams.delete('ate'); } history.replaceState(null, '', u); })">
     
     <!-- Cabeçalho do Perfil -->
     <div class="bg-gray-800/50 backdrop-blur-md border border-gray-700 rounded-2xl shadow-xl mb-8 relative z-50">
@@ -220,6 +221,12 @@
                         class="whitespace-nowrap py-4 border-b-2 font-medium text-sm transition-all duration-200">
                     Evolução
                 </button>
+                <button @click="activeTab = 'photos'"
+                        :class="activeTab === 'photos' ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-gray-400 hover:text-gray-300 hover:border-gray-600'"
+                        class="whitespace-nowrap py-4 border-b-2 font-medium text-sm transition-all duration-200 flex items-center gap-1.5">
+                    Fotos
+                    @if($photosNew > 0)<span x-show="activeTab !== 'photos'" style="min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:#8b5cf6;color:#fff;font-size:11px;font-weight:800;display:inline-grid;place-items:center;">{{ $photosNew }}</span>@endif
+                </button>
                 <button @click="activeTab = 'plan'"
                         :class="activeTab === 'plan' ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-gray-400 hover:text-gray-300 hover:border-gray-600'"
                         class="whitespace-nowrap py-4 border-b-2 font-medium text-sm transition-all duration-200 flex items-center gap-1.5">
@@ -335,6 +342,11 @@
             @include('personal.students._finance_tab')
         </div>
         
+        <!-- Aba: Fotos (consultoria online) -->
+        <div x-show="activeTab === 'photos'" x-cloak>
+            @include('personal.students._photos_tab')
+        </div>
+
         <!-- Aba: Exames e laudos -->
         <div x-show="activeTab === 'documents'" x-cloak>
             @include('personal.students._documents_tab')
@@ -342,6 +354,7 @@
 
         <!-- Aba: Visão Geral -->
         <div x-show="activeTab === 'overview'" x-transition:enter="transition ease-out duration-200">
+            @include('personal.students._overview_summary')
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 <!-- Card de Peso Recente -->
                 <div class="lg:col-span-2 bg-gray-800/50 backdrop-blur-md border border-gray-700 rounded-2xl shadow-xl overflow-hidden flex flex-col h-full">
