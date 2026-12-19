@@ -329,7 +329,7 @@
   @media (max-width: 680px) {
     .pay-card { padding: 26px 22px; } .pay-cta .btn { width: 100%; } #apex-pay + #migrar { padding-top: 70px !important; }
     .ap-stage { height: 360px; border-radius: 24px; }
-    .ap-phone { width: 196px; margin-left: -98px; }
+    .ap-phone { width: 196px; margin-left: -98px; top: 44px; bottom: auto; }
     .ap-bal b { font-size: 18px; white-space: nowrap; }
     .ap-money .n { width: 84px; height: 41px; } .ap-money .k { width: 32px; height: 32px; }
     .ap-chip { padding: 7px 10px 7px 7px; gap: 7px; border-radius: 13px; }
