@@ -163,6 +163,7 @@
   .pain-card hr { border: 0; height: 1px; background: rgba(255,255,255,.12); margin: 28px 0; }
   .pain-card .vs { display: flex; align-items: baseline; gap: 12px; }
   .pain-card .vs b { font-size: clamp(44px, 5vw, 64px); font-weight: 900; letter-spacing: -.03em; line-height: 1; background: linear-gradient(90deg, #22d3ee, #818cf8, #c084fc); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .pain-card .vs b.vs-text { font-size: clamp(26px, 3vw, 36px); line-height: 1.15; letter-spacing: -.02em; }
 
   /* Tour do produto */
   .tour-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 40px auto 26px; padding: 6px; border-radius: 999px; background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); width: fit-content; max-width: 100%; }
@@ -274,6 +275,67 @@
   .depo-role { font-size: 13px; color: #77728a; }
   .depo-src { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: 12px; color: #8b8aa0; }
   @media (max-width: 680px) { .depo { padding: 30px 22px 22px; } .depo-src { display: none; } }
+
+  /* Apex Pay */
+  .pay-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 56px; align-items: center; text-align: left; }
+  .pay-top .lead { max-width: 520px; }
+  .pay-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 64px; }
+  .pay-card { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 30px 28px; box-shadow: var(--shadow); text-align: left; }
+  .pay-ic { width: 50px; height: 50px; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: var(--grad); color: #fff; box-shadow: 0 10px 24px -10px rgba(99,102,241,.7); }
+  .pay-ic svg { width: 24px; height: 24px; }
+  .pay-card h3 { margin-top: 20px; font-size: 19px; font-weight: 800; color: var(--text); letter-spacing: -.01em; }
+  .pay-card p { margin-top: 8px; color: var(--muted); font-size: 15.5px; line-height: 1.6; }
+  .pay-cta { margin-top: 44px; text-align: center; }
+  #apex-pay + #migrar { padding-top: 110px !important; }
+  /* Ilustração (mesmo desenho do banner do Apex Pay no painel) */
+  .ap-stage { position: relative; height: 420px; border-radius: 28px; overflow: hidden; isolation: isolate;
+    background: radial-gradient(70% 120% at 0% 0%, #4c1d95 0%, transparent 60%), radial-gradient(65% 100% at 100% 100%, #047857 0%, transparent 65%), linear-gradient(135deg, #1e0b3d 0%, #2e1065 45%, #06231c 100%);
+    box-shadow: 0 30px 70px -30px rgba(46, 16, 101, .7); }
+  .ap-stage::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: .3; background-image: radial-gradient(rgba(255,255,255,.35) 1px, transparent 1px); background-size: 22px 22px; }
+  .ap-glow { position: absolute; z-index: -1; border-radius: 50%; filter: blur(50px); }
+  .ap-glow.a { width: 260px; height: 260px; left: 30%; top: -90px; background: rgba(168, 85, 247, .55); }
+  .ap-glow.b { width: 240px; height: 240px; right: -50px; bottom: -90px; background: rgba(52, 211, 153, .5); }
+  .ap-phone { position: absolute; z-index: 2; left: 50%; bottom: -34px; width: 228px; margin-left: -114px; border-radius: 34px 34px 0 0; background: #0b0b12; border: 8px solid #1a1530; border-bottom: 0; overflow: hidden;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 30px 70px rgba(0,0,0,.6); transform: rotate(5deg); transform-origin: bottom center; }
+  .ap-phone::before { content: ''; position: absolute; top: 7px; left: 50%; width: 58px; height: 6px; margin-left: -29px; border-radius: 6px; background: #1a1530; z-index: 2; }
+  .ap-pay { background: #f6f7fb; color: #14141c; padding: 22px 10px 52px; }
+  .ap-pay-top { font-size: 12px; font-weight: 800; padding: 2px 2px 8px; }
+  .ap-bal { border-radius: 15px; padding: 12px; color: #fff; background: linear-gradient(120deg, #111827, #312e81 55%, #6d28d9); }
+  .ap-bal small { display: block; font-size: 10px; color: #c7d2fe; font-weight: 700; }
+  .ap-bal b { display: block; font-size: 22px; font-weight: 900; letter-spacing: -.02em; margin: 1px 0 9px; }
+  .ap-bal span { display: block; text-align: center; background: #fff; color: #4c1d95; border-radius: 10px; padding: 7px; font-size: 12px; font-weight: 900; }
+  .ap-row { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 12px; padding: 8px 9px; margin-top: 7px; font-size: 11.5px; box-shadow: 0 1px 2px rgba(20,20,40,.06); }
+  .ap-row i { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 800; color: #6d28d9; background: #ede9fe; flex-shrink: 0; }
+  .ap-row span { flex: 1; font-weight: 700; } .ap-row small { display: block; font-size: 9.5px; font-weight: 500; color: #6b6b80; }
+  .ap-row b { color: #047857; font-weight: 800; white-space: nowrap; }
+  .ap-money { position: absolute; inset: 0; pointer-events: none; }
+  .ap-money svg { position: absolute; filter: drop-shadow(0 12px 16px rgba(0,0,0,.45)); transform: rotate(var(--r)); animation: apMoney 6s ease-in-out infinite; }
+  .ap-money .n { width: 118px; height: 58px; } .ap-money .k { width: 44px; height: 44px; }
+  @keyframes apMoney { 0%, 100% { transform: translateY(0) rotate(var(--r)); } 50% { transform: translateY(-11px) rotate(calc(var(--r) + 5deg)); } }
+  .ap-chip { position: absolute; z-index: 3; display: flex; align-items: center; gap: 9px; padding: 9px 13px 9px 9px; border-radius: 16px; background: rgba(255,255,255,.96); color: #14141c; box-shadow: 0 18px 40px -12px rgba(0,0,0,.55); white-space: nowrap; animation: apFloat 5s ease-in-out infinite; text-align: left; }
+  .ap-chip span { width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; font-size: 16px; background: #f3efff; }
+  .ap-chip b { display: block; font-size: 12.5px; font-weight: 800; }
+  .ap-chip small { display: block; font-size: 11px; color: #6b6b80; }
+  .ap-chip.c0 { left: 5%; top: 16%; }
+  .ap-chip.c1 { right: 5%; bottom: 14%; animation-delay: -2.5s; }
+  @keyframes apFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+  @media (prefers-reduced-motion: reduce) { .ap-money svg, .ap-chip { animation: none; } }
+  @media (max-width: 1020px) {
+    .pay-top { grid-template-columns: 1fr; gap: 40px; text-align: center; }
+    .pay-top .lead { margin-left: auto; margin-right: auto; }
+    .ap-stage { max-width: 560px; width: 100%; margin: 0 auto; }
+  }
+  @media (max-width: 900px) { .pay-grid { grid-template-columns: 1fr; max-width: 520px; margin-left: auto; margin-right: auto; margin-top: 40px; } }
+  @media (max-width: 680px) {
+    .pay-card { padding: 26px 22px; } .pay-cta .btn { width: 100%; } #apex-pay + #migrar { padding-top: 70px !important; }
+    .ap-stage { height: 360px; border-radius: 24px; }
+    .ap-phone { width: 190px; margin-left: -95px; }
+    .ap-money .n { width: 84px; height: 41px; } .ap-money .k { width: 32px; height: 32px; }
+    .ap-chip { padding: 7px 10px 7px 7px; gap: 7px; border-radius: 13px; }
+    .ap-chip span { width: 26px; height: 26px; font-size: 13px; border-radius: 9px; }
+    .ap-chip b { font-size: 11px; } .ap-chip small { font-size: 9.5px; }
+    .ap-chip.c0 { left: 4%; top: 7%; } .ap-chip.c1 { right: 4%; bottom: 8%; }
+  }
 
   /* Escala */
   .scale { text-align: center; overflow: hidden; padding-top: 40px; }
@@ -491,7 +553,7 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
         <img src="{{ asset('img/landing/painel.webp') }}" alt="Painel do personal no ApexPro" width="1600" height="1000" fetchpriority="high">
       </div>
       <div class="phone">
-        <img src="{{ asset('img/landing/app-inicio.webp') }}" alt="Área do aluno no celular" width="620" height="1341">
+        <img src="{{ asset('img/landing/app-inicio.webp') . '?v=2' }}" alt="Área do aluno no celular" width="620" height="1341">
       </div>
       <div class="float-card">
         <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>
@@ -535,8 +597,8 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
       <div class="big">2h</div>
       <p>É quanto tempo você gasta hoje para montar 1 protocolo completo para um aluno.</p>
       <hr>
-      <div class="vs"><b class="grad">40s</b><span style="font-weight:700;color:#d4d0e2">com o ApexPro</span></div>
-      <p>Com 10 alunos, isso é um fim de semana inteiro de volta. Toda semana.</p>
+      <div class="vs"><b class="grad vs-text">Seu método, sem o trabalho braçal</b></div>
+      <p>Você decide cada detalhe, o Apex só acelera. Mais tempo para os alunos e para a sua vida.</p>
     </div>
   </div>
 </section>
@@ -546,7 +608,7 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
   <div class="wrap">
     <div class="center rv">
       <span class="eyebrow">Por dentro do ApexPro</span>
-      <h2 class="title">A plataforma que <span class="grad">trabalha por você</span></h2>
+      <h2 class="title">Você decide. A plataforma <span class="grad">faz o trabalho</span>.</h2>
       <p class="lead">Tudo o que você precisa para atender seus alunos, presencial e online, em um lugar só. Estas são telas reais do sistema.</p>
     </div>
 
@@ -689,10 +751,82 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
       <p class="lead">Ele acessa pelo celular ou pelo computador, direto no navegador, sem instalar nada. E vê a sua marca de profissional organizado.</p>
     </div>
     <div class="phones rv" style="margin-top:56px">
-      <figure><div class="phone"><img src="{{ asset('img/landing/app-inicio.webp') }}" alt="Tela inicial do aluno" width="620" height="1341" loading="lazy"></div><figcaption>Treino e dieta do dia</figcaption></figure>
+      <figure><div class="phone"><img src="{{ asset('img/landing/app-inicio.webp') . '?v=2' }}" alt="Tela inicial do aluno" width="620" height="1341" loading="lazy"></div><figcaption>Treino e dieta do dia</figcaption></figure>
       <figure><div class="phone"><img src="{{ asset('img/landing/app-treino.webp') }}" alt="Treino do aluno com séries e descanso" width="620" height="1341" loading="lazy"></div><figcaption>Séries, cargas e descanso</figcaption></figure>
       <figure><div class="phone"><img src="{{ asset('img/landing/app-evolucao.webp') }}" alt="Evolução do aluno" width="620" height="1341" loading="lazy"></div><figcaption>Evolução com fotos e medidas</figcaption></figure>
     </div>
+  </div>
+</section>
+
+<!-- Apex Pay -->
+<section id="apex-pay" class="soft">
+  <div class="wrap">
+    <div class="pay-top">
+      <div class="rv">
+        <span class="eyebrow">Apex Pay</span>
+        <h2 class="title">Você define a cobrança. O Apex <span class="grad">cobra por você</span>.</h2>
+        <p class="lead">Seu aluno paga a mensalidade pelo app, no cartão ou no Pix, e o dinheiro cai na sua carteira. Sem ser chato e cobrar ninguém no WhatsApp, sem planilha.</p>
+      </div>
+      <div class="ap-stage rv" aria-label="Carteira do Apex Pay no celular, com saldo disponível e mensalidades recebidas">
+        <span class="ap-glow a"></span><span class="ap-glow b"></span>
+        <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+          <defs>
+            <linearGradient id="ap-gn" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a7f3d0"/><stop offset=".5" stop-color="#34d399"/><stop offset="1" stop-color="#059669"/></linearGradient>
+            <linearGradient id="ap-gk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fef3c7"/><stop offset=".45" stop-color="#fbbf24"/><stop offset="1" stop-color="#d97706"/></linearGradient>
+            <symbol id="ap-n" viewBox="0 0 118 58">
+              <rect x="1" y="1" width="116" height="56" rx="7" fill="url(#ap-gn)"/>
+              <rect x="6" y="6" width="106" height="46" rx="4" fill="none" stroke="#065f46" stroke-opacity=".45" stroke-width="1.4"/>
+              <path d="M12 40c14-14 26 8 40-6M66 24c14-12 26 8 40-6" fill="none" stroke="#ecfdf5" stroke-opacity=".5" stroke-width="1.2"/>
+              <circle cx="59" cy="29" r="16" fill="#ecfdf5" fill-opacity=".85"/><circle cx="59" cy="29" r="16" fill="none" stroke="#065f46" stroke-opacity=".5" stroke-width="1.3"/>
+              <text x="59" y="35" text-anchor="middle" font-size="16" font-weight="900" fill="#065f46" font-family="inherit">R$</text>
+              <circle cx="17" cy="17" r="4" fill="#065f46" fill-opacity=".4"/><circle cx="101" cy="41" r="4" fill="#065f46" fill-opacity=".4"/>
+            </symbol>
+            <symbol id="ap-k" viewBox="0 0 44 44">
+              <circle cx="22" cy="23.5" r="20" fill="#92400e"/><circle cx="22" cy="21.5" r="20" fill="url(#ap-gk)"/>
+              <circle cx="22" cy="21.5" r="15" fill="none" stroke="#b45309" stroke-opacity=".6" stroke-width="1.5"/>
+              <text x="22" y="27" text-anchor="middle" font-size="14" font-weight="900" fill="#92400e" font-family="inherit">R$</text>
+            </symbol>
+          </defs>
+        </svg>
+        <div class="ap-money" aria-hidden="true">
+          @foreach([
+            ['n', 'left:4%;top:58%', -18, 0], ['n', 'right:3%;top:8%', 16, -2], ['n', 'right:6%;top:48%', -14, -3.5],
+            ['k', 'left:22%;top:40%', -10, -1.5], ['k', 'right:24%;top:30%', 12, -2.6], ['k', 'left:46%;top:2%', 8, -4], ['k', 'left:8%;top:84%', 14, -.8],
+          ] as [$kind, $pos, $turn, $delay])
+            <svg class="{{ $kind }}" viewBox="{{ $kind === 'n' ? '0 0 118 58' : '0 0 44 44' }}" style="{{ $pos }};--r:{{ $turn }}deg;animation-delay:{{ $delay }}s"><use href="#ap-{{ $kind }}"/></svg>
+          @endforeach
+        </div>
+        <div class="ap-phone" aria-hidden="true">
+          <div class="ap-pay">
+            <div class="ap-pay-top">Apex Pay</div>
+            <div class="ap-bal"><small>Saldo disponível</small><b>R$ 4.870,00</b><span>Sacar</span></div>
+            @foreach([['B', 'Bia', 'Cartão', '250,00'], ['R', 'Rafael', 'Pix', '180,00'], ['C', 'Camila', 'Cartão', '320,00']] as [$ini, $nome, $forma, $valor])
+              <div class="ap-row"><i>{{ $ini }}</i><span>{{ $nome }}<small>{{ $forma }}</small></span><b>+ R$ {{ $valor }}</b></div>
+            @endforeach
+          </div>
+        </div>
+        <div class="ap-chip c0" aria-hidden="true"><span>💳</span><div><b>Mensalidade paga</b><small>Bia · R$ 250,00</small></div></div>
+        <div class="ap-chip c1" aria-hidden="true"><span>💸</span><div><b>Saque enviado</b><small>R$ 1.200,00 na sua conta</small></div></div>
+      </div>
+    </div>
+    <div class="pay-grid rv">
+      <div class="pay-card">
+        <span class="pay-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M6.5 15h4"/></svg></span>
+        <h3>Recorrência no cartão ou Pix</h3>
+        <p>O aluno cadastra uma vez e todo mês é cobrado sozinho, como uma assinatura. Não consome o limite inteiro do cartão.</p>
+      </div>
+      <div class="pay-card">
+        <span class="pay-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16.5 9.5"/></svg></span>
+        <h3>Baixa automática</h3>
+        <p>Pagou, o treino libera na hora. Atrasou, o treino trava no dia que você definiu. Você não precisa conferir comprovante.</p>
+      </div>
+      <div class="pay-card">
+        <span class="pay-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V5.5A1.5 1.5 0 0017.5 4H5a2 2 0 00-2 2v12a2 2 0 002 2h14a2 2 0 002-2v-9a2 2 0 00-2-2H5"/><path d="M16.5 13.5h.01"/></svg></span>
+        <h3>Sua carteira, suas regras</h3>
+        <p>Veja o que já está disponível e o que vai entrar. Saque quando quiser, ou antecipe o cartão se precisar do dinheiro antes.</p>
+      </div>
+    </div>
+    <div class="pay-cta rv"><a href="#planos" class="btn btn-main">Quero receber pelo Apex</a></div>
   </div>
 </section>
 
