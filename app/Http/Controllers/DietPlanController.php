@@ -531,6 +531,72 @@ class DietPlanController extends Controller
         return [$goal, $anamnesis];
     }
 
+    /** Guarda a anamnese do aluno para este profissional (vira o ponto de partida da próxima dieta). */
+    private function rememberAnamnesis(int $professionalId, int $studentId, array $anamnesis, string $source = 'professional'): void
+    {
+        NutritionAnamnesisSubmission::updateOrCreate(
+            [
+                'professional_id' => $professionalId,
+                'student_id' => $studentId,
+            ],
+            [
+                'payload' => $anamnesis,
+                'submitted_by' => $source,
+                'submitted_at' => now('America/Sao_Paulo'),
+            ]
+        );
+    }
+
+    /**
+     * Botão "Salvar anamnese": salva só a anamnese, sem precisar gerar com IA nem salvar a dieta.
+     * Na edição de uma dieta, grava também na própria dieta.
+     */
+    public function saveAnamnesis(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        if (!$this->canManageDiets($user)) {
+            return response()->json(['message' => 'Apenas profissionais podem salvar anamnese.'], 403);
+        }
+
+        $validated = $request->validate(array_merge([
+            'student_id' => 'required|integer|exists:users,id',
+            'diet_id' => 'nullable|integer',
+            'goal' => 'nullable|string|max:255',
+            'initial_kcal' => 'nullable|numeric|min:600|max:10000',
+        ], $this->anamnesisRules()));
+
+        $studentId = (int) $validated['student_id'];
+        if (!$this->studentBelongsToProfessional($user->id, $studentId)) {
+            return response()->json(['message' => 'Este aluno nao esta vinculado a voce.'], 403);
+        }
+
+        [, $anamnesis] = $this->goalAndAnamnesis($validated);
+
+        if (!$this->hasMeaningfulAnamnesis($anamnesis)) {
+            return response()->json(['message' => 'Preencha pelo menos um campo da anamnese antes de salvar.'], 422);
+        }
+
+        DB::transaction(function () use ($user, $studentId, $anamnesis, $validated) {
+            $this->rememberAnamnesis($user->id, $studentId, $anamnesis);
+
+            if (!empty($validated['diet_id'])) {
+                DietPlan::query()
+                    ->whereKey((int) $validated['diet_id'])
+                    ->where('nutritionist_id', $user->id)
+                    ->where('student_id', $studentId)
+                    ->first()
+                    ?->update(['anamnesis' => $anamnesis]);
+            }
+        });
+
+        return response()->json([
+            'message' => 'Anamnese salva.',
+            'anamnesis' => $anamnesis,
+        ]);
+    }
+
     public function edit(DietPlan $diet)
     {
         /** @var User $user */
@@ -561,6 +627,9 @@ class DietPlanController extends Controller
             ]);
             $diet->meals()->each(fn ($meal) => $meal->delete()); // apaga os alimentos junto (cascade)
             $this->saveMeals($diet, $validated['meals']);
+            if ($this->hasMeaningfulAnamnesis($anamnesis)) {
+                $this->rememberAnamnesis($diet->nutritionist_id, $diet->student_id, $anamnesis);
+            }
         });
 
         return redirect()->route('diets.show', $diet)->with('success', 'Dieta atualizada!');
@@ -722,6 +791,10 @@ class DietPlanController extends Controller
             ]);
             $this->saveMeals($plan, $validated['meals']);
 
+            if ($this->hasMeaningfulAnamnesis($anamnesis)) {
+                $this->rememberAnamnesis($user->id, (int) $validated['student_id'], $anamnesis);
+            }
+
             return $plan;
         });
         return redirect()->route('diets.index')->with('success', 'Plano alimentar criado com sucesso!');
@@ -742,6 +815,24 @@ class DietPlanController extends Controller
         $diet->load(['meals.foods', 'student', 'nutritionist']);
 
         $canManageDiet = $this->canManageDiets($user) && (int) $user->id === (int) $diet->nutritionist_id;
+
+        // Anamnese só para o profissional (o aluno não vê).
+        $dietAnamnesis = null;
+        if ($canManageDiet) {
+            if (is_array($diet->anamnesis) && $this->hasMeaningfulAnamnesis($this->normalizeAnamnesis($diet->anamnesis))) {
+                $dietAnamnesis = $this->normalizeAnamnesis($diet->anamnesis);
+            } else {
+                $payload = NutritionAnamnesisSubmission::query()
+                    ->where('professional_id', $diet->nutritionist_id)
+                    ->where('student_id', $diet->student_id)
+                    ->latest('id')
+                    ->value('payload');
+                $payload = is_string($payload) ? json_decode($payload, true) : $payload;
+                if (is_array($payload) && $this->hasMeaningfulAnamnesis($this->normalizeAnamnesis($payload))) {
+                    $dietAnamnesis = $this->normalizeAnamnesis($payload);
+                }
+            }
+        }
         $dietPdfDownloadUrl = $canManageDiet ? route('diets.pdf', $diet) : null;
         $dietPdfShareUrl = null;
         $dietWhatsappShareUrl = null;
@@ -764,6 +855,7 @@ class DietPlanController extends Controller
         return view('diets.show', compact(
             'diet',
             'canManageDiet',
+            'dietAnamnesis',
             'dietPdfDownloadUrl',
             'dietPdfShareUrl',
             'dietWhatsappShareUrl'
@@ -853,6 +945,10 @@ class DietPlanController extends Controller
             'body_fat' => $latestMeasurement?->body_fat,
             'anamnesis' => $this->hasMeaningfulAnamnesis($anamnesis) ? $anamnesis : null,
         ];
+
+        if ($this->hasMeaningfulAnamnesis($anamnesis)) {
+            $this->rememberAnamnesis($user->id, $studentId, $anamnesis);
+        }
 
         try {
             $generatedDiet = $dietAiService->generateDiet($studentData);

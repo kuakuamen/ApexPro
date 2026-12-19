@@ -354,7 +354,7 @@
 
 <div class="sec keep">
     <div class="next">
-        <b>Próximos passos:</b> siga o treino montado para você e faça uma nova avaliação em 30 a 60 dias.
+        <b>Próximos passos:</b> siga o treino montado para você e fale com seu treinador sobre quando será a próxima avaliação.
         Assim a gente compara estes números e mostra exatamente o quanto você evoluiu.
     </div>
     <div class="tiny">Este relatório é uma avaliação física para orientar o treino. Ele não substitui avaliação médica.</div>

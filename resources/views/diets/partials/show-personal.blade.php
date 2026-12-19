@@ -70,6 +70,16 @@
     .ds-mrow b { color: #0b0b12; }
     .ds-fmac { display: block; margin-top: 2px; font-size: 11.5px; color: #8a8aa0; white-space: nowrap; }
     .ds-note { font-size: 13.5px; line-height: 1.55; color: #33334a; white-space: pre-line; }
+    .ds-anam { background: #fff; border: 1px solid #ececf3; border-radius: 16px; box-shadow: 0 6px 20px rgba(17, 17, 34, .04); }
+    .ds-anam > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; }
+    .ds-anam > summary::-webkit-details-marker { display: none; }
+    .ds-anam-title { font-size: 16px; font-weight: 700; color: #0b0b12; }
+    .ds-anam-sub { margin-top: 2px; font-size: 12.5px; color: #8a8aa0; }
+    .ds-anam-toggle { font-size: 12.5px; font-weight: 600; color: #7c3aed; white-space: nowrap; }
+    .ds-anam[open] .ds-anam-toggle .is-closed, .ds-anam:not([open]) .ds-anam-toggle .is-open { display: none; }
+    .ds-anam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 20px; padding: 4px 20px 20px; border-top: 1px solid #f0f0f5; padding-top: 16px; }
+    .ds-anam-item dt { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: #8a8aa0; }
+    .ds-anam-item dd { margin-top: 3px; font-size: 14px; color: #0b0b12; white-space: pre-line; }
 </style>
 
 <div class="ds">
@@ -142,6 +152,66 @@
             <p class="apx-stat-sub">{{ $diet->created_at?->diffForHumans() }}</p>
         </div>
     </div>
+
+    @if(!empty($dietAnamnesis))
+        @php
+            $anamJoin = function (string $listKey, string $otherKey) use ($dietAnamnesis): string {
+                $items = array_values(array_filter((array) ($dietAnamnesis[$listKey] ?? []), fn ($v) => $v !== 'Outra'));
+                $other = trim((string) ($dietAnamnesis[$otherKey] ?? ''));
+                if ($other !== '') $items[] = $other;
+                return implode(', ', $items);
+            };
+            $foodStyle = (string) ($dietAnamnesis['food_style'] ?? '');
+            if ($foodStyle === 'Outro' && trim((string) ($dietAnamnesis['food_style_other'] ?? '')) !== '') {
+                $foodStyle = trim((string) $dietAnamnesis['food_style_other']);
+            }
+            $anamRows = [
+                'Objetivo' => $dietAnamnesis['main_goal'] ?? '',
+                'Meta de kcal/dia' => ($dietAnamnesis['kcal_day'] ?? '') !== '' ? $dietAnamnesis['kcal_day'] . ' kcal' : '',
+                'Peso atual' => ($dietAnamnesis['weight_kg'] ?? '') !== '' ? str_replace('.', ',', $dietAnamnesis['weight_kg']) . ' kg' : '',
+                'Altura' => ($dietAnamnesis['height_cm'] ?? '') !== '' ? str_replace('.', ',', $dietAnamnesis['height_cm']) . ' cm' : '',
+                'Peso desejado' => ($dietAnamnesis['target_weight_kg'] ?? '') !== '' ? str_replace('.', ',', $dietAnamnesis['target_weight_kg']) . ' kg' : '',
+                'Doenças diagnosticadas' => $anamJoin('diagnosed_conditions', 'diagnosed_conditions_other'),
+                'Medicação contínua' => $dietAnamnesis['continuous_medication'] ?? '',
+                'Restrições alimentares' => $anamJoin('food_restrictions', 'food_restrictions_other'),
+                'Alergias alimentares' => $anamJoin('food_allergies', 'food_allergies_other'),
+                'Refeições por dia' => $dietAnamnesis['meals_per_day'] ?? '',
+                'Água por dia' => ($dietAnamnesis['water_liters_per_day'] ?? '') !== '' ? str_replace('.', ',', $dietAnamnesis['water_liters_per_day']) . ' L' : '',
+                'Come fora' => $dietAnamnesis['eats_out_frequency'] ?? '',
+                'Bebida alcoólica' => $dietAnamnesis['alcohol_frequency'] ?? '',
+                'Estilo alimentar' => $foodStyle,
+                'Não gosta de' => $dietAnamnesis['disliked_foods'] ?? '',
+                'Alimentos favoritos' => $dietAnamnesis['favorite_foods'] ?? '',
+                'Período de treino' => $dietAnamnesis['training_period'] ?? '',
+                'Come antes do treino' => $dietAnamnesis['pre_workout_meal'] ?? '',
+                'Come após o treino' => $dietAnamnesis['post_workout_meal'] ?? '',
+                'Come por ansiedade/estresse' => $dietAnamnesis['emotional_eating'] ?? '',
+                'Histórico com dieta' => $dietAnamnesis['diet_history'] ?? '',
+                'Horário com mais fome' => $dietAnamnesis['most_hungry_time'] ?? '',
+                'Horário com menos fome' => $dietAnamnesis['least_hungry_time'] ?? '',
+            ];
+            $anamRows = array_filter($anamRows, fn ($v) => trim((string) $v) !== '');
+        @endphp
+        @if(count($anamRows))
+            <details class="ds-anam">
+                <summary>
+                    <div>
+                        <p class="ds-anam-title">Anamnese nutricional</p>
+                        <p class="ds-anam-sub">Só você vê. O aluno não vê a anamnese no app.</p>
+                    </div>
+                    <span class="ds-anam-toggle"><span class="is-closed">Ver anamnese</span><span class="is-open">Fechar</span></span>
+                </summary>
+                <dl class="ds-anam-grid">
+                    @foreach($anamRows as $label => $value)
+                        <div class="ds-anam-item">
+                            <dt>{{ $label }}</dt>
+                            <dd>{{ $value }}</dd>
+                        </div>
+                    @endforeach
+                </dl>
+            </details>
+        @endif
+    @endif
 
     <div class="ds-layout">
         <div class="ds-meals">

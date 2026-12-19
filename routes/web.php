@@ -319,6 +319,7 @@ Route::middleware(['auth', 'subscription'])->group(function () {
     Route::get('/dietas/anamnese/pdf', [DietPlanController::class, 'anamnesisQuestionnairePdf'])->name('diets.anamnesis-pdf');
     Route::post('/dietas/gerar-ia', [DietPlanController::class, 'generateWithAi'])->name('diets.generate-ai')->middleware('ai.quota:dieta');
     Route::post('/dietas', [DietPlanController::class, 'store'])->name('diets.store');
+    Route::post('/dietas/anamnese/salvar', [DietPlanController::class, 'saveAnamnesis'])->name('diets.anamnesis.save');
     Route::post('/dietas/calcular-alimentos', [DietPlanController::class, 'estimateFoods'])->name('diets.estimate-foods')->middleware('throttle:20,1');
     Route::get('/dietas/{diet}/editar', [DietPlanController::class, 'edit'])->name('diets.edit');
     Route::put('/dietas/{diet}', [DietPlanController::class, 'update'])->name('diets.update');

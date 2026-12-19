@@ -130,11 +130,12 @@
     .df-bar { flex: 1; min-width: 160px; height: 10px; border-radius: 99px; overflow: hidden; display: flex; background: rgba(255,255,255,.1); }
     .df-bar i { display: block; height: 100%; }
     .df-sum .apx-btn { margin-left: auto; }
+    .df-anam-save { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid #ececf3; }
     .df-warn { font-size: 12px; color: #fbbf24; }
 </style>
 
 <div class="df"
-     x-data='dietForm(@json($rawMeals), @json($initialState), @json(route('diets.generate-ai')), @json(csrf_token()), @json($canUseDietAi), @json(array_values($goalOptions)), @json($studentAnamnesisSeed ?? []), @json(route('diets.anamnesis-pdf')), @json($studentContactMap ?? []), @json($anamnesisShareLinkMap ?? []), @json(route('diets.estimate-foods')))'>
+     x-data='dietForm(@json($rawMeals), @json($initialState), @json(route('diets.generate-ai')), @json(csrf_token()), @json($canUseDietAi), @json(array_values($goalOptions)), @json($studentAnamnesisSeed ?? []), @json(route('diets.anamnesis-pdf')), @json($studentContactMap ?? []), @json($anamnesisShareLinkMap ?? []), @json(route('diets.estimate-foods')), @json(route('diets.anamnesis.save')), @json($isEdit ? $diet->id : null))'>
     <div class="df-head">
         <div>
             <span class="apx-eyebrow">Dietas</span>
@@ -396,6 +397,17 @@
                             <input type="time" name="anamnesis[least_hungry_time]" x-model="anamnesis.least_hungry_time" class="apx-input">
                         </div>
                     </div>
+
+                    <div class="df-anam-save">
+                        <div>
+                            <p x-show="anamnesisError" x-text="anamnesisError" class="df-bad"></p>
+                            <p x-show="anamnesisSaved" x-text="anamnesisSaved" class="df-ok"></p>
+                        </div>
+                        <button type="button" @click="saveAnamnesis()" :disabled="savingAnamnesis" class="apx-btn apx-btn-primary">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                            <span x-text="savingAnamnesis ? 'Salvando...' : 'Salvar anamnese'"></span>
+                        </button>
+                    </div>
             </div>
         </details>
 
@@ -514,7 +526,7 @@
 </div>
 
 <script>
-function dietForm(initialMeals, initialState, generateAiUrl, csrfToken, canUseDietAi, goalOptions, studentAnamnesisSeed, anamnesisPdfBaseUrl, studentContactMap, anamnesisShareLinkMap, estimateUrl) {
+function dietForm(initialMeals, initialState, generateAiUrl, csrfToken, canUseDietAi, goalOptions, studentAnamnesisSeed, anamnesisPdfBaseUrl, studentContactMap, anamnesisShareLinkMap, estimateUrl, saveAnamnesisUrl, dietId) {
     const nowBase = Date.now();
 
     return {
@@ -532,6 +544,11 @@ function dietForm(initialMeals, initialState, generateAiUrl, csrfToken, canUseDi
         calcError: '',
         aiError: '',
         aiSuccess: '',
+        saveAnamnesisUrl,
+        dietId: dietId || null,
+        savingAnamnesis: false,
+        anamnesisError: '',
+        anamnesisSaved: '',
 
         studentId: initialState?.student_id ? String(initialState.student_id) : '',
         planName: initialState?.name || '',
@@ -788,6 +805,53 @@ function dietForm(initialMeals, initialState, generateAiUrl, csrfToken, canUseDi
                 this.aiError = error?.message || 'Nao foi possivel gerar dieta com IA.';
             } finally {
                 this.generatingAi = false;
+            }
+        },
+
+        async saveAnamnesis() {
+            this.anamnesisError = '';
+            this.anamnesisSaved = '';
+
+            if (!this.studentId) {
+                this.anamnesisError = 'Selecione um aluno antes de salvar a anamnese.';
+                return;
+            }
+
+            this.syncGoalValue();
+            this.syncAnamnesisGoalAndKcal();
+            this.savingAnamnesis = true;
+
+            try {
+                const response = await fetch(this.saveAnamnesisUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': this.csrfToken,
+                    },
+                    body: JSON.stringify({
+                        student_id: this.studentId,
+                        diet_id: this.dietId,
+                        goal: this.goal,
+                        initial_kcal: this.initialKcal || null,
+                        anamnesis: this.anamnesis,
+                    }),
+                });
+
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    const firstError = data.errors ? Object.values(data.errors)[0] : null;
+                    throw new Error((Array.isArray(firstError) ? firstError[0] : null) || data.message || 'Nao foi possivel salvar a anamnese.');
+                }
+
+                if (data.anamnesis) {
+                    this.studentAnamnesisSeed[String(this.studentId)] = data.anamnesis;
+                }
+                this.anamnesisSaved = 'Anamnese salva. Ela aparece na dieta deste aluno.';
+            } catch (error) {
+                this.anamnesisError = error?.message || 'Nao foi possivel salvar a anamnese.';
+            } finally {
+                this.savingAnamnesis = false;
             }
         },
 
