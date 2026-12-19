@@ -73,10 +73,10 @@
     .ph-chips button { padding: 6px 12px; border-radius: 99px; border: 1px solid #ececf3; font-size: 12.5px; font-weight: 700; color: #4b4b63; background: #fff; }
     .ph-chips button.on { border-color: #8b5cf6; background: #f5f3ff; color: #5b21b6; }
     .ph-chips button:disabled { opacity: .4; cursor: not-allowed; }
-    .ph-cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; max-width: 760px; }
+    .ph-cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
     .ph-cmp-col select { width: 100%; margin-bottom: 8px; }
-    .ph-cmp-img { position: relative; aspect-ratio: 3 / 4; border-radius: 16px; overflow: hidden; background: #f1f1f6; display: grid; place-items: center; color: #9a9ab0; font-size: 13px; cursor: zoom-in; }
-    .ph-cmp-img img { width: 100%; height: 100%; object-fit: cover; }
+    .ph-cmp-img { position: relative; height: min(78vh, 900px); border-radius: 16px; overflow: hidden; background: #0f0f17; display: grid; place-items: center; color: #9a9ab0; font-size: 13px; cursor: zoom-in; }
+    .ph-cmp-img img { width: 100%; height: 100%; object-fit: contain; }
     .ph-cmp-tag { position: absolute; left: 10px; top: 10px; padding: 4px 10px; border-radius: 99px; background: rgba(11,11,18,.7); color: #fff; font-size: 12px; font-weight: 800; }
     .ph-cmp-sum { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
     .ph-cmp-sum span { font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 99px; background: #f7f7fb; color: #3b3b4f; }
@@ -92,8 +92,8 @@
     .ph-tag.by { background: #f1f1f6; color: #6b6b80; }
     .ph-tag.kg { background: #ecfeff; color: #0e7490; }
     .ph-tag.dn { background: #ecfdf5; color: #047857; } .ph-tag.up { background: #fff1f2; color: #be123c; }
-    .ph-thumbs { display: flex; gap: 8px; margin-top: 12px; overflow-x: auto; padding-bottom: 2px; }
-    .ph-th { position: relative; flex-shrink: 0; width: 112px; aspect-ratio: 3 / 4; border-radius: 12px; overflow: hidden; background: #f1f1f6; cursor: zoom-in; }
+    .ph-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 12px; }
+    .ph-th { position: relative; aspect-ratio: 3 / 4; border-radius: 14px; overflow: hidden; background: #f1f1f6; cursor: zoom-in; }
     .ph-th img { width: 100%; height: 100%; object-fit: cover; }
     .ph-th span { position: absolute; left: 6px; bottom: 6px; padding: 2px 8px; border-radius: 99px; background: rgba(11,11,18,.7); color: #fff; font-size: 11px; font-weight: 800; }
     .ph-note { margin-top: 10px; padding: 9px 12px; border-radius: 12px; background: #f7f7fb; font-size: 13px; color: #3b3b4f; }
@@ -119,7 +119,7 @@
     .ph-lb-x { position: absolute; top: 14px; right: 16px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.14); color: #fff; font-size: 20px; }
 
     @media (max-width: 900px) { .ph-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 760px) { .ph-form { grid-template-columns: 1fr 1fr; } .ph-form > div { grid-column: auto !important; } .ph-form .full { grid-column: 1 / -1 !important; } }
+    @media (max-width: 760px) { .ph-thumbs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ph-cmp { gap: 8px; } .ph-cmp-img { height: 62vh; } .ph-form { grid-template-columns: 1fr 1fr; } .ph-form > div { grid-column: auto !important; } .ph-form .full { grid-column: 1 / -1 !important; } }
 </style>
 
 <div class="ph" x-data="studentPhotos(@js($phData), @js($phNew), @js(route('personal.students.photos.seen', $student)))"
@@ -182,7 +182,7 @@
                 <input id="ph_note" type="text" name="ph_note" class="apx-input" maxlength="2000" value="{{ old('ph_note') }}" placeholder="Ex.: semana corrida, faltou 1 treino">
             </div>
             <div class="full" style="display:flex;justify-content:flex-end;">
-                <button type="submit" class="ph-btn pri" :disabled="sending || busy" x-text="sending ? 'Enviando…' : 'Guardar fotos'"></button>
+                <button type="submit" class="ph-btn pri" :disabled="sending" x-text="sending ? 'Enviando…' : 'Guardar fotos'"></button>
             </div>
         </form>
     </div>

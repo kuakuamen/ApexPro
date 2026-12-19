@@ -2,7 +2,6 @@
 @section('theme', 'light')
 
 @section('content')
-<script src="//unpkg.com/alpinejs" defer></script>
 <style>
     /* Perfil do aluno no tema claro: troca as cores escuras do Tailwind só nesta página.
        Fotos em tela cheia (.stu-dark) continuam escuras. */

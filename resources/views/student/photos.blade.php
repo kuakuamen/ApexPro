@@ -1,7 +1,6 @@
 @extends('layouts.app')
 
 @section('content')
-<script src="//unpkg.com/alpinejs" defer></script>
 @php
     use App\Support\StIcon;
     $pName = \App\Support\StudentContext::firstName($professional);
@@ -70,7 +69,7 @@
                 <textarea id="note" name="note" rows="3" maxlength="2000" class="sp-in" placeholder="Ex.: segui a dieta, faltei 1 treino, dormi mal...">{{ old('note') }}</textarea>
 
 
-                <button type="submit" class="st-btn st-btn-v" style="margin-top:14px;" :disabled="sending || busy">
+                <button type="submit" class="st-btn st-btn-v" style="margin-top:14px;" :disabled="sending">
                     <span x-text="sending ? 'Enviando…' : {{ \Illuminate\Support\Js::from('Enviar para ' . $pName) }}"></span>
                 </button>
             </form>
