@@ -498,7 +498,7 @@ class WorkoutPlanController extends Controller
 
         try {
             $deactivateOthers = $request->boolean('deactivate_others');
-            DB::transaction(function () use ($validated, $deactivateOthers) {
+            $plan = DB::transaction(function () use ($validated, $deactivateOthers) {
                 // O aluno pode ter vários treinos ativos (ex.: "Treino de férias").
                 // Só inativa os outros se o personal marcar a opção no formulário.
                 if ($deactivateOthers) {
@@ -517,11 +517,14 @@ class WorkoutPlanController extends Controller
                 ]);
 
                 $this->saveSessions($plan, $validated['days']);
+
+                return $plan;
             });
         } catch (\RuntimeException $e) {
             return back()->withInput()->withErrors(['days' => $e->getMessage()]);
         }
-        return redirect()->route('workouts.index')->with('success', 'Treino criado com sucesso!');
+        // Continua no editor do treino recém-criado, para o personal seguir ajustando.
+        return redirect()->route('workouts.edit', $plan)->with('success', 'Treino criado com sucesso! Você pode continuar ajustando.');
     }
 
     /** Regras do editor de treino (sessões com exercícios, no estilo Next Fit). */
@@ -688,7 +691,8 @@ class WorkoutPlanController extends Controller
         } catch (\RuntimeException $e) {
             return back()->withInput()->withErrors(['days' => $e->getMessage()]);
         }
-        return redirect()->route('workouts.show', $workout)->with('success', 'Treino atualizado com sucesso!');
+        // Fica na mesma tela de edição, para o personal seguir para o próximo ajuste.
+        return redirect()->route('workouts.edit', $workout)->with('success', 'Treino salvo!');
     }
 
     /**

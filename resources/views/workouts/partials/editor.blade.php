@@ -204,7 +204,7 @@
             <h1 class="wk-title">{{ $isEdit ? 'Editar treino' : 'Criar treino' }}</h1>
             <p class="wk-sub">Monte as sessões do treino. Cada sessão vira uma aba para o aluno, igual ao app da academia.</p>
         </div>
-        <a href="{{ $isEdit ? route('workouts.show', $workout) : route('workouts.index') }}" class="apx-btn apx-btn-line">Cancelar</a>
+        <a href="{{ $isEdit ? route('workouts.show', $workout) : route('workouts.index') }}" class="apx-btn apx-btn-line">{{ $isEdit ? 'Voltar ao treino' : 'Cancelar' }}</a>
     </div>
     @endunless
 
@@ -708,7 +708,16 @@ function workoutEditor(data) {
         canVideo: Array.isArray(data.myVideos),
         vid: null, vQ: '', vBusy: false, vPct: 0, vErr: '',
         imports: Array.isArray(data.imports) ? data.imports : [],
-        active: 0,
+        // Depois de salvar, a página recarrega no editor: volta para a mesma sessão e posição da tela.
+        active: (() => {
+            try {
+                const keep = JSON.parse(sessionStorage.getItem('wk-keep') || 'null');
+                sessionStorage.removeItem('wk-keep');
+                if (!keep || Date.now() - keep.t > 60000) return 0;
+                if (keep.y) setTimeout(() => window.scrollTo(0, keep.y), 50);
+                return Math.max(0, Math.min(keep.active | 0, sessions.length - 1));
+            } catch (e) { return 0; }
+        })(),
         reorder: false,
         renaming: false,
         renameValue: '',
@@ -921,7 +930,10 @@ function workoutEditor(data) {
                 if (!(s.name || '').trim()) { this.active = i; this.error = 'Dê um nome para a sessão ' + (i + 1) + ' (botão Renomear).'; break; }
                 if (!this.flat(s).length) { this.active = i; this.error = 'A sessão "' + s.name + '" está sem exercícios. Adicione pelo menos um ou remova a sessão.'; break; }
             }
-            if (this.error) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+            if (this.error) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+            @if(! isset($aiReview))
+            try { sessionStorage.setItem('wk-keep', JSON.stringify({ active: this.active, y: window.scrollY, t: Date.now() })); } catch (err) {}
+            @endif
         },
     };
 }
