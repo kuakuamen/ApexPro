@@ -43,6 +43,9 @@
     .keep { page-break-inside: avoid; }
 
     .food { margin-top: 6px; border: 1px solid #ececf3; border-radius: 10px; page-break-inside: avoid; }
+    .food.sub { border: 1px dashed #a5d8e6; background: #f5fbfd; }
+    .sub-head { margin-top: 10px; font-size: 11px; font-weight: bold; color: #0e7490; page-break-after: avoid; }
+    .sub-head span { font-weight: normal; color: #4b6b75; }
     .food td { vertical-align: middle; padding: 7px 10px; }
     .food .ico { width: 46px; padding-right: 0; }
     .food .ico img { width: 30px; height: 30px; }
@@ -167,6 +170,36 @@
         @empty
             <div class="empty">Sem alimentos nesta refeição.</div>
         @endforelse
+
+        @foreach($meal->substitutes() as $subFoods)
+            @php $st = $N::sumFoods($subFoods); @endphp
+            <div class="sub-head">Substituição{{ $meal->substitutes()->count() > 1 ? ' ' . $loop->iteration : '' }} <span>(pode trocar esta refeição por esta opção)@if($st['kcal'] > 0) · {{ number_format($st['kcal'], 0, ',', '.') }} kcal @endif @if($st['has_macros'])· P {{ $N::g($st['protein']) }} · C {{ $N::g($st['carbs']) }} · G {{ $N::g($st['fat']) }}@endif</span></div>
+            @foreach($subFoods as $food)
+                @php $icon = \App\Support\FoodIcon::dataUri($food->name); @endphp
+                <table class="food sub">
+                    <tr>
+                        <td class="ico">
+                            @if($icon)<img src="{{ $icon }}" width="30" height="30" alt="">@else<div class="ph"></div>@endif
+                        </td>
+                        <td>
+                            <div class="food-name">{{ $food->name }}</div>
+                            @if($food->quantity)<div class="food-qty">{{ $food->quantity }}</div>@endif
+                            @if($food->observation)<div class="food-obs"><b>Obs.:</b> {{ $food->observation }}</div>@endif
+                        </td>
+                        <td class="mac">
+                            <table>
+                                <tr>
+                                    <td><div class="m k"><div class="l">Kcal</div><div class="v">{{ $kcalTxt($food->calories) }}</div></div></td>
+                                    <td><div class="m p"><div class="l">Prot</div><div class="v">{{ $food->protein !== null ? $N::g($food->protein) : '—' }}</div></div></td>
+                                    <td><div class="m c"><div class="l">Carb</div><div class="v">{{ $food->carbs !== null ? $N::g($food->carbs) : '—' }}</div></div></td>
+                                    <td><div class="m g"><div class="l">Gord</div><div class="v">{{ $food->fat !== null ? $N::g($food->fat) : '—' }}</div></div></td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+            @endforeach
+        @endforeach
     </div>
 @empty
     <p class="empty">Nenhuma refeição cadastrada.</p>

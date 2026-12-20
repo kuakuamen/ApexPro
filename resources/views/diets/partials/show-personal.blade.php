@@ -53,6 +53,11 @@
     .ds-qty { font-size: 13px; color: #55556a; white-space: nowrap; }
     .ds-fkcal { min-width: 72px; text-align: right; font-size: 13px; font-weight: 700; color: #33334a; white-space: nowrap; }
     .ds-empty { padding: 16px 18px; font-size: 13.5px; color: #8a8aa0; }
+    .ds-sub { margin: 4px 14px 14px; border: 1.5px dashed #a5d8e6; border-radius: 12px; background: #f5fbfd; overflow: hidden; }
+    .ds-sub .ds-food { border-bottom-color: #e4f1f5; padding: 9px 14px; }
+    .ds-sub .ds-food:last-child { border-bottom: 0; }
+    .ds-sub-title { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; padding: 10px 14px 4px; font-size: 13px; font-weight: 800; color: #0e7490; }
+    .ds-sub-title span { font-weight: 600; color: #4b6b75; font-size: 12px; }
     .ds-side-card { background: #fff; border: 1px solid #ececf3; border-radius: 16px; padding: 18px; box-shadow: 0 6px 20px rgba(17, 17, 34, .04); }
     .ds-side-title { font-size: 14px; font-weight: 700; color: #0b0b12; margin-bottom: 14px; }
     .ds-bar-row { margin-bottom: 12px; }
@@ -251,6 +256,26 @@
                     @empty
                         <p class="ds-empty">Sem alimentos nesta refeição.</p>
                     @endforelse
+                    @foreach($meal->substitutes() as $subFoods)
+                        @php $st = \App\Support\Nutrition::sumFoods($subFoods); @endphp
+                        <div class="ds-sub">
+                            <p class="ds-sub-title">Substituição{{ $meal->substitutes()->count() > 1 ? ' ' . $loop->iteration : '' }}
+                                <span>@if($st['kcal'] > 0){{ $fmt($st['kcal']) }} kcal @endif @if($st['has_macros'])· P {{ $g($st['protein']) }} · C {{ $g($st['carbs']) }} · G {{ $g($st['fat']) }}@endif</span>
+                            </p>
+                            @foreach($subFoods as $food)
+                                <div class="ds-food">
+                                    <div style="min-width:0;">
+                                        <p class="ds-food-name">{{ $food->name }}</p>
+                                        @if(!empty($food->observation))
+                                            <p class="ds-food-obs">{{ $food->observation }}</p>
+                                        @endif
+                                    </div>
+                                    <span class="ds-qty">{{ $food->quantity }}@if($food->protein !== null || $food->carbs !== null || $food->fat !== null)<span class="ds-fmac">P {{ $g($food->protein) }} · C {{ $g($food->carbs) }} · G {{ $g($food->fat) }}</span>@endif</span>
+                                    <span class="ds-fkcal">{{ $kcal($food->calories) > 0 ? $fmt($kcal($food->calories)) . ' kcal' : '—' }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endforeach
                 </section>
             @empty
                 <div class="ds-meal"><p class="ds-empty" style="text-align:center;padding:36px;">Esta dieta ainda não tem refeições.</p></div>

@@ -19,9 +19,22 @@ class Meal extends Model
         'time' => 'datetime:H:i',
     ];
 
+    /** Alimentos da refeição (sem os das refeições substitutas). */
     public function foods(): HasMany
     {
-        return $this->hasMany(DietFood::class);
+        return $this->hasMany(DietFood::class)->where('substitute', 0);
+    }
+
+    /** Alimentos das refeições substitutas (campo substitute = 1, 2, 3...). Não entram no total do dia. */
+    public function substituteFoods(): HasMany
+    {
+        return $this->hasMany(DietFood::class)->where('substitute', '>', 0)->orderBy('substitute')->orderBy('id');
+    }
+
+    /** Substitutas agrupadas: [ [alimentos da 1], [alimentos da 2], ... ]. */
+    public function substitutes(): \Illuminate\Support\Collection
+    {
+        return $this->substituteFoods->groupBy('substitute')->values();
     }
 
     public function plan(): BelongsTo

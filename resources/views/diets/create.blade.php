@@ -127,6 +127,18 @@
     .df-actions .df-icon.calc:hover { color: #7c3aed; }
     .df-add { display: inline-flex; align-items: center; gap: 6px; margin: 6px 6px 0; padding: 8px 12px; border-radius: 9px; font-size: 13px; font-weight: 700; color: #7c3aed; }
     .df-add:hover { background: rgba(139, 92, 246, .08); }
+    .df-add-sub { color: #0e7490; }
+    .df-add-sub:hover { background: rgba(14, 116, 144, .08); }
+    .df-subbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+    .df-subbar .df-add-sub { margin-left: auto; }
+    .df-sub-toggle { display: inline-flex; align-items: center; gap: 6px; margin: 6px 6px 0; padding: 8px 10px; border-radius: 9px; font-size: 13px; font-weight: 700; color: #0e7490; }
+    .df-sub-toggle:hover { background: rgba(14, 116, 144, .08); }
+    .df-sub-toggle svg { width: 14px; height: 14px; transition: transform .15s; }
+    .df-alt { margin-top: 12px; padding: 10px 8px 6px; border: 1.5px dashed #a5d8e6; border-radius: 14px; background: #f5fbfd; }
+    .df-sub-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 2px 6px 6px; }
+    .df-sub-head > div:first-child { flex: 1; min-width: 180px; }
+    .df-sub-title { font-size: 14px; font-weight: 800; color: #0e7490; }
+    .df-sub-hint { font-size: 12px; color: #6b7c85; }
     @media (max-width: 860px) {
         .df-cols { display: none; }
         .df-food { grid-template-columns: repeat(4, 1fr); }
@@ -534,6 +546,72 @@
                         </div>
                     </template>
                     <button type="button" class="df-add" @click="addFood(mealIndex)">+ Adicionar alimento</button>
+                    {{-- Refeições substitutas (opções para trocar a refeição). Ficam recolhidas e não entram no total do dia. --}}
+                    <div class="df-subbar">
+                        <button type="button" class="df-sub-toggle" x-show="meal.subs.length" @click="meal.subsOpen = !meal.subsOpen">
+                            <svg :style="meal.subsOpen && 'transform:rotate(90deg)'" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M9 5l7 7-7 7"/></svg>
+                            <span x-text="(meal.subsOpen ? 'Ocultar' : 'Exibir') + ' (' + meal.subs.length + (meal.subs.length === 1 ? ' refeição substituta)' : ' refeições substitutas)')"></span>
+                        </button>
+                        <button type="button" class="df-add df-add-sub" @click="addSub(mealIndex)">+ Adicionar substituta</button>
+                    </div>
+                    <div x-show="meal.subsOpen && meal.subs.length" x-cloak>
+                    <template x-for="(sub, subIndex) in meal.subs" :key="sub.id">
+                    <div class="df-alt" :data-sub-id="sub.id">
+                        <div class="df-sub-head">
+                            <div>
+                                <p class="df-sub-title" x-text="'Substituta ' + (subIndex + 1)"></p>
+                                <p class="df-sub-hint">Opção para trocar esta refeição. Não entra no total do dia.</p>
+                            </div>
+                            <div class="df-totals">
+                                <span class="t-k" x-text="fmt(foodsTotals(sub.foods).kcal) + ' kcal'"></span>
+                                <span class="t-p" x-text="'P ' + fmt1(foodsTotals(sub.foods).p) + 'g'"></span>
+                                <span class="t-c" x-text="'C ' + fmt1(foodsTotals(sub.foods).c) + 'g'"></span>
+                                <span class="t-g" x-text="'G ' + fmt1(foodsTotals(sub.foods).f) + 'g'"></span>
+                            </div>
+                            <button type="button" class="df-icon" @click="meal.subs.splice(subIndex, 1)" title="Remover esta substituta">
+                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        </div>
+                        <template x-for="(food, foodIndex) in sub.foods" :key="food.id">
+                            <div class="df-food-wrap">
+                                <div class="df-food">
+                                    <div class="f-name"><span class="f-lbl">Alimento</span>
+                                        <input type="text" class="df-in" :name="'meals[' + mealIndex + '][subs][' + subIndex + '][foods][' + foodIndex + '][name]'" x-model="food.name" @change="onName(food)" placeholder="Ex.: Macarrão cozido" required maxlength="160">
+                                    </div>
+                                    <div class="f-qty"><span class="f-lbl">Quantidade</span>
+                                        <input type="text" class="df-in" :name="'meals[' + mealIndex + '][subs][' + subIndex + '][foods][' + foodIndex + '][quantity]'" x-model="food.quantity" @input="onQuantity(food)" @change="onQuantityDone(food)" placeholder="Ex.: 150 g" required maxlength="80">
+                                    </div>
+                                    <div class="f-k"><span class="f-lbl">Kcal</span>
+                                        <input type="text" inputmode="decimal" class="df-in num" :class="food._flash && 'flash'" :name="'meals[' + mealIndex + '][subs][' + subIndex + '][foods][' + foodIndex + '][calories]'" x-model="food.calories" @input="onKcal(food)" placeholder="—" maxlength="20">
+                                    </div>
+                                    <div><span class="f-lbl">Prot (g)</span>
+                                        <input type="text" inputmode="decimal" class="df-in num" :class="food._flash && 'flash'" :name="'meals[' + mealIndex + '][subs][' + subIndex + '][foods][' + foodIndex + '][protein]'" x-model="food.protein" @input="onMacro(food)" placeholder="—" maxlength="20">
+                                    </div>
+                                    <div><span class="f-lbl">Carb (g)</span>
+                                        <input type="text" inputmode="decimal" class="df-in num" :class="food._flash && 'flash'" :name="'meals[' + mealIndex + '][subs][' + subIndex + '][foods][' + foodIndex + '][carbs]'" x-model="food.carbs" @input="onMacro(food)" placeholder="—" maxlength="20">
+                                    </div>
+                                    <div><span class="f-lbl">Gord (g)</span>
+                                        <input type="text" inputmode="decimal" class="df-in num" :class="food._flash && 'flash'" :name="'meals[' + mealIndex + '][subs][' + subIndex + '][foods][' + foodIndex + '][fat]'" x-model="food.fat" @input="onMacro(food)" placeholder="—" maxlength="20">
+                                    </div>
+                                    <div class="df-actions">
+                                        <button type="button" class="df-icon calc" @click="estimate([food])" title="Calcular kcal e macros com IA">
+                                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                        </button>
+                                        <button type="button" class="df-icon" @click="sub.foods.splice(foodIndex, 1)" x-show="sub.foods.length > 1" title="Remover alimento">
+                                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="df-obs">
+                                    <input type="text" class="df-in" :name="'meals[' + mealIndex + '][subs][' + subIndex + '][foods][' + foodIndex + '][observation]'" x-model="food.observation" placeholder="Observação (preparo, substituição, horário...)">
+                                </div>
+                                <p class="df-status" :class="food._status" x-show="food._msg" x-text="food._msg"></p>
+                            </div>
+                        </template>
+                        <button type="button" class="df-add" @click="sub.foods.push(thisDefaultFood(Date.now()))">+ Adicionar alimento</button>
+                    </div>
+                    </template>
+                    </div>
                 </div>
                 </div>
             </section>
@@ -556,7 +634,7 @@
             </div>
             <div class="df-ring" :style="{ background: ringBg() }" title="Divisão das calorias: proteína, carboidrato e gordura"></div>
             <span class="df-warn" x-show="targetWarning()" x-text="targetWarning()"></span>
-            <button type="submit" class="apx-btn apx-btn-primary">{{ $isEdit ? 'Salvar alterações' : 'Salvar dieta' }}</button>
+            <button type="submit" class="apx-btn apx-btn-primary" @click="openIncompleteSubs()">{{ $isEdit ? 'Salvar alterações' : 'Salvar dieta' }}</button>
         </div>
     </form>
 </div>
@@ -918,16 +996,19 @@ function dietForm(initialMeals, initialState, generateAiUrl, csrfToken, canUseDi
         duplicateMeal(index) {
             const src = this.meals[index];
             const seed = Date.now();
+            const cloneFood = (f, i) => ({
+                ...f,
+                id: seed + i + 1 + Math.random(),
+                _base: f._base ? { ...f._base } : null,
+                _status: '', _msg: '', _flash: false,
+            });
             const copy = {
                 id: seed + Math.random(),
                 name: (src.name || '').trim() ? src.name.trim() + ' (cópia)' : '',
                 time: '',
-                foods: src.foods.map((f, i) => ({
-                    ...f,
-                    id: seed + i + 1 + Math.random(),
-                    _base: f._base ? { ...f._base } : null,
-                    _status: '', _msg: '', _flash: false,
-                })),
+                foods: src.foods.map(cloneFood),
+                subs: (src.subs || []).map((sub, k) => ({ id: seed + 500 + k + Math.random(), foods: sub.foods.map((f, i) => cloneFood(f, 100 * (k + 1) + i)) })),
+                subsOpen: !!src.subsOpen,
             };
             this.meals.splice(index + 1, 0, copy);
             this.copiedId = copy.id;
@@ -1000,7 +1081,7 @@ function dietForm(initialMeals, initialState, generateAiUrl, csrfToken, canUseDi
             food._t = setTimeout(() => { food._flash = false; if (food._status === 'auto') food._msg = ''; }, 2500);
         },
         missingFoods() {
-            return this.meals.flatMap(m => m.foods).filter(f => (f.name || '').trim() && (f.quantity || '').trim()
+            return this.meals.flatMap(m => m.foods.concat(...(m.subs || []).map(sub => sub.foods))).filter(f => (f.name || '').trim() && (f.quantity || '').trim()
                 && (dfNum(f.calories) === null || (dfNum(f.protein) === null && dfNum(f.carbs) === null && dfNum(f.fat) === null)));
         },
         missingCount() { return this.missingFoods().length; },
@@ -1040,8 +1121,24 @@ function dietForm(initialMeals, initialState, generateAiUrl, csrfToken, canUseDi
                 this.calculating = false;
             }
         },
-        mealTotals(meal) {
-            return (meal.foods || []).reduce((t, f) => ({
+        mealTotals(meal) { return this.foodsTotals(meal.foods); },
+        // Antes de salvar: abre as substitutas com alimento sem nome/quantidade, para o navegador mostrar o campo.
+        openIncompleteSubs() {
+            this.meals.forEach(m => { if ((m.subs || []).some(sub => sub.foods.some(f => !(f.name || '').trim() || !(f.quantity || '').trim()))) m.subsOpen = true; });
+        },
+        // Nova refeição substituta (já com uma linha de alimento) e deixa a lista aberta.
+        addSub(mealIndex) {
+            const meal = this.meals[mealIndex];
+            const sub = { id: Date.now() + Math.random(), foods: [thisDefaultFood(Date.now())] };
+            meal.subs.push(sub);
+            meal.subsOpen = true;
+            this.$nextTick(() => {
+                const el = this.$root.querySelector('[data-sub-id="' + sub.id + '"]');
+                if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); const i = el.querySelector('input'); if (i) i.focus({ preventScroll: true }); }
+            });
+        },
+        foodsTotals(list) {
+            return (list || []).reduce((t, f) => ({
                 kcal: t.kcal + (dfNum(f.calories) || 0), p: t.p + (dfNum(f.protein) || 0),
                 c: t.c + (dfNum(f.carbs) || 0), f: t.f + (dfNum(f.fat) || 0),
             }), { kcal: 0, p: 0, c: 0, f: 0 });
@@ -1097,13 +1194,14 @@ function thisDefaultMeal(seed) {
         name: '',
         time: '',
         foods: [thisDefaultFood(seed + 1)],
+        subs: [],
+        subsOpen: false,
     };
 }
 
 function thisNormalizeMeal(meal, index, seed) {
     const time = typeof meal?.time === 'string' && /^\d{2}:\d{2}$/.test(meal.time) ? meal.time : '';
-    const foods = Array.isArray(meal?.foods) && meal.foods.length
-        ? meal.foods.map((food, foodIndex) => ({
+    const mapFood = (food, foodIndex) => ({
             id: seed + index + foodIndex + Math.random(),
             name: food?.name || '',
             quantity: food?.quantity || '',
@@ -1113,14 +1211,24 @@ function thisNormalizeMeal(meal, index, seed) {
             fat: food?.fat === null || food?.fat === undefined || food?.fat === '' ? '' : dfOut(dfNum(food.fat) ?? 0),
             observation: food?.observation || '',
             _base: null, _status: '', _msg: '', _flash: false, _lastName: food?.name || '',
-        })).map(f => { dfRebase(f); return f; })
+        });
+    const foods = Array.isArray(meal?.foods) && meal.foods.length
+        ? meal.foods.map(mapFood).map(f => { dfRebase(f); return f; })
         : [thisDefaultFood(seed + index + 10)];
+    const subs = Array.isArray(meal?.subs)
+        ? meal.subs.filter(sub => Array.isArray(sub?.foods) && sub.foods.length).map((sub, k) => ({
+            id: seed + index + 500 + k + Math.random(),
+            foods: sub.foods.map((f, i) => mapFood(f, 100 * (k + 1) + i)).map(f => { dfRebase(f); return f; }),
+        }))
+        : [];
 
     return {
         id: seed + index + Math.random(),
         name: meal?.name || '',
         time,
         foods,
+        subs,
+        subsOpen: false,
     };
 }
 

@@ -18,6 +18,11 @@ class DietFood extends Model
         'carbs',
         'fat',
         'observation',
+        'substitute',
+    ];
+
+    protected $casts = [
+        'substitute' => 'integer',
     ];
 
     public function meal(): BelongsTo

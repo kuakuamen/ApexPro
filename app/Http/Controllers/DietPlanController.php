@@ -448,19 +448,21 @@ class DietPlanController extends Controller
 
         $editMeals = null;
         if ($diet) {
-            $diet->loadMissing('meals.foods');
+            $diet->loadMissing('meals.foods', 'meals.substituteFoods');
+            $foodRow = fn ($food) => [
+                'name' => $food->name,
+                'quantity' => $food->quantity,
+                'calories' => $food->calories,
+                'protein' => $food->protein,
+                'carbs' => $food->carbs,
+                'fat' => $food->fat,
+                'observation' => $food->observation,
+            ];
             $editMeals = $diet->meals->sortBy('order')->values()->map(fn ($meal) => [
                 'name' => $meal->name,
                 'time' => $meal->time ? \Carbon\Carbon::parse($meal->time)->format('H:i') : '',
-                'foods' => $meal->foods->map(fn ($food) => [
-                    'name' => $food->name,
-                    'quantity' => $food->quantity,
-                    'calories' => $food->calories,
-                    'protein' => $food->protein,
-                    'carbs' => $food->carbs,
-                    'fat' => $food->fat,
-                    'observation' => $food->observation,
-                ])->values()->all(),
+                'foods' => $meal->foods->map($foodRow)->values()->all(),
+                'subs' => $meal->substitutes()->map(fn ($foods) => ['foods' => $foods->map($foodRow)->values()->all()])->all(),
             ])->all();
         }
 
@@ -494,6 +496,16 @@ class DietPlanController extends Controller
             'meals.*.foods.*.carbs' => 'nullable|string|max:20',
             'meals.*.foods.*.fat' => 'nullable|string|max:20',
             'meals.*.foods.*.observation' => 'nullable|string',
+            // Refeição substituta (opcional): mesmos campos dos alimentos.
+            'meals.*.subs' => 'nullable|array|max:10',
+            'meals.*.subs.*.foods' => 'required|array|min:1|max:40',
+            'meals.*.subs.*.foods.*.name' => 'required|string|max:160',
+            'meals.*.subs.*.foods.*.quantity' => 'required|string|max:80',
+            'meals.*.subs.*.foods.*.calories' => 'nullable|string|max:20',
+            'meals.*.subs.*.foods.*.protein' => 'nullable|string|max:20',
+            'meals.*.subs.*.foods.*.carbs' => 'nullable|string|max:20',
+            'meals.*.subs.*.foods.*.fat' => 'nullable|string|max:20',
+            'meals.*.subs.*.foods.*.observation' => 'nullable|string',
         ];
     }
 
@@ -514,6 +526,18 @@ class DietPlanController extends Controller
                     'quantity' => $foodData['quantity'],
                     'observation' => $foodData['observation'] ?? null,
                 ], Nutrition::cleanFood($foodData)));
+            }
+
+            // Refeições substitutas: substitute = 1, 2, 3... (na ordem da tela).
+            foreach (array_values($mealData['subs'] ?? []) as $subIndex => $sub) {
+                foreach (array_values($sub['foods'] ?? []) as $foodData) {
+                    $meal->substituteFoods()->create(array_merge([
+                        'name' => $foodData['name'],
+                        'quantity' => $foodData['quantity'],
+                        'observation' => $foodData['observation'] ?? null,
+                        'substitute' => $subIndex + 1,
+                    ], Nutrition::cleanFood($foodData)));
+                }
             }
         }
     }
@@ -818,7 +842,7 @@ class DietPlanController extends Controller
             abort(403);
         }
 
-        $diet->load(['meals.foods', 'student', 'nutritionist']);
+        $diet->load(['meals.foods', 'meals.substituteFoods', 'student', 'nutritionist']);
 
         $canManageDiet = $this->canManageDiets($user) && (int) $user->id === (int) $diet->nutritionist_id;
 
@@ -877,7 +901,7 @@ class DietPlanController extends Controller
             abort(403);
         }
 
-        $diet->load(['meals.foods', 'student', 'nutritionist']);
+        $diet->load(['meals.foods', 'meals.substituteFoods', 'student', 'nutritionist']);
 
         return $this->buildDietPdf($diet)->download($this->dietPdfFilename($diet));
     }
@@ -888,7 +912,7 @@ class DietPlanController extends Controller
             abort(403, 'Link expirado ou invalido.');
         }
 
-        $diet->load(['meals.foods', 'student', 'nutritionist']);
+        $diet->load(['meals.foods', 'meals.substituteFoods', 'student', 'nutritionist']);
 
         return $this->buildDietPdf($diet)->stream($this->dietPdfFilename($diet));
     }
