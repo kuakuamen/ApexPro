@@ -686,6 +686,8 @@ function workoutEditor(data) {
     let seq = 0;
     const uid = () => 'u' + (++seq) + '_' + Date.now().toString(36);
     const blankEx = () => ({ uid: uid(), name: '', video_url: '', keep_gif: 0, custom_exercise: 0, sets: '', exercise_type: 'reps', reps: '', load: '', rest: '', observation: '' });
+    // Exercício novo já com séries, tipo, repetições e intervalo do anterior (carga e observação não: são de cada exercício).
+    const blankLike = (prev) => Object.assign(blankEx(), prev ? { sets: prev.sets || '', exercise_type: prev.exercise_type || 'reps', reps: prev.reps || '', rest: prev.rest || '' } : {});
     const copyEx = (ex) => Object.assign(blankEx(), {
         name: ex.name || '', video_url: ex.video_url || '', keep_gif: ex.keep_gif ? 1 : 0, custom_exercise: ex.custom_exercise ? 1 : (ex.name && !ex.video_url ? 1 : 0),
         sets: ex.sets || '', exercise_type: ex.exercise_type === 'seconds' ? 'seconds' : 'reps', reps: ex.reps || '',
@@ -822,7 +824,8 @@ function workoutEditor(data) {
 
         // Exercícios
         addBlock() {
-            const b = { uid: uid(), key: '', items: [blankEx()] };
+            const last = this.current().blocks[this.current().blocks.length - 1];
+            const b = { uid: uid(), key: '', items: [blankLike(last ? last.items[last.items.length - 1] : null)] };
             this.current().blocks.push(b);
             this.openPicker(this.current().blocks.length - 1, 0);
         },
@@ -844,7 +847,7 @@ function workoutEditor(data) {
         },
         addConjugate(bi) {
             const b = this.current().blocks[bi];
-            b.items.push(blankEx());
+            b.items.push(blankLike(b.items[b.items.length - 1]));
             this.openPicker(bi, b.items.length - 1);
         },
         moveBlock(i, dir) {
