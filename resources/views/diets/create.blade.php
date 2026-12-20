@@ -144,8 +144,10 @@
     .df-sum-m { display: flex; gap: 16px; font-size: 13px; }
     .df-sum-m div b { display: block; font-size: 16px; }
     .df-sum-m small { color: rgba(255,255,255,.55); }
-    .df-bar { flex: 1; min-width: 160px; height: 10px; border-radius: 99px; overflow: hidden; display: flex; background: rgba(255,255,255,.1); }
-    .df-bar i { display: block; height: 100%; }
+    .df-ring { position: relative; width: 76px; height: 76px; flex-shrink: 0; border-radius: 50%; background: rgba(255,255,255,.1); }
+    .df-ring::after { content: ''; position: absolute; inset: 12px; border-radius: 50%; background: var(--apx-ink); }
+    .df-ring span { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: #fff; line-height: 1.1; }
+    .df-ring small { font-size: 9px; font-weight: 600; color: rgba(255,255,255,.55); }
     .df-sum .apx-btn { margin-left: auto; }
     .df-anam-save { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid #ececf3; }
     .df-warn { font-size: 12px; color: #fbbf24; }
@@ -554,11 +556,7 @@
                 <div><small>Carboidrato</small><b style="color:#60a5fa;" x-text="fmt1(totals().c) + 'g'"></b><small x-text="split().c + '%' + perKg(totals().c)"></small></div>
                 <div><small>Gordura</small><b style="color:#34d399;" x-text="fmt1(totals().f) + 'g'"></b><small x-text="split().f + '%' + perKg(totals().f)"></small></div>
             </div>
-            <div class="df-bar">
-                <i style="background:#f43f5e;" :style="{ width: split().p + '%' }"></i>
-                <i style="background:#3b82f6;" :style="{ width: split().c + '%' }"></i>
-                <i style="background:#10b981;" :style="{ width: split().f + '%' }"></i>
-            </div>
+            <div class="df-ring" :style="{ background: ringBg() }" title="Divisão das calorias: proteína, carboidrato e gordura"><span><b x-text="fmt(totals().kcal)"></b><small>kcal</small></span></div>
             <span class="df-warn" x-show="targetWarning()" x-text="targetWarning()"></span>
             <button type="submit" class="apx-btn apx-btn-primary">{{ $isEdit ? 'Salvar alterações' : 'Salvar dieta' }}</button>
         </div>
@@ -1057,6 +1055,13 @@ function dietForm(initialMeals, initialState, generateAiUrl, csrfToken, canUseDi
             const t = this.totals(); const kp = 4 * t.p, kc = 4 * t.c, kf = 9 * t.f, s = kp + kc + kf;
             if (!s) return { p: 0, c: 0, f: 0 };
             return { p: Math.round(kp / s * 100), c: Math.round(kc / s * 100), f: Math.round(kf / s * 100) };
+        },
+        // Círculo (rosca) com a divisão das calorias: proteína, carboidrato e gordura.
+        ringBg() {
+            const s = this.split(), tot = s.p + s.c + s.f;
+            if (!tot) return 'rgba(255,255,255,.1)';
+            const a = s.p / tot * 100, b = a + s.c / tot * 100;
+            return 'conic-gradient(#f43f5e 0 ' + a + '%, #3b82f6 ' + a + '% ' + b + '%, #10b981 ' + b + '% 100%)';
         },
         perKg(grams) {
             const w = dfNum(this.anamnesis && this.anamnesis.weight_kg);
