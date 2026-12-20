@@ -144,10 +144,8 @@
     .df-sum-m { display: flex; gap: 16px; font-size: 13px; }
     .df-sum-m div b { display: block; font-size: 16px; }
     .df-sum-m small { color: rgba(255,255,255,.55); }
-    .df-ring { position: relative; width: 76px; height: 76px; flex-shrink: 0; border-radius: 50%; background: rgba(255,255,255,.1); }
-    .df-ring::after { content: ''; position: absolute; inset: 12px; border-radius: 50%; background: var(--apx-ink); }
-    .df-ring span { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: #fff; line-height: 1.1; }
-    .df-ring small { font-size: 9px; font-weight: 600; color: rgba(255,255,255,.55); }
+    .df-ring { position: relative; width: 58px; height: 58px; flex-shrink: 0; border-radius: 50%; background: rgba(255,255,255,.1); }
+    .df-ring::after { content: ''; position: absolute; inset: 11px; border-radius: 50%; background: var(--apx-ink); }
     .df-sum .apx-btn { margin-left: auto; }
     .df-anam-save { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid #ececf3; }
     .df-warn { font-size: 12px; color: #fbbf24; }
@@ -556,7 +554,7 @@
                 <div><small>Carboidrato</small><b style="color:#60a5fa;" x-text="fmt1(totals().c) + 'g'"></b><small x-text="split().c + '%' + perKg(totals().c)"></small></div>
                 <div><small>Gordura</small><b style="color:#34d399;" x-text="fmt1(totals().f) + 'g'"></b><small x-text="split().f + '%' + perKg(totals().f)"></small></div>
             </div>
-            <div class="df-ring" :style="{ background: ringBg() }" title="Divisão das calorias: proteína, carboidrato e gordura"><span><b x-text="fmt(totals().kcal)"></b><small>kcal</small></span></div>
+            <div class="df-ring" :style="{ background: ringBg() }" title="Divisão das calorias: proteína, carboidrato e gordura"></div>
             <span class="df-warn" x-show="targetWarning()" x-text="targetWarning()"></span>
             <button type="submit" class="apx-btn apx-btn-primary">{{ $isEdit ? 'Salvar alterações' : 'Salvar dieta' }}</button>
         </div>
