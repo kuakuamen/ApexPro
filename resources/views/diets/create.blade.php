@@ -90,6 +90,17 @@
     .df-icon { width: 32px; height: 32px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; color: #8a8aa0; }
     .df-icon:hover { background: #f3f3f8; color: #e11d48; }
     .df-icon svg { width: 17px; height: 17px; }
+    .df-icon.plain:hover { color: #7c3aed; }
+    .df-icon:disabled { opacity: .3; pointer-events: none; }
+    .df-grip { cursor: grab; color: #a1a1b5; }
+    .df-grip:hover { background: #f3f3f8; color: #7c3aed; }
+    .df-grip:active { cursor: grabbing; }
+    .df-meal-tools { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
+    .df-meal.dragging { opacity: .45; }
+    .df-meal.drop-before { box-shadow: 0 -4px 0 #8b5cf6, 0 6px 20px rgba(17, 17, 34, .04); }
+    .df-meal.drop-after { box-shadow: 0 4px 0 #8b5cf6, 0 6px 20px rgba(17, 17, 34, .04); }
+    .df-meal.just-copied { animation: dfCopied 1.6s ease-out; }
+    @keyframes dfCopied { 0% { box-shadow: 0 0 0 3px #8b5cf6; } 100% { box-shadow: 0 6px 20px rgba(17, 17, 34, .04); } }
 
     .df-foods { padding: 6px 12px 12px; }
     .df-cols, .df-food { display: grid; gap: 8px; align-items: center; grid-template-columns: minmax(160px, 2.2fr) minmax(90px, 1fr) repeat(4, minmax(58px, .62fr)) 64px; }
@@ -439,8 +450,18 @@
         <p x-show="calcError" x-text="calcError" class="df-bad" style="margin-top:-12px;"></p>
 
         <template x-for="(meal, mealIndex) in meals" :key="meal.id">
-            <section class="df-meal">
+            <section class="df-meal" :data-meal-id="meal.id"
+                     :draggable="dragArm === meal.id"
+                     :class="{ 'dragging': dragFrom === mealIndex, 'drop-before': dragFrom !== null && dragOver === mealIndex && dragFrom > mealIndex, 'drop-after': dragFrom !== null && dragOver === mealIndex && dragFrom < mealIndex, 'just-copied': copiedId === meal.id }"
+                     @dragstart="dragFrom = mealIndex; $event.dataTransfer.effectAllowed = 'move'; $event.dataTransfer.setData('text/plain', String(mealIndex))"
+                     @dragover.prevent="if (dragFrom !== null) dragOver = mealIndex"
+                     @drop.prevent="dropMeal(mealIndex)"
+                     @dragend="dragFrom = null; dragOver = null; dragArm = null">
                 <div class="df-meal-head">
+                    <button type="button" class="df-icon df-grip" x-show="meals.length > 1" title="Arraste para mudar a ordem"
+                            @mousedown="dragArm = meal.id" @mouseup="dragArm = null">
+                        <svg fill="currentColor" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>
+                    </button>
                     <span class="df-num" x-text="mealIndex + 1"></span>
                     <input type="text" class="df-meal-name" :name="'meals[' + mealIndex + '][name]'" x-model="meal.name" placeholder="Nome da refeição (ex.: Café da manhã)" required maxlength="120">
                     <input type="time" class="df-time" :name="'meals[' + mealIndex + '][time]'" x-model="meal.time">
@@ -450,9 +471,20 @@
                         <span class="t-c" x-text="'C ' + fmt1(mealTotals(meal).c) + 'g'"></span>
                         <span class="t-g" x-text="'G ' + fmt1(mealTotals(meal).f) + 'g'"></span>
                     </div>
-                    <button type="button" class="df-icon" @click="removeMeal(mealIndex)" x-show="meals.length > 1" title="Remover refeição">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                    </button>
+                    <div class="df-meal-tools">
+                        <button type="button" class="df-icon plain" @click="moveMeal(mealIndex, mealIndex - 1)" x-show="meals.length > 1" :disabled="mealIndex === 0" title="Subir refeição">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 15l7-7 7 7"/></svg>
+                        </button>
+                        <button type="button" class="df-icon plain" @click="moveMeal(mealIndex, mealIndex + 1)" x-show="meals.length > 1" :disabled="mealIndex === meals.length - 1" title="Descer refeição">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <button type="button" class="df-icon plain" @click="duplicateMeal(mealIndex)" title="Duplicar refeição">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                        </button>
+                        <button type="button" class="df-icon" @click="removeMeal(mealIndex)" x-show="meals.length > 1" title="Remover refeição">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
+                    </div>
                 </div>
                 <div class="df-foods">
                     <div class="df-cols">
@@ -541,6 +573,7 @@ function dietForm(initialMeals, initialState, generateAiUrl, csrfToken, canUseDi
         generatingAi: false,
         estimateUrl,
         calculating: false,
+        dragArm: null, dragFrom: null, dragOver: null, copiedId: null,
         calcError: '',
         aiError: '',
         aiSuccess: '',
@@ -861,6 +894,47 @@ function dietForm(initialMeals, initialState, generateAiUrl, csrfToken, canUseDi
 
         removeMeal(index) {
             this.meals.splice(index, 1);
+        },
+
+        // Muda a refeição de lugar (setas ou arrastar pelo pontilhado).
+        moveMeal(from, to) {
+            if (from === to || to < 0 || to >= this.meals.length) return;
+            const [meal] = this.meals.splice(from, 1);
+            this.meals.splice(to, 0, meal);
+        },
+
+        dropMeal(to) {
+            const from = this.dragFrom;
+            this.dragFrom = null; this.dragOver = null; this.dragArm = null;
+            if (from === null) return;
+            this.moveMeal(from, to);
+        },
+
+        // Copia a refeição logo abaixo da original e deixa o nome pronto para trocar (ex.: Almoço -> Janta).
+        duplicateMeal(index) {
+            const src = this.meals[index];
+            const seed = Date.now();
+            const copy = {
+                id: seed + Math.random(),
+                name: (src.name || '').trim() ? src.name.trim() + ' (cópia)' : '',
+                time: '',
+                foods: src.foods.map((f, i) => ({
+                    ...f,
+                    id: seed + i + 1 + Math.random(),
+                    _base: f._base ? { ...f._base } : null,
+                    _status: '', _msg: '', _flash: false,
+                })),
+            };
+            this.meals.splice(index + 1, 0, copy);
+            this.copiedId = copy.id;
+            setTimeout(() => { if (this.copiedId === copy.id) this.copiedId = null; }, 1700);
+            this.$nextTick(() => {
+                const el = this.$root.querySelector('[data-meal-id="' + copy.id + '"]');
+                if (!el) return;
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                const input = el.querySelector('.df-meal-name');
+                if (input) { input.focus({ preventScroll: true }); input.select(); }
+            });
         },
 
         addFood(mealIndex) {
