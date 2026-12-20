@@ -57,6 +57,28 @@
 
         .auth-foot { font-size: 12.5px; color: #6f6f86; }
 
+        /* Logo grande no topo do painel escuro (o mobile-logo do formulário continua pequeno) */
+        .auth-brand > .auth-logo { --lg: clamp(56px, 6.4vw, 104px); gap: calc(var(--lg) * .24); }
+        .auth-brand > .auth-logo .auth-logo-mark { width: calc(var(--lg) * 1.3) !important; height: calc(var(--lg) * 1.3) !important; border-radius: calc(var(--lg) * .32) !important; box-shadow: 0 0 44px rgba(139, 92, 246, .5); }
+        .auth-brand > .auth-logo .auth-logo-text { font-size: var(--lg); line-height: 1; letter-spacing: -.035em; }
+
+        /* Cards do painel do profissional (2 colunas) */
+        .auth-cards { list-style: none; margin: 26px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .auth-cards li { padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(139, 92, 246, .22); }
+        .auth-cards .t { display: flex; align-items: center; gap: 9px; color: #fff; font-size: 14.5px; font-weight: 700; }
+        .auth-cards svg { width: 19px; height: 19px; flex-shrink: 0; color: var(--apx-cyan); filter: drop-shadow(0 0 6px rgba(34, 211, 238, .55)); }
+        .auth-cards .d { margin-top: 4px; font-size: 12.5px; line-height: 1.45; color: #a9a9bd; }
+        .auth-pitch.wide { max-width: 560px; padding: 24px 0; }
+        .auth-pitch.wide h1 { font-size: 36px; margin: 12px 0; }
+        .auth-pitch.wide p { font-size: 15px; line-height: 1.55; }
+        @media (max-height: 800px) {
+            .auth-brand { padding-top: 32px; padding-bottom: 28px; }
+            .auth-pitch.wide { padding: 16px 0; }
+            .auth-pitch.wide h1 { font-size: 31px; }
+            .auth-cards { margin-top: 18px; gap: 8px; }
+            .auth-cards li { padding: 10px 12px; }
+        }
+
         /* ── Lado do formulário (branco) ── */
         .auth-main { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 48px 28px; background: #fff; }
         .auth-card { width: 100%; max-width: 400px; }
@@ -131,26 +153,38 @@
                 <span class="auth-logo-text">Apex<span class="apx-pro">Pro</span></span>
             </a>
 
-            <div class="auth-pitch">
+            <div class="auth-pitch @unless(View::hasSection('pitch')) wide @endunless">
                 @hasSection('pitch')
                     @yield('pitch')
                 @else
-                <span class="auth-eyebrow">Gestão para personal trainers</span>
-                <h1>Seus alunos, treinos e resultados <span>num lugar só.</span></h1>
-                <p>Monte treinos, acompanhe avaliações e a evolução de cada aluno, e organize agenda e financeiro sem planilha.</p>
+                <span class="auth-eyebrow">Para personal trainers e nutricionistas</span>
+                <h1>Treino, dieta e cobrança dos seus alunos <span>em um só app.</span></h1>
+                <p>Você monta treinos e dietas do seu jeito, acompanha a evolução de cada aluno e recebe as mensalidades sem planilha.</p>
 
-                <ul class="auth-feats">
+                <ul class="auth-cards">
                     <li>
-                        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h2v12H4zM18 6h2v12h-2zM6 12h12M2 9v6M22 9v6"/></svg>
-                        <span><strong>Treinos</strong> com fotos dos exercícios e PDF pronto para o aluno</span>
+                        <div class="t"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h2v12H4zM18 6h2v12h-2zM6 12h12M2 9v6M22 9v6"/></svg>Treinos</div>
+                        <div class="d">Prescreva com vídeo de cada exercício, séries, cargas e intervalos.</div>
                     </li>
                     <li>
-                        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg>
-                        <span><strong>Avaliações</strong> com composição corporal, postura e evolução</span>
+                        <div class="t"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21c4.5-2.5 7-6 7-10a7 7 0 10-14 0c0 4 2.5 7.5 7 10zM12 8v6M9 11h6"/></svg>Dietas</div>
+                        <div class="d">Monte com kcal e macros calculados, refeições substitutas e dias da semana.</div>
                     </li>
                     <li>
-                        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z"/></svg>
-                        <span><strong>Agenda e financeiro</strong> com mensalidades sob controle</span>
+                        <div class="t"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5M21 12a9 9 0 01-13.5 7.8L3 21l1.2-4.5A9 9 0 1121 12z"/></svg>Assessor no WhatsApp</div>
+                        <div class="d">Cadastre alunos, monte treinos e dietas e veja a agenda e o financeiro por mensagem.</div>
+                    </li>
+                    <li>
+                        <div class="t"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7h18v10H3zM3 11h18M7 15h3"/></svg>Apex Pay</div>
+                        <div class="d">Mensalidade recorrente no cartão ou Pix e saque com um clique.</div>
+                    </li>
+                    <li>
+                        <div class="t"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg>Avaliações</div>
+                        <div class="d">Composição corporal, postura e evolução com fotos.</div>
+                    </li>
+                    <li>
+                        <div class="t"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z"/></svg>Agenda e financeiro</div>
+                        <div class="d">Horários dos alunos, mensalidades e recebimentos em dia.</div>
                     </li>
                 </ul>
                 @endif
