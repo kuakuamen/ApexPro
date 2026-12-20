@@ -154,6 +154,9 @@
     .wk-conj::before, .wk-conj::after { content: ""; flex: 1; height: 1px; background: #e6e6ef; }
     .wk-conj button { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; text-transform: uppercase; color: #7c3aed; padding: 6px 10px; border-radius: 8px; }
     .wk-conj button:hover { background: rgba(139, 92, 246, .08); }
+    .wk-add-bottom { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px; border: 1.5px dashed #c9bffb; border-radius: 12px; background: #faf8ff; color: #6d28d9; font-size: 14px; font-weight: 700; cursor: pointer; transition: background .15s, border-color .15s; }
+    .wk-add-bottom:hover { background: #f3efff; border-color: #a78bfa; }
+    .wk-add-bottom svg { width: 18px; height: 18px; }
     .wk-empty { margin: 0 24px 24px; padding: 28px; text-align: center; border: 1.5px dashed #d9d3fb; border-radius: 12px; color: #6b6b80; font-size: 14px; }
 
     .wk-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
@@ -489,6 +492,11 @@
                         </div>
                     </div>
                 </template>
+                {{-- Botão de baixo: mesmo "Adicionar exercício" do topo, para não precisar voltar lá em cima --}}
+                <button type="button" class="wk-add-bottom" @click="addBlockBottom()">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="2.4" d="M12 5v14m7-7H5"/></svg>
+                    Adicionar exercício
+                </button>
             </div>
         </div>
 
@@ -811,6 +819,22 @@ function workoutEditor(data) {
             const b = { uid: uid(), key: '', items: [blankEx()] };
             this.current().blocks.push(b);
             this.openPicker(this.current().blocks.length - 1, 0);
+        },
+        // Botão do fim da lista: adiciona igual ao do topo e, ao escolher, a tela fica no exercício novo.
+        addBlockBottom() {
+            this.addBlock();
+            const uidNew = this.current().blocks[this.current().blocks.length - 1].uid;
+            clearInterval(this._bottomWait);
+            let tries = 0;
+            this._bottomWait = setInterval(() => {
+                if (this.picker && ++tries < 1200) return;
+                clearInterval(this._bottomWait);
+                this.$nextTick(() => {
+                    const i = this.current().blocks.findIndex(b => b.uid === uidNew);
+                    const el = i >= 0 ? this.$root.querySelectorAll('.wk-blocks > .wk-block')[i] : null;
+                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                });
+            }, 150);
         },
         addConjugate(bi) {
             const b = this.current().blocks[bi];
