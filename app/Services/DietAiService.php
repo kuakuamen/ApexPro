@@ -84,6 +84,7 @@ class DietAiService
         $bodyFat = $studentData['body_fat'] ?? null;
         $anamnesis = is_array($studentData['anamnesis'] ?? null) ? $studentData['anamnesis'] : [];
         $personalNotes = trim((string) ($studentData['personal_notes'] ?? ''));
+        $weekdaysText = trim((string) ($studentData['weekdays_text'] ?? ''));
 
         $prompt = "Voce e um nutricionista esportivo e deve montar um plano alimentar inicial para um aluno.\n\n" .
             "DADOS DO ALUNO:\n" .
@@ -94,7 +95,8 @@ class DietAiService
             "- Altura (m): " . ($height ?: 'Nao informada') . "\n" .
             "- Percentual de gordura: " . ($bodyFat ?: 'Nao informado') . "\n" .
             "- Objetivo: " . ($goal !== '' ? $goal : 'Plano alimentar geral') . "\n" .
-            "- Kcal dia informada pelo personal: " . ($initialKcal ?: 'Nao informado') . "\n\n" .
+            "- Kcal dia informada pelo personal: " . ($initialKcal ?: 'Nao informado') . "\n" .
+            ($weekdaysText !== '' ? "- Dias da semana: {$weekdaysText}\n" : '') . "\n" .
             "ANAMNESE NUTRICIONAL:\n" .
             $this->formatAnamnesisForPrompt($anamnesis) . "\n\n" .
             ($personalNotes !== ''

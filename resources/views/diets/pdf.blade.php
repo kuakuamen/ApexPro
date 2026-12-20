@@ -88,6 +88,7 @@
                 <div class="eyebrow">Plano alimentar</div>
                 <h1>{{ $diet->name }}</h1>
                 @if($diet->goal)<div class="goal">Objetivo: {{ $diet->goal }}</div>@endif
+                @if($diet->hasDays())<div class="goal">Dias da semana: {{ $diet->daysLabel() }}</div>@endif
             </td>
             <td class="meta">
                 Aluno: <b>{{ $studentName }}</b><br>

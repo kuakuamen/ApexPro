@@ -47,6 +47,7 @@
         'name' => old('name', $isEdit ? $diet->name : ''),
         'goal' => old('goal', $isEdit ? (string) $diet->goal : ''),
         'initial_kcal' => old('initial_kcal', $isEdit ? (string) (($diet->anamnesis['kcal_day'] ?? '') ?: '') : ''),
+        'weekdays' => array_map('strval', array_map('intval', (array) old('weekdays', $isEdit ? $diet->days() : []))),
         'anamnesis' => is_array($initialAnamnesis ?? null) ? $initialAnamnesis : [],
     ];
 @endphp
@@ -61,6 +62,15 @@
     .df-card > summary::-webkit-details-marker { display: none; }
     .df-h3 { font-size: 17px; font-weight: 700; color: #0b0b12; }
     .df-hint { font-size: 12.5px; color: #8a8aa0; margin-top: 3px; }
+    .df-days-wrap { grid-column: 1 / -1; }
+    .df-days { display: flex; flex-wrap: wrap; gap: 8px; }
+    .df-day { position: relative; cursor: pointer; }
+    .df-day input { position: absolute; opacity: 0; pointer-events: none; }
+    .df-day span { display: inline-flex; align-items: center; justify-content: center; min-width: 54px; padding: 9px 12px; border-radius: 999px; border: 1.5px solid #e4e4ec; background: #fff; font-size: 13.5px; font-weight: 700; color: #55556a; transition: all .15s; user-select: none; }
+    .df-day:hover span { border-color: #c4b5fd; }
+    .df-day input:checked + span { color: #fff; border-color: transparent; background: var(--apx-grad); box-shadow: 0 4px 12px rgba(99, 102, 241, .25); }
+    .df-day input:focus-visible + span { outline: 2px solid #8b5cf6; outline-offset: 2px; }
+    .df-days-hint { margin-top: 8px; font-size: 12.5px; color: #8a8aa0; line-height: 1.45; }
     .df-grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
     @media (min-width: 768px) { .df-grid { grid-template-columns: 1fr 1fr; } }
     .df-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: #33334a; }
@@ -223,6 +233,18 @@
                 <div>
                     <label class="apx-label">Meta de kcal por dia <span style="font-weight:400;color:#8a8aa0;">(opcional)</span></label>
                     <input type="number" name="initial_kcal" x-model="initialKcal" min="600" max="10000" step="1" class="apx-input" placeholder="Ex.: 2200">
+                </div>
+                {{-- Dias da semana: o aluno vê esta dieta só nesses dias (ex.: ciclo de carbo). Nenhum marcado = todos os dias. --}}
+                @php $dfDays = array_map('intval', (array) old('weekdays', $isEdit ? $diet->days() : [])); @endphp
+                <div class="df-days-wrap">
+                    <label class="apx-label">Dias desta dieta</label>
+                    <div class="df-days">
+                        <label class="df-day"><input type="checkbox" :checked="weekdays.length === 0 || weekdays.length === 7" @change.prevent="weekdays = []; $event.target.checked = true"><span>Todos os dias</span></label>
+                        @foreach(\App\Models\DietPlan::DAYS as $dn => $dl)
+                            <label class="df-day"><input type="checkbox" name="weekdays[]" value="{{ $dn }}" x-model="weekdays" @checked(in_array($dn, $dfDays, true))><span>{{ $dl }}</span></label>
+                        @endforeach
+                    </div>
+                    <p class="df-days-hint">Para alternar dietas (ex.: ciclo de carbo: dieta A seg/qua/sex e dieta B nos outros dias), crie as duas para o aluno e marque os dias de cada uma. No app ele vê a dieta do dia.</p>
                 </div>
             </div>
         </div>
@@ -679,6 +701,7 @@ function dietForm(initialMeals, initialState, generateAiUrl, csrfToken, canUseDi
         goalCustom: '',
         initialKcal: initialState?.initial_kcal || '',
         aiNotes: '',
+        weekdays: Array.isArray(initialState?.weekdays) ? initialState.weekdays.map(String) : [],
         anamnesis: thisNormalizeAnamnesis(initialState?.anamnesis || {}),
 
         meals: Array.isArray(initialMeals) && initialMeals.length
@@ -905,6 +928,7 @@ function dietForm(initialMeals, initialState, generateAiUrl, csrfToken, canUseDi
                         goal: this.goal,
                         initial_kcal: this.initialKcal,
                         notes: this.aiNotes,
+                        weekdays: this.weekdays.map(Number),
                         anamnesis: this.anamnesis,
                     }),
                 });

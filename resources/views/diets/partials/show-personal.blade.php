@@ -32,6 +32,7 @@
     .ds-avatar { width: 54px; height: 54px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; color: #fff; background: var(--apx-grad); box-shadow: 0 0 24px rgba(139, 92, 246, .45); }
     .ds-name { font-size: 26px; font-weight: 800; color: #fff; line-height: 1.15; }
     .ds-plan { margin-top: 4px; font-size: 14px; color: rgba(255, 255, 255, .7); }
+    .ds-days { color: #ddd6fe; background: rgba(139, 92, 246, .16); border-color: rgba(139, 92, 246, .35); margin-left: 4px; }
     .ds-goal { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; font-weight: 700; color: #a5f3fc; background: rgba(34, 211, 238, .12); border: 1px solid rgba(34, 211, 238, .3); border-radius: 999px; padding: 4px 10px; }
     .ds-actions { position: relative; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
     .ds-wa { background: #16a34a; color: #fff; box-shadow: 0 8px 22px rgba(22, 163, 74, .35); }
@@ -107,6 +108,9 @@
         </div>
         @if($diet->goal)
             <span class="ds-goal">🎯 {{ $diet->goal }}</span>
+        @endif
+        @if($diet->hasDays())
+            <span class="ds-goal ds-days">📅 {{ $diet->daysLabel() }}</span>
         @endif
 
         @if($canManageDiet ?? false)

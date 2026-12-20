@@ -151,11 +151,13 @@ class StudentController extends Controller
         }
 
         // Ultimo plano alimentar ativo
-        $activeDiet = $user->dietPlans()
+        // Dieta de hoje (com dietas por dia da semana); sem dias marcados, a mais recente, como antes.
+        $activeDiets = $user->dietPlans()
             ->where('is_active', true)
             ->with('meals.foods')
             ->latest()
-            ->first();
+            ->get();
+        $activeDiet = \App\Models\DietPlan::forDay($activeDiets, \App\Models\DietPlan::today()) ?? $activeDiets->first();
 
         $activeDietTotalCalories = $activeDiet
             ? $this->calculateDietTotalCalories($activeDiet)

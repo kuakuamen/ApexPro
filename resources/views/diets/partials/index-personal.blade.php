@@ -43,6 +43,7 @@
     .dt-avatar { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; background: var(--apx-grad); flex-shrink: 0; }
     .dt-student { font-size: 15px; font-weight: 700; color: #0b0b12; }
     .dt-plan { font-size: 13px; color: #6b6b80; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+    .dt-days { display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; color: #6d28d9; background: #f3efff; border-radius: 999px; padding: 4px 10px; }
     .dt-goal { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--tone); background: var(--tone-bg); border-radius: 999px; padding: 4px 10px; }
     .dt-goal::before { content: ""; width: 6px; height: 6px; border-radius: 99px; background: var(--tone); }
     .dt-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -157,7 +158,10 @@
                                 <p class="dt-plan">{{ $diet->name }}</p>
                             </div>
                         </div>
-                        <span class="dt-goal" title="{{ $diet->goal }}">{{ $diet->goal ? \Illuminate\Support\Str::limit($diet->goal, 34) : $toneLabel }}</span>
+                        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                            <span class="dt-goal" title="{{ $diet->goal }}">{{ $diet->goal ? \Illuminate\Support\Str::limit($diet->goal, 34) : $toneLabel }}</span>
+                            @if($diet->hasDays())<span class="dt-days">{{ $diet->daysLabel() }}</span>@endif
+                        </div>
                         <div class="dt-metrics">
                             <div class="dt-metric"><b>{{ $diet->meals->count() }}</b><span>refeições</span></div>
                             <div class="dt-metric"><b>{{ $kcal > 0 ? number_format($kcal, 0, ',', '.') : '—' }}</b><span>kcal/dia</span></div>

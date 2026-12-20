@@ -379,6 +379,10 @@ class DietPlanController extends Controller
                 ->get();
         }
 
+        // Aluno com dietas por dia da semana: faixa da semana e "dieta de hoje".
+        $week = $user->role === 'aluno' ? DietPlan::week($diets) : null;
+        $today = DietPlan::today();
+
         // Alunos do personal que ainda não têm dieta ativa (atalho para criar).
         $studentsWithoutDiet = collect();
         if ($user->role === 'personal') {
@@ -387,7 +391,7 @@ class DietPlanController extends Controller
                 ->whereNotIn('users.id', $withActive)->orderBy('name')->get(['users.id', 'users.name']);
         }
 
-        return view('diets.index', compact('diets', 'search', 'studentsWithoutDiet'));
+        return view('diets.index', compact('diets', 'search', 'studentsWithoutDiet', 'week', 'today'));
     }
 
     /**
@@ -478,12 +482,49 @@ class DietPlanController extends Controller
         );
     }
 
+    /** Dias da semana marcados (1 a 7), sem repetir; nenhum ou todos = null (vale todos os dias). */
+    protected function cleanWeekdays($days): ?array
+    {
+        return DietPlan::cleanDays($days);
+    }
+
+    /**
+     * Aviso (sem bloquear) quando outra dieta ativa do mesmo aluno cai em algum dos mesmos dias.
+     * Ex.: "A dieta "Base" também vale em Seg, Qua. Nesses dias o aluno vê esta (a que tem o dia marcado ou a mais nova)."
+     */
+    protected function weekdaysOverlapWarning(?DietPlan $diet): ?string
+    {
+        if (! $diet || ! $diet->is_active || ! $diet->student_id) {
+            return null;
+        }
+        $others = DietPlan::where('student_id', $diet->student_id)->where('is_active', true)->where('id', '!=', $diet->id)->get();
+        $mine = $diet->hasDays() ? $diet->days() : range(1, 7);
+        $clash = [];
+        foreach ($others as $other) {
+            $theirs = $other->hasDays() ? $other->days() : range(1, 7);
+            // Uma dieta "todos os dias" junto com dietas de dias marcados é o caso normal (vira a dieta dos dias livres).
+            if ($diet->hasDays() !== $other->hasDays()) {
+                continue;
+            }
+            $common = array_values(array_intersect($mine, $theirs));
+            if ($common) {
+                $clash[] = '"' . $other->name . '" (' . implode(', ', array_map(fn ($d) => DietPlan::DAYS[$d], $common)) . ')';
+            }
+        }
+
+        return $clash
+            ? 'Atenção: o aluno já tem outra dieta ativa nos mesmos dias: ' . implode('; ', $clash) . '. Nesses dias ele vê a mais nova. Marque dias diferentes ou desative a outra.'
+            : null;
+    }
+
     /** Regras das refeições/alimentos (criar e editar). */
     private function mealRules(): array
     {
         return [
             'name' => 'required|string|max:255',
             'goal' => 'nullable|string|max:255',
+            'weekdays' => 'nullable|array|max:7',
+            'weekdays.*' => 'integer|between:1,7',
             'initial_kcal' => 'nullable|numeric|min:600|max:10000',
             'meals' => 'required|array|min:1',
             'meals.*.name' => 'required|string|max:120',
@@ -653,6 +694,7 @@ class DietPlanController extends Controller
             $diet->update([
                 'name' => $validated['name'],
                 'goal' => $goal !== '' ? $goal : null,
+                'weekdays' => $this->cleanWeekdays($validated['weekdays'] ?? null),
                 'anamnesis' => $this->hasMeaningfulAnamnesis($anamnesis) ? $anamnesis : $diet->anamnesis,
             ]);
             $diet->meals()->each(fn ($meal) => $meal->delete()); // apaga os alimentos junto (cascade)
@@ -662,7 +704,8 @@ class DietPlanController extends Controller
             }
         });
 
-        return redirect()->route('diets.show', $diet)->with('success', 'Dieta atualizada!');
+        return redirect()->route('diets.show', $diet)->with('success', 'Dieta atualizada!')
+            ->with('warning', $this->weekdaysOverlapWarning($diet->fresh()));
     }
 
     /**
@@ -815,6 +858,7 @@ class DietPlanController extends Controller
                 'nutritionist_id' => $user->id,
                 'name' => $validated['name'],
                 'goal' => $goal !== '' ? $goal : null,
+                'weekdays' => $this->cleanWeekdays($validated['weekdays'] ?? null),
                 'anamnesis' => $this->hasMeaningfulAnamnesis($anamnesis) ? $anamnesis : null,
                 'start_date' => now(),
                 'is_active' => true,
@@ -827,7 +871,8 @@ class DietPlanController extends Controller
 
             return $plan;
         });
-        return redirect()->route('diets.index')->with('success', 'Plano alimentar criado com sucesso!');
+        return redirect()->route('diets.index')->with('success', 'Plano alimentar criado com sucesso!')
+            ->with('warning', $this->weekdaysOverlapWarning($plan));
     }
 
     /**
@@ -863,6 +908,18 @@ class DietPlanController extends Controller
                 }
             }
         }
+        // Aluno: faixa da semana quando há dietas por dia (dia escolhido por ?dia=1..7, senão hoje).
+        $week = null;
+        $weekDay = null;
+        if (! $canManageDiet && $diet->is_active && $diet->student_id) {
+            $week = DietPlan::week(DietPlan::where('student_id', $diet->student_id)->where('is_active', true)->get());
+            if ($week) {
+                $asked = (int) request()->query('dia', 0);
+                $today = DietPlan::today();
+                $weekDay = ($asked >= 1 && $asked <= 7 && $diet->appliesOn($asked)) ? $asked
+                    : (($week[$today]?->id === $diet->id) ? $today : collect($week)->search(fn ($d) => $d?->id === $diet->id));
+            }
+        }
         $dietPdfDownloadUrl = $canManageDiet ? route('diets.pdf', $diet) : null;
         $dietPdfShareUrl = null;
         $dietWhatsappShareUrl = null;
@@ -888,7 +945,9 @@ class DietPlanController extends Controller
             'dietAnamnesis',
             'dietPdfDownloadUrl',
             'dietPdfShareUrl',
-            'dietWhatsappShareUrl'
+            'dietWhatsappShareUrl',
+            'week',
+            'weekDay'
         ));
     }
 
@@ -933,6 +992,8 @@ class DietPlanController extends Controller
             'goal' => 'nullable|string|max:255',
             'initial_kcal' => 'nullable|numeric|min:600|max:10000',
             'notes' => 'nullable|string|max:2000',
+            'weekdays' => 'nullable|array|max:7',
+            'weekdays.*' => 'integer|between:1,7',
         ], $this->anamnesisRules()));
 
         $studentId = (int) $validated['student_id'];
@@ -976,6 +1037,7 @@ class DietPlanController extends Controller
             'body_fat' => $latestMeasurement?->body_fat,
             'anamnesis' => $this->hasMeaningfulAnamnesis($anamnesis) ? $anamnesis : null,
             'personal_notes' => trim((string) ($validated['notes'] ?? '')),
+            'weekdays_text' => DietPlan::weekdaysPromptText($validated['weekdays'] ?? null),
         ];
 
         if ($this->hasMeaningfulAnamnesis($anamnesis)) {

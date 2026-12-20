@@ -258,7 +258,11 @@ PDF: GET workouts/<id>/pdf
    food_restrictions[], food_allergies[], meals_per_day, water_liters_per_day, eats_out_frequency, alcohol_frequency,
    disliked_foods, favorite_foods, food_style, training_period, pre_workout_meal, post_workout_meal,
    emotional_eating, diet_history, most_hungry_time (HH:MM), least_hungry_time (HH:MM), kcal_day
-2. Gerar: POST students/<id>/diets/ai --json '{"goal":"...","initial_kcal":2200,"notes":"...","anamnesis":{...}}'
+2. Gerar: POST students/<id>/diets/ai --json '{"goal":"...","initial_kcal":2200,"notes":"...","weekdays":[1,3,5],"anamnesis":{...}}'
+   - weekdays (opcional): dias em que o aluno segue ESTA dieta. 1=segunda 2=terça 3=quarta 4=quinta 5=sexta 6=sábado 7=domingo.
+     Sem weekdays = todos os dias. Use quando o personal falar em dias ("dieta A seg/qua/sex e B nos outros dias",
+     "ciclo de carbo", "dieta do fim de semana"). Para A e B, gere e aprove uma de cada vez, cada uma com seus dias.
+     No app o aluno vê a dieta do dia. Mostre os dias no resumo (campo days_label).
 3. Mostrar refeições com horário, alimentos e quantidades (resuma as observações) e o total. O total é SEMPRE total_kcal
    (soma real); daily_kcal_target é só a meta, não diga como total.
 4. Ajustar: POST drafts/<draft_id>/refine --json '{"feedback":"..."}' · Aprovar: POST drafts/<draft_id>/approve
@@ -266,8 +270,12 @@ PDF: GET workouts/<id>/pdf
    - Por padrão a nova SUBSTITUI a dieta ativa (a anterior fica inativa, não é apagada). Diga isso no resumo.
    - Só se ele pedir para manter as duas ("deixe as duas dietas ativas"): --json '{"keep_others":true,"name":"Dia de inferiores"}'.
      Sugira nomes diferentes (ex.: "Dia de inferiores" e "Dia de superiores") e, se ele quiser, mude o nome da anterior
-     com PATCH diets/<id> no mesmo pedido. No app, a tela inicial do aluno mostra a mais nova; as duas aparecem em "Dieta".
+     com PATCH diets/<id> no mesmo pedido. No app, a tela inicial do aluno mostra a dieta do dia (sem dias marcados, a mais nova); as duas aparecem em "Dieta".
    - Se ele pedir as duas depois de aprovar: PATCH diets/<id da anterior> --json '{"is_active":true}'.
+   - Dieta com dias (weekdays): substitui só as ativas que têm algum desses dias marcado. As de outros dias e a de
+     "todos os dias" continuam ativas (a de todos os dias vale nos dias que sobram). Diga isso no resumo.
+     Para mudar os dias no approve: --json '{"weekdays":[2,4,6,7]}'. Depois: PATCH diets/<id> --json '{"weekdays":[1,3,5]}'
+     ([] = todos os dias). Se a resposta trouxer overlap_warning, repita o aviso ao personal.
 5. PDF: GET diets/<id>/pdf · Link para o aluno abrir o PDF: GET diets/<id>/share-link
 
 ---

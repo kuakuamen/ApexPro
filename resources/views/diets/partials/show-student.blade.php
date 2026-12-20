@@ -49,8 +49,12 @@
 <div class="st">
     <a href="{{ route('diets.index') }}" class="st-back" aria-label="Voltar">{!! StIcon::svg('arrow-left') !!}</a>
 
+    @if(!empty($week) && $weekDay)
+        @include('diets.partials.week-strip', ['week' => $week, 'selected' => $weekDay, 'today' => \App\Models\DietPlan::today()])
+    @endif
+
     <div class="st-hero" style="background:linear-gradient(135deg,#10b981,#059669);">
-        <div class="st-eyebrow" style="color:#d1fae5;">Plano alimentar</div>
+        <div class="st-eyebrow" style="color:#d1fae5;">@if(!empty($week) && $weekDay){{ $weekDay === \App\Models\DietPlan::today() ? 'Dieta de hoje' : 'Dieta de ' . \App\Models\DietPlan::DAYS_LONG[$weekDay] }}@else Plano alimentar @endif</div>
         <div class="st-hero-title">{{ $diet->name }}</div>
         <div class="st-hero-sub" style="color:#d1fae5;">
             {{ $mealsCount }} {{ $mealsCount === 1 ? 'refeição' : 'refeições' }}@if(!$split && $kcal > 0) · {{ number_format($kcal, 0, ',', '.') }} kcal por dia @endif

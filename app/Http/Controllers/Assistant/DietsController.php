@@ -76,7 +76,10 @@ class DietsController extends DietPlanController
             'goal' => 'nullable|string|max:255',
             'initial_kcal' => 'nullable|numeric|min:600|max:10000',
             'notes' => 'nullable|string|max:2000',
+            'weekdays' => 'nullable|array|max:7',
+            'weekdays.*' => 'integer|between:1,7',
         ], $this->anamnesisRules()));
+        $weekdays = $this->cleanWeekdays($v['weekdays'] ?? null);
 
         $anamnesis = $this->buildStudentAnamnesisSeed($this->me(), $s);
         if (!empty($v['anamnesis'])) {
@@ -85,7 +88,7 @@ class DietsController extends DietPlanController
         }
 
         try {
-            $result = $this->callDietAi($dietAi, $s, $anamnesis, $v['goal'] ?? null, $v['initial_kcal'] ?? null, $v['notes'] ?? null);
+            $result = $this->callDietAi($dietAi, $s, $anamnesis, $v['goal'] ?? null, $v['initial_kcal'] ?? null, $v['notes'] ?? null, $weekdays);
         } catch (\RuntimeException $e) {
             return $this->fail('ai_error', $e->getMessage(), 503);
         }
@@ -95,6 +98,7 @@ class DietsController extends DietPlanController
             'initial_kcal' => $v['initial_kcal'] ?? null,
             'notes' => $v['notes'] ?? null,
             'anamnesis' => $anamnesis,
+            'weekdays' => $weekdays,
         ], $result);
 
         return $this->ok([
@@ -102,6 +106,8 @@ class DietsController extends DietPlanController
             'expires_at' => $draft->expires_at->toIso8601String(),
             'diet' => $result,
             'total_kcal' => $this->draftKcal($result), // soma real: daily_kcal_target é só a meta
+            'weekdays' => $weekdays,
+            'days_label' => (new DietPlan(['weekdays' => $weekdays]))->daysLabel(),
         ], 201);
     }
 
@@ -117,7 +123,7 @@ class DietsController extends DietPlanController
             . "\nAjustes pedidos pelo personal (obrigatorio seguir): {$feedback}");
 
         try {
-            $result = $this->callDietAi($dietAi, $s, $input['anamnesis'] ?? [], $input['goal'] ?? null, $input['initial_kcal'] ?? null, $notes);
+            $result = $this->callDietAi($dietAi, $s, $input['anamnesis'] ?? [], $input['goal'] ?? null, $input['initial_kcal'] ?? null, $notes, $input['weekdays'] ?? null);
         } catch (\RuntimeException $e) {
             return $this->fail('ai_error', $e->getMessage(), 503);
         }
@@ -130,12 +136,17 @@ class DietsController extends DietPlanController
     public function approveDraft(Request $request, AssistantDraft $draft)
     {
         $s = $this->ownStudent($draft->student_id);
-        $keepOthers = (bool) ($request->validate([
+        $v = $request->validate([
             'name' => 'nullable|string|max:255',
             'keep_others' => 'nullable|boolean',
-        ])['keep_others'] ?? false);
+            'weekdays' => 'nullable|array|max:7',
+            'weekdays.*' => 'integer|between:1,7',
+        ]);
+        $keepOthers = (bool) ($v['keep_others'] ?? false);
         $r = $draft->result;
         $input = $draft->input ?? [];
+        // Dias da semana: os da aprovação, senão os pedidos ao gerar; nenhum = todos os dias.
+        $weekdays = $request->has('weekdays') ? $this->cleanWeekdays($v['weekdays'] ?? null) : $this->cleanWeekdays($input['weekdays'] ?? null);
         $anamnesis = $this->normalizeAnamnesis($input['anamnesis'] ?? []);
         $goal = trim((string) ($r['goal'] ?? $input['goal'] ?? ''));
         $name = trim((string) ($request->input('name') ?: ($r['name'] ?? 'Plano alimentar')));
@@ -144,12 +155,20 @@ class DietsController extends DietPlanController
             return $this->fail('empty_diet', 'O rascunho não tem refeições. Gere novamente.');
         }
 
-        $plan = DB::transaction(function () use ($s, $r, $anamnesis, $goal, $name, $draft, $keepOthers) {
+        $plan = DB::transaction(function () use ($s, $r, $anamnesis, $goal, $name, $draft, $keepOthers, $weekdays) {
             // A dieta nova substitui a atual (fica inativa, não é apagada), como no treino da IA e na biblioteca,
             // a não ser que o personal peça para manter as duas (ex.: dia de inferiores e dia de superiores).
+            // Dieta com dias marcados (ex.: ciclo de carbo) só substitui as que têm algum desses dias marcado;
+            // as de outros dias e a de "todos os dias" (que vira a dieta dos dias livres) continuam ativas.
             if (!$keepOthers) {
-                DietPlan::where('student_id', $s->id)->where('nutritionist_id', Auth::id())
-                    ->where('is_active', true)->update(['is_active' => false]);
+                $active = DietPlan::where('student_id', $s->id)->where('nutritionist_id', Auth::id())
+                    ->where('is_active', true)->get();
+                foreach ($active as $old) {
+                    $replace = $weekdays === null || ($old->hasDays() && array_intersect($old->days(), $weekdays));
+                    if ($replace) {
+                        $old->update(['is_active' => false]);
+                    }
+                }
             }
 
             $plan = DietPlan::create([
@@ -157,6 +176,7 @@ class DietsController extends DietPlanController
                 'nutritionist_id' => Auth::id(),
                 'name' => mb_substr($name, 0, 255),
                 'goal' => $goal !== '' ? $goal : null,
+                'weekdays' => $weekdays,
                 'anamnesis' => $this->hasMeaningfulAnamnesis($anamnesis) ? $anamnesis : null,
                 'start_date' => now(),
                 'is_active' => true,
@@ -182,7 +202,16 @@ class DietsController extends DietPlanController
             return $plan;
         });
 
-        return $this->ok(['diet_id' => $plan->id, 'kept_others' => $keepOthers, 'diet' => $this->dietPayload($plan->load('meals.foods'))], 201);
+        $activeNow = DietPlan::where('student_id', $s->id)->where('is_active', true)->where('id', '!=', $plan->id)->get()
+            ->map(fn (DietPlan $d) => ['id' => $d->id, 'name' => $d->name, 'days_label' => $d->daysLabel()])->values();
+
+        return $this->ok([
+            'diet_id' => $plan->id,
+            'kept_others' => $keepOthers,
+            'other_active_diets' => $activeNow,
+            'overlap_warning' => $this->weekdaysOverlapWarning($plan),
+            'diet' => $this->dietPayload($plan->load('meals.foods')),
+        ], 201);
     }
 
     public function index(Request $request)
@@ -202,6 +231,8 @@ class DietsController extends DietPlanController
                 'name' => $d->name,
                 'goal' => $d->goal,
                 'is_active' => (bool) $d->is_active,
+                'weekdays' => $d->days() ?: null,
+                'days_label' => $d->daysLabel(),
                 'created_at' => $d->created_at?->format('Y-m-d'),
             ]),
         ]);
@@ -225,7 +256,9 @@ class DietsController extends DietPlanController
             'name' => 'sometimes|required|string|max:255',
             'goal' => 'sometimes|nullable|string|max:255',
             'is_active' => 'sometimes|required|boolean',
-            'changes' => 'required_without_all:name,goal,is_active|array|min:1|max:40',
+            'weekdays' => 'sometimes|nullable|array|max:7',
+            'weekdays.*' => 'integer|between:1,7',
+            'changes' => 'required_without_all:name,goal,is_active,weekdays|array|min:1|max:40',
             'changes.*.action' => 'required|in:add_food,update_food,remove_food,add_meal,update_meal,remove_meal',
             'changes.*.meal_id' => 'required_if:changes.*.action,add_food,update_meal,remove_meal|integer',
             'changes.*.food_id' => 'required_if:changes.*.action,update_food,remove_food|integer',
@@ -252,6 +285,9 @@ class DietsController extends DietPlanController
         DB::transaction(function () use ($d, $v) {
             $d = DietPlan::lockForUpdate()->findOrFail($d->id);
             $d->fill(array_intersect_key($v, array_flip(['name', 'goal', 'is_active'])));
+            if (array_key_exists('weekdays', $v)) {
+                $d->weekdays = $this->cleanWeekdays($v['weekdays']);
+            }
 
             foreach ($v['changes'] ?? [] as $c) {
                 match ($c['action']) {
@@ -278,6 +314,7 @@ class DietsController extends DietPlanController
             'diet_id' => $d->id,
             'total_kcal_before' => $before,
             'total_kcal' => (int) round(Nutrition::sumMeals($d->meals)['kcal']),
+            'overlap_warning' => $this->weekdaysOverlapWarning($d),
             'diet' => $this->dietPayload($d),
         ]);
     }
@@ -364,7 +401,7 @@ class DietsController extends DietPlanController
         ]);
     }
 
-    private function callDietAi(DietAiService $dietAi, User $s, array $anamnesis, ?string $goal, mixed $kcal, ?string $notes): array
+    private function callDietAi(DietAiService $dietAi, User $s, array $anamnesis, ?string $goal, mixed $kcal, ?string $notes, ?array $weekdays = null): array
     {
         $anamnesis = $this->normalizeAnamnesis($anamnesis);
         $goal = trim((string) $goal) !== '' ? trim((string) $goal) : ($anamnesis['main_goal'] ?: null);
@@ -383,6 +420,7 @@ class DietsController extends DietPlanController
             'height' => $latest?->height,
             'body_fat' => $latest?->body_fat,
             'anamnesis' => $this->hasMeaningfulAnamnesis($anamnesis) ? $anamnesis : null,
+            'weekdays_text' => DietPlan::weekdaysPromptText($weekdays),
         ]);
     }
 
@@ -404,6 +442,8 @@ class DietsController extends DietPlanController
             'name' => $d->name,
             'goal' => $d->goal,
             'is_active' => (bool) $d->is_active,
+            'weekdays' => $d->days() ?: null,
+            'days_label' => $d->daysLabel(),
             'total_kcal' => (int) round(Nutrition::sumMeals($d->meals)['kcal']),
             'meals' => $d->meals->sortBy('order')->values()->map(fn ($m) => [
                 'meal_id' => $m->id,

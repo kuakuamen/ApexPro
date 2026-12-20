@@ -112,11 +112,12 @@
         <a href="{{ route('diets.show', $activeDiet) }}" class="st-card st-row">
             <div class="st-ic g">{!! StIcon::svg('salad') !!}</div>
             <div style="flex:1;min-width:0;">
-                <div class="st-row-title">Dieta @if(!empty($activeDietTotalCalories))· {{ number_format($activeDietTotalCalories, 0, ',', '.') }} kcal @endif</div>
+                <div class="st-row-title">{{ $activeDiet->hasDays() ? 'Dieta de hoje' : 'Dieta' }} @if(!empty($activeDietTotalCalories))· {{ number_format($activeDietTotalCalories, 0, ',', '.') }} kcal @endif</div>
                 <div class="st-row-sub">
+                    @if($activeDiet->hasDays())<b>{{ $activeDiet->name }}</b>@if($nextMeal) · @endif @endif
                     @if($nextMeal)
                         Próxima: {{ mb_strtolower($nextMeal->name) }}@if($nextMeal->time) às {{ \Carbon\Carbon::parse($nextMeal->time)->format('H:i') }}@endif
-                    @else
+                    @elseif(!$activeDiet->hasDays())
                         {{ $activeDiet->name }}
                     @endif
                 </div>
