@@ -87,10 +87,11 @@
     }
 </style>
 
+@php $wsBack = \App\Support\BackUrl::resolve(route('workouts.index', [], false), ['/treinos/' . $workout->id]); @endphp
 <div class="ws">
-    <a href="{{ route('workouts.index') }}" class="ws-back">
+    <a href="{{ $wsBack }}" class="ws-back">
         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M15 19l-7-7 7-7"/></svg>
-        Voltar para treinos
+        {{ \App\Support\BackUrl::label($wsBack, '/treinos', 'Voltar para treinos') }}
     </a>
 
     <div class="apx-hero">
@@ -118,7 +119,7 @@
 
         @if((int) $workout->personal_id === (int) auth()->id())
             <div class="ws-actions">
-                <a href="{{ route('workouts.edit', $workout) }}" class="apx-btn apx-btn-primary">
+                <a href="{{ route('workouts.edit', ['workout' => $workout, 'voltar' => $wsBack]) }}" class="apx-btn apx-btn-primary">
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                     Editar treino
                 </a>

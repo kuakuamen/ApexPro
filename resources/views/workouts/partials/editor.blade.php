@@ -207,7 +207,8 @@
             <h1 class="wk-title">{{ $isEdit ? 'Editar treino' : 'Criar treino' }}</h1>
             <p class="wk-sub">Monte as sessões do treino. Cada sessão vira uma aba para o aluno, igual ao app da academia.</p>
         </div>
-        <a href="{{ $isEdit ? route('workouts.show', $workout) : route('workouts.index') }}" class="apx-btn apx-btn-line">{{ $isEdit ? 'Voltar ao treino' : 'Cancelar' }}</a>
+        @php $wkBackGiven = \App\Support\BackUrl::safe(request()->input('voltar') ?? old('voltar')); $wkBack = $isEdit ? null : \App\Support\BackUrl::resolve(route('workouts.index', [], false), ['/treinos/novo']); @endphp
+        <a href="{{ $isEdit ? route('workouts.show', array_filter(['workout' => $workout, 'voltar' => $wkBackGiven])) : $wkBack }}" class="apx-btn apx-btn-line">{{ $isEdit ? 'Voltar ao treino' : 'Cancelar' }}</a>
     </div>
     @endunless
 
@@ -250,6 +251,8 @@
 
     <form id="wk-form" action="{{ isset($aiReview) ? $aiReview['action'] : ($isEdit ? route('workouts.update', $workout) : route('workouts.store')) }}" method="POST" @submit="checkBeforeSubmit($event)" style="display:flex;flex-direction:column;gap:20px;">
         @csrf
+        @php $wkKeep = $isEdit ? ($wkBackGiven ?? null) : ((isset($wkBack) && str_starts_with($wkBack, '/personal/alunos/')) ? $wkBack : null); @endphp
+        @if($wkKeep)<input type="hidden" name="voltar" value="{{ $wkKeep }}">@endif
         @if($isEdit) @method('PUT') @endif
 
         @if(isset($aiReview))

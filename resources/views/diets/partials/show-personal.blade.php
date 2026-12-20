@@ -88,10 +88,11 @@
     .ds-anam-item dd { margin-top: 3px; font-size: 14px; color: #0b0b12; white-space: pre-line; }
 </style>
 
+@php $dsBack = \App\Support\BackUrl::resolve(route('diets.index', [], false), ['/dietas/' . $diet->id]); @endphp
 <div class="ds">
-    <a href="{{ route('diets.index') }}" class="ds-back">
+    <a href="{{ $dsBack }}" class="ds-back">
         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M15 19l-7-7 7-7"/></svg>
-        Voltar para dietas
+        {{ \App\Support\BackUrl::label($dsBack, '/dietas', 'Voltar para dietas') }}
     </a>
 
     <div class="apx-hero">
@@ -115,7 +116,7 @@
 
         @if($canManageDiet ?? false)
             <div class="ds-actions">
-                <a href="{{ route('diets.edit', $diet) }}" class="apx-btn apx-btn-primary">
+                <a href="{{ route('diets.edit', ['diet' => $diet, 'voltar' => $dsBack]) }}" class="apx-btn apx-btn-primary">
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                     Editar dieta
                 </a>

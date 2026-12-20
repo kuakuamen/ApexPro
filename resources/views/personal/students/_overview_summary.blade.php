@@ -25,7 +25,10 @@
     $ovWorkoutEndsSoon = $ovWorkout?->end_date && ! $ovWorkoutEnded && $ovWorkout->end_date->lte($ovToday->copy()->addDays(7));
 
     // Dieta
-    $ovDiet = $diets->where('is_active', true)->first();
+    // Com dietas por dia da semana: a dieta de hoje (igual ao app do aluno).
+    $ovActiveDiets = $diets->where('is_active', true)->values();
+    $ovDiet = \App\Models\DietPlan::forDay($ovActiveDiets, \App\Models\DietPlan::today()) ?? $ovActiveDiets->first();
+    $ovDietsWithDays = $ovActiveDiets->contains(fn ($d) => $d->hasDays());
     $ovDietSince = $ovDiet ? ($ovDiet->start_date ?? $ovDiet->created_at) : null;
 
     // Plano
@@ -136,11 +139,12 @@
 
         {{-- Dieta ativa --}}
         <div role="button" tabindex="0" class="ov-c {{ $ovDiet ? 'ok' : 'off' }}" @click="activeTab = 'diets'" @keydown.enter="activeTab = 'diets'">
-            <div class="ov-ey">Dieta ativa</div>
+            <div class="ov-ey">{{ $ovDietsWithDays ? 'Dieta de hoje (' . \App\Models\DietPlan::DAYS_LONG[\App\Models\DietPlan::today()] . ')' : 'Dieta ativa' }}</div>
             @if($ovDiet)
                 <div class="ov-t" title="{{ $ovDiet->name }}">{{ $ovDiet->name }}</div>
                 <div class="ov-s">
                     @if($ovDiet->goal)Objetivo: <b>{{ \Illuminate\Support\Str::limit($ovDiet->goal, 40) }}</b><br>@endif
+                    @if($ovDietsWithDays)Dias: <b>{{ $ovDiet->daysLabel() }}</b>@if($ovActiveDiets->count() > 1) · {{ $ovActiveDiets->count() }} dietas ativas @endif<br> @endif
                     Desde <b>{{ \Illuminate\Support\Carbon::parse($ovDietSince)->format('d/m/Y') }}</b> ({{ $ovAgo($ovDietSince) }})
                 </div>
                 <a href="{{ route('diets.show', $ovDiet) }}" class="ov-go" @click.stop>Abrir dieta →</a>

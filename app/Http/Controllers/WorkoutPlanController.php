@@ -525,7 +525,7 @@ class WorkoutPlanController extends Controller
             return back()->withInput()->withErrors(['days' => $e->getMessage()]);
         }
         // Continua no editor do treino recém-criado, para o personal seguir ajustando.
-        return redirect()->route('workouts.edit', $plan)->with('success', 'Treino criado com sucesso! Você pode continuar ajustando.');
+        return redirect()->route('workouts.edit', array_filter(['workout' => $plan, 'voltar' => \App\Support\BackUrl::safe($request->input('voltar'))]))->with('success', 'Treino criado com sucesso! Você pode continuar ajustando.');
     }
 
     /** Observações gerais: sem espaços sobrando; vazio vira null. */
@@ -704,7 +704,7 @@ class WorkoutPlanController extends Controller
             return back()->withInput()->withErrors(['days' => $e->getMessage()]);
         }
         // Fica na mesma tela de edição, para o personal seguir para o próximo ajuste.
-        return redirect()->route('workouts.edit', $workout)->with('success', 'Treino salvo!');
+        return redirect()->route('workouts.edit', array_filter(['workout' => $workout, 'voltar' => \App\Support\BackUrl::safe($request->input('voltar'))]))->with('success', 'Treino salvo!');
     }
 
     /**

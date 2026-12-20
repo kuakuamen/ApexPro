@@ -184,7 +184,8 @@
             <h1 class="df-title">{{ $isEdit ? 'Editar dieta' : 'Nova dieta' }}</h1>
             <p class="df-sub">Ao mudar a quantidade de um alimento, as calorias e os macros se ajustam sozinhos. Trocou o alimento? Ele é calculado de novo.</p>
         </div>
-        <a href="{{ $isEdit ? route('diets.show', $diet) : route('diets.index') }}" class="apx-btn apx-btn-line">Cancelar</a>
+        @php $dfBack = \App\Support\BackUrl::resolve(route('diets.index', [], false), $isEdit ? ['/dietas/' . $diet->id] : ['/dietas/nova']); $dfBackGiven = \App\Support\BackUrl::safe(request()->input('voltar') ?? old('voltar')); @endphp
+        <a href="{{ $isEdit ? route('diets.show', array_filter(['diet' => $diet, 'voltar' => $dfBackGiven])) : $dfBack }}" class="apx-btn apx-btn-line">Cancelar</a>
     </div>
 
     @if($errors->any())
@@ -193,6 +194,7 @@
 
     <form action="{{ $isEdit ? route('diets.update', $diet) : route('diets.store') }}" method="POST" style="display:flex;flex-direction:column;gap:20px;">
         @csrf
+        @if($isEdit ? $dfBackGiven : str_starts_with($dfBack, '/personal/alunos/'))<input type="hidden" name="voltar" value="{{ $isEdit ? $dfBackGiven : $dfBack }}">@endif
         @if($isEdit) @method('PUT') @endif
 
         <div class="df-card">

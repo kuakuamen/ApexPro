@@ -704,7 +704,9 @@ class DietPlanController extends Controller
             }
         });
 
-        return redirect()->route('diets.show', $diet)->with('success', 'Dieta atualizada!')
+        $voltar = \App\Support\BackUrl::safe($request->input('voltar'));
+
+        return redirect()->route('diets.show', array_filter(['diet' => $diet, 'voltar' => $voltar]))->with('success', 'Dieta atualizada!')
             ->with('warning', $this->weekdaysOverlapWarning($diet->fresh()));
     }
 
@@ -871,7 +873,9 @@ class DietPlanController extends Controller
 
             return $plan;
         });
-        return redirect()->route('diets.index')->with('success', 'Plano alimentar criado com sucesso!')
+        $voltar = \App\Support\BackUrl::safe($request->input('voltar'));
+
+        return ($voltar ? redirect($voltar) : redirect()->route('diets.index'))->with('success', 'Plano alimentar criado com sucesso!')
             ->with('warning', $this->weekdaysOverlapWarning($plan));
     }
 

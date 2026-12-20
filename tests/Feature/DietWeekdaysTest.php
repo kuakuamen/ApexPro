@@ -66,6 +66,20 @@ class DietWeekdaysTest extends TestCase
         $this->actingAs($this->personal)->get(route('diets.show', $a))->assertOk()->assertSee('Seg, Qua, Sex');
     }
 
+    public function test_perfil_do_aluno_mostra_a_dieta_de_hoje_para_o_personal(): void
+    {
+        // Domingo: vale a do fim de semana, mesmo a de seg-sex sendo mais nova.
+        $this->actingAs($this->personal)->post(route('diets.store'), $this->payload('Fim de semana', [6, 7]));
+        $this->actingAs($this->personal)->post(route('diets.store'), $this->payload('Semana', [1, 2, 3, 4, 5]));
+        Carbon::setTestNow(Carbon::parse('2026-12-20 10:00', 'America/Sao_Paulo'));
+
+        $html = $this->actingAs($this->personal)->get(route('personal.students.show', $this->student))->assertOk()->getContent();
+        $card = substr($html, strpos($html, 'Dieta de hoje (domingo)'), 600);
+        $this->assertStringContainsString('Fim de semana', $card);
+        $this->assertStringContainsString('Sáb, Dom', $card);
+        $this->assertStringContainsString('Seg, Ter, Qua, Qui, Sex', $html); // aba Dietas
+    }
+
     public function test_aviso_quando_duas_dietas_ativas_usam_o_mesmo_dia(): void
     {
         $this->actingAs($this->personal)->post(route('diets.store'), $this->payload('Dieta A', [1, 3, 5]));

@@ -74,11 +74,11 @@
 @php
     $planFields = ['plan_id', 'plan_price', 'plan_start', 'plan_paid', 'plan_method', 'plan_next_due', 'plan_reason'];
     $saleFieldsTab = ['sale_plan_id', 'sale_price', 'sale_start', 'sale_paid', 'sale_method', 'sale_reason'];
-    $initialTab = $errors->hasAny($planFields) ? 'plan' : ($errors->hasAny($saleFieldsTab) ? 'sales' : ($errors->hasAny(['doc_file', 'doc_kind', 'doc_title', 'doc_date', 'doc_notes']) ? 'documents' : ($errors->hasAny(['ph_photos', 'ph_photos.*', 'ph_date', 'ph_weight', 'ph_note']) ? 'photos' : (['evolucao' => 'evolution', 'plano' => 'plan', 'comparativo' => 'comparison', 'treinos' => 'workouts', 'vendas' => 'sales', 'financeiro' => 'finance', 'exames' => 'documents', 'fotos' => 'photos'][request('aba')] ?? 'overview'))));
+    $initialTab = $errors->hasAny($planFields) ? 'plan' : ($errors->hasAny($saleFieldsTab) ? 'sales' : ($errors->hasAny(['doc_file', 'doc_kind', 'doc_title', 'doc_date', 'doc_notes']) ? 'documents' : ($errors->hasAny(['ph_photos', 'ph_photos.*', 'ph_date', 'ph_weight', 'ph_note']) ? 'photos' : (['dietas' => 'diets', 'avaliacoes' => 'measurements', 'evolucao' => 'evolution', 'plano' => 'plan', 'comparativo' => 'comparison', 'treinos' => 'workouts', 'vendas' => 'sales', 'financeiro' => 'finance', 'exames' => 'documents', 'fotos' => 'photos'][request('aba')] ?? 'overview'))));
     $photosNew = \App\Models\PhotoCheckin::where('student_id', $student->id)->where('personal_id', auth()->id())->where('sent_by', 'aluno')->whereNull('seen_at')->count();
 @endphp
 <div class="stu-lt" x-data="{ activeTab: @js($initialTab), showResetPassword: false, showDelete: @js($errors->has('confirm')), deleteText: '' }"
-     x-init="$watch('activeTab', v => { const u = new URL(location.href); const m = { evolution: 'evolucao', plan: 'plano', comparison: 'comparativo', workouts: 'treinos', sales: 'vendas', finance: 'financeiro', documents: 'exames', photos: 'fotos' }; if (m[v]) u.searchParams.set('aba', m[v]); else { u.searchParams.delete('aba'); u.searchParams.delete('de'); u.searchParams.delete('ate'); } history.replaceState(null, '', u); })">
+     x-init="$watch('activeTab', v => { const u = new URL(location.href); const m = { diets: 'dietas', measurements: 'avaliacoes', evolution: 'evolucao', plan: 'plano', comparison: 'comparativo', workouts: 'treinos', sales: 'vendas', finance: 'financeiro', documents: 'exames', photos: 'fotos' }; if (m[v]) u.searchParams.set('aba', m[v]); else { u.searchParams.delete('aba'); u.searchParams.delete('de'); u.searchParams.delete('ate'); } history.replaceState(null, '', u); })">
     
     <!-- Cabeçalho do Perfil -->
     <div class="bg-gray-800/50 backdrop-blur-md border border-gray-700 rounded-2xl shadow-xl mb-8 relative z-50">
@@ -531,7 +531,7 @@
                                 <div class="px-4 py-4 flex justify-between items-center">
                                     <div>
                                         <p class="text-sm font-medium text-green-400">{{ $diet->name }}</p>
-                                        <p class="text-xs text-gray-400">{{ $diet->goal }}</p>
+                                        <p class="text-xs text-gray-400">{{ $diet->goal }}@if($diet->hasDays())<span style="color:#6d28d9;font-weight:600;">{{ $diet->goal ? ' · ' : '' }}{{ $diet->daysLabel() }}</span>@endif</p>
                                     </div>
                                     <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full {{ $diet->is_active ? 'bg-green-600/20 text-green-400' : 'bg-gray-600/20 text-gray-400' }}">
                                         {{ $diet->is_active ? 'Ativo' : 'Inativo' }}
