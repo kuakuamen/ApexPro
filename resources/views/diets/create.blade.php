@@ -90,11 +90,17 @@
     .df-icon { width: 32px; height: 32px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; color: #8a8aa0; }
     .df-icon:hover { background: #f3f3f8; color: #e11d48; }
     .df-icon svg { width: 17px; height: 17px; }
-    .df-icon.plain:hover { color: #7c3aed; }
-    .df-icon:disabled { opacity: .3; pointer-events: none; }
-    .df-grip { cursor: grab; color: #a1a1b5; }
-    .df-grip:hover { background: #f3f3f8; color: #7c3aed; }
-    .df-grip:active { cursor: grabbing; }
+    .df-meal { display: flex; }
+    .df-meal-body { flex: 1; min-width: 0; }
+    .df-mbar { width: 42px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; color: #fff; background: linear-gradient(180deg, #22d3ee, #6366f1 55%, #a855f7); cursor: grab; }
+    .df-mbar:active { cursor: grabbing; }
+    .df-mbar button { width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #fff; cursor: pointer; }
+    .df-mbar button:hover:not(:disabled) { background: rgba(255, 255, 255, .2); }
+    .df-mbar button:disabled { opacity: .35; cursor: default; }
+    .df-dup { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid #e4e0fb; background: #f7f5ff; color: #6d28d9; font-size: 13px; font-weight: 700; }
+    .df-dup:hover { background: #ede9fe; border-color: #c4b5fd; }
+    .df-dup svg { width: 15px; height: 15px; }
+    .df-mbar-num { font-size: 15px; font-weight: 800; }
     .df-meal-tools { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
     .df-meal.dragging { opacity: .45; }
     .df-meal.drop-before { box-shadow: 0 -4px 0 #8b5cf6, 0 6px 20px rgba(17, 17, 34, .04); }
@@ -457,12 +463,18 @@
                      @dragover.prevent="if (dragFrom !== null) dragOver = mealIndex"
                      @drop.prevent="dropMeal(mealIndex)"
                      @dragend="dragFrom = null; dragOver = null; dragArm = null">
-                <div class="df-meal-head">
-                    <button type="button" class="df-icon df-grip" x-show="meals.length > 1" title="Arraste para mudar a ordem"
-                            @mousedown="dragArm = meal.id" @mouseup="dragArm = null">
-                        <svg fill="currentColor" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>
+                {{-- Barra da esquerda, no estilo do editor de treino: subir, número, duplicar, descer. Segurar a barra e arrastar também muda a ordem (no computador). --}}
+                <div class="df-mbar" title="Segure e arraste para mudar a ordem" @mousedown="dragArm = meal.id" @mouseup.window="dragArm = null">
+                    <button type="button" @click="moveMeal(mealIndex, mealIndex - 1)" :disabled="mealIndex === 0" title="Subir refeição">
+                        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" d="M12 19V5m-6 6l6-6 6 6"/></svg>
                     </button>
-                    <span class="df-num" x-text="mealIndex + 1"></span>
+                    <span class="df-mbar-num" x-text="mealIndex + 1"></span>
+                    <button type="button" @click="moveMeal(mealIndex, mealIndex + 1)" :disabled="mealIndex === meals.length - 1" title="Descer refeição">
+                        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" d="M12 5v14m6-6l-6 6-6-6"/></svg>
+                    </button>
+                </div>
+                <div class="df-meal-body">
+                <div class="df-meal-head">
                     <input type="text" class="df-meal-name" :name="'meals[' + mealIndex + '][name]'" x-model="meal.name" placeholder="Nome da refeição (ex.: Café da manhã)" required maxlength="120">
                     <input type="time" class="df-time" :name="'meals[' + mealIndex + '][time]'" x-model="meal.time">
                     <div class="df-totals">
@@ -472,14 +484,9 @@
                         <span class="t-g" x-text="'G ' + fmt1(mealTotals(meal).f) + 'g'"></span>
                     </div>
                     <div class="df-meal-tools">
-                        <button type="button" class="df-icon plain" @click="moveMeal(mealIndex, mealIndex - 1)" x-show="meals.length > 1" :disabled="mealIndex === 0" title="Subir refeição">
-                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 15l7-7 7 7"/></svg>
-                        </button>
-                        <button type="button" class="df-icon plain" @click="moveMeal(mealIndex, mealIndex + 1)" x-show="meals.length > 1" :disabled="mealIndex === meals.length - 1" title="Descer refeição">
-                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 9l-7 7-7-7"/></svg>
-                        </button>
-                        <button type="button" class="df-icon plain" @click="duplicateMeal(mealIndex)" title="Duplicar refeição">
-                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                        <button type="button" class="df-dup" @click="duplicateMeal(mealIndex)" title="Duplicar refeição (cria uma cópia logo abaixo)">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                            Duplicar
                         </button>
                         <button type="button" class="df-icon" @click="removeMeal(mealIndex)" x-show="meals.length > 1" title="Remover refeição">
                             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
@@ -527,6 +534,7 @@
                         </div>
                     </template>
                     <button type="button" class="df-add" @click="addFood(mealIndex)">+ Adicionar alimento</button>
+                </div>
                 </div>
             </section>
         </template>
