@@ -15,6 +15,8 @@
     .brand span { color: #c084fc; }
     .eyebrow { margin-top: 10px; font-size: 8.5px; font-weight: bold; letter-spacing: 1.2px; text-transform: uppercase; color: #a78bfa; }
     .hero h1 { margin: 3px 0 3px; font-size: 20px; line-height: 1.2; color: #fff; }
+    .notes { margin: 12px 0 4px; padding: 10px 12px; border: 1px solid #e4e4ec; border-left: 4px solid #6366f1; border-radius: 8px; background: #f8f8fc; font-size: 10.5px; line-height: 1.5; color: #33334a; }
+    .notes-t { font-size: 9px; font-weight: bold; letter-spacing: .06em; text-transform: uppercase; color: #6366f1; margin-bottom: 3px; }
     .hero .goal { color: #a5f3fc; font-size: 10.5px; }
     .hero .meta { text-align: right; font-size: 9.5px; color: #a5a7c4; line-height: 1.7; }
     .hero .meta b { color: #fff; }
@@ -126,6 +128,10 @@
     </table>
     <table class="bar"><tr><td style="background:#22d3ee;"></td><td style="background:#6366f1;"></td><td style="background:#a855f7;"></td></tr></table>
 </div>
+
+@if(filled($workout->notes))
+    <div class="notes"><div class="notes-t">Observações gerais</div>{!! nl2br(e($workout->notes)) !!}</div>
+@endif
 
 <table class="kpis">
     <tr>

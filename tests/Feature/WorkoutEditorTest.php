@@ -66,7 +66,7 @@ class WorkoutEditorTest extends TestCase
                 ]],
                 ['name' => 'Superiores', 'exercises' => [$this->ex('Remada baixa')]],
             ],
-        ])->assertRedirect(route('workouts.index'));
+        ])->assertRedirectContains('/editar');
 
         $plan = WorkoutPlan::where('student_id', $s->id)->firstOrFail();
         $this->assertSame(['Posterior e glúteo', 'Superiores'], $plan->days()->orderBy('order')->pluck('name')->all());
@@ -136,10 +136,29 @@ class WorkoutEditorTest extends TestCase
             "days" => [["name" => "Treino A", "exercises" => [
                 $this->ex("Exercicio antigo sem equivalente xyz", ["custom_exercise" => 0, "video_url" => $gif]),
             ]]],
-        ])->assertSessionHasNoErrors()->assertRedirect(route("workouts.index"));
+        ])->assertSessionHasNoErrors()->assertRedirectContains('/editar');
 
         $ex = Exercise::firstOrFail();
         $this->assertSame("Exercicio antigo sem equivalente xyz", $ex->name);
         $this->assertSame($gif, $ex->video_url);
+    }
+
+    public function test_observacoes_gerais_salvam_e_aparecem_para_o_aluno(): void
+    {
+        [$p, $s] = $this->personalWithStudent();
+        $days = [['name' => 'Treino A', 'exercises' => [$this->ex('Supino reto')]]];
+        $this->actingAs($p)->post(route('workouts.store'), [
+            'student_id' => $s->id, 'name' => 'Treino', 'notes' => "  Aquecer 10 min antes.\nBeba água.  ", 'days' => $days,
+        ])->assertSessionHasNoErrors();
+        $plan = WorkoutPlan::firstOrFail();
+        $this->assertSame("Aquecer 10 min antes.\nBeba água.", $plan->notes);
+
+        $this->actingAs($p)->get(route('workouts.show', $plan))->assertOk()->assertSee('Observações gerais')->assertSee('Aquecer 10 min antes.');
+        $this->actingAs($p)->get(route('workouts.edit', $plan))->assertOk()->assertSee('Aquecer 10 min antes.');
+
+        // Apagar o texto deixa o treino sem observação (e o bloco some).
+        $this->actingAs($p)->put(route('workouts.update', $plan), ['name' => 'Treino', 'notes' => '   ', 'days' => $days])->assertSessionHasNoErrors();
+        $this->assertNull($plan->fresh()->notes);
+        $this->actingAs($p)->get(route('workouts.show', $plan))->assertOk()->assertDontSee('Observações gerais');
     }
 }

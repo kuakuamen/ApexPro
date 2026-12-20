@@ -298,6 +298,10 @@
                     <label class="apx-label">Objetivo principal</label>
                     <input type="text" name="goal" value="{{ old('goal', $isEdit ? $workout->goal : '') }}" class="apx-input" placeholder="Ex.: Ganho de massa muscular" maxlength="255">
                 </div>
+                <div class="wk-span2">
+                    <label class="apx-label" for="wk-notes">Observações gerais <span style="font-weight:500;color:#8a8aa0;">(o aluno vê no treino dele)</span></label>
+                    <textarea id="wk-notes" name="notes" rows="3" class="apx-input" style="resize:vertical;min-height:84px;line-height:1.5;" maxlength="3000" placeholder="Orientações gerais para o aluno: aquecimento, cadência, descanso, cuidados...">{{ old('notes', $isEdit ? $workout->notes : '') }}</textarea>
+                </div>
             </div>
             @unless($isEdit)
                 <template x-if="aluno && ativos[aluno] && ativos[aluno].length">
@@ -803,6 +807,8 @@ function workoutEditor(data) {
             const goalIn = document.querySelector('#wk-form input[name=goal]');
             if (nameIn && !nameIn.value.trim() && plan.name) nameIn.value = plan.name.replace(/\s+[–-]\s+[^–-]+$/, '');
             if (goalIn && !goalIn.value.trim() && plan.goal) goalIn.value = plan.goal;
+            const notesIn = document.querySelector('#wk-form textarea[name=notes]');
+            if (notesIn && !notesIn.value.trim() && plan.notes) notesIn.value = plan.notes;
             this.copiedFrom = (plan.name || '') + (plan.student ? ' (' + plan.student + ')' : '');
             this.mode = 'copia';
             this.copyOpen = false;

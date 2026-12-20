@@ -26,6 +26,8 @@
     .ws-avatar { width: 54px; height: 54px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; color: #fff; background: var(--apx-grad); box-shadow: 0 0 24px rgba(139, 92, 246, .45); }
     .ws-name { font-size: 26px; font-weight: 800; color: #fff; line-height: 1.15; }
     .ws-plan { margin-top: 4px; font-size: 14px; color: rgba(255, 255, 255, .7); }
+    .ws-notes { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .14); color: #e4e4ee; font-size: 13.5px; line-height: 1.55; white-space: pre-line; }
+    .ws-notes b { display: block; margin-bottom: 3px; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; color: #a5f3fc; white-space: normal; }
     .ws-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .ws-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #a5f3fc; background: rgba(34, 211, 238, .12); border: 1px solid rgba(34, 211, 238, .3); border-radius: 999px; padding: 4px 10px; }
     .ws-tag.v { color: #ddd6fe; background: rgba(139, 92, 246, .16); border-color: rgba(139, 92, 246, .35); }
@@ -110,6 +112,9 @@
             @endif
             <span class="ws-tag v">Criado em {{ $workout->created_at?->format('d/m/Y') }}</span>
         </div>
+        @if(filled($workout->notes))
+            <div class="ws-notes"><b>Observações gerais</b>{{ $workout->notes }}</div>
+        @endif
 
         @if((int) $workout->personal_id === (int) auth()->id())
             <div class="ws-actions">

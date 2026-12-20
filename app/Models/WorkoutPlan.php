@@ -13,6 +13,7 @@ class WorkoutPlan extends Model
         'personal_id',
         'name',
         'goal',
+        'notes',
         'start_date',
         'end_date',
         'is_active',

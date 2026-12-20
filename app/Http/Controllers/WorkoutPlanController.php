@@ -512,6 +512,7 @@ class WorkoutPlanController extends Controller
                     'personal_id' => Auth::id(),
                     'name' => $validated['name'],
                     'goal' => $validated['goal'] ?? null,
+                    'notes' => $this->cleanNotes($validated['notes'] ?? null),
                     'start_date' => now(),
                     'is_active' => true,
                 ]);
@@ -527,12 +528,21 @@ class WorkoutPlanController extends Controller
         return redirect()->route('workouts.edit', $plan)->with('success', 'Treino criado com sucesso! Você pode continuar ajustando.');
     }
 
+    /** Observações gerais: sem espaços sobrando; vazio vira null. */
+    private function cleanNotes(?string $notes): ?string
+    {
+        $notes = trim((string) $notes);
+
+        return $notes === '' ? null : $notes;
+    }
+
     /** Regras do editor de treino (sessões com exercícios, no estilo Next Fit). */
     private function workoutRules(): array
     {
         return [
             'name' => 'required|string|max:255',
             'goal' => 'nullable|string|max:255',
+            'notes' => 'nullable|string|max:3000',
             'days' => 'required|array|min:1',
             'days.*.name' => 'required|string|max:120',
             'days.*.exercises' => 'required|array|min:1',
@@ -631,6 +641,7 @@ class WorkoutPlanController extends Controller
                 'label' => $plan->name . ($plan->student ? ' · ' . $plan->student->name : ''),
                 'name' => $plan->name,
                 'goal' => (string) $plan->goal,
+                'notes' => (string) $plan->notes,
                 'student' => $plan->student->name ?? '',
                 'sessions' => $plan->days->sortBy('order')->values()->map(fn ($day) => [
                     'name' => $day->name,
@@ -684,6 +695,7 @@ class WorkoutPlanController extends Controller
                 $workout->update([
                     'name' => $validated['name'],
                     'goal' => $validated['goal'] ?? null,
+                    'notes' => $this->cleanNotes($validated['notes'] ?? null),
                 ]);
                 $workout->days()->delete(); // cascade apaga os exercícios
                 $this->saveSessions($workout, $validated['days']);

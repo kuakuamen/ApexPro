@@ -46,6 +46,7 @@ class LibraryTemplate extends Model
 
         return $item + [
             'days' => $days,
+            'notes' => $this->data['notes'] ?? null,
             'level' => 'Seu modelo',
             'frequency' => count($days) . ' ' . (count($days) === 1 ? 'dia' : 'dias') . ' de treino',
         ];

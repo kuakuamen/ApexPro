@@ -26,6 +26,14 @@
         </div>
     </div>
 
+    @if(filled($workout->notes))
+        {{-- Observações gerais do treino, escritas pelo profissional --}}
+        <div class="st-note" style="flex-direction:column;gap:4px;">
+            <div style="display:flex;align-items:center;gap:8px;font-weight:700;">{!! \App\Support\StIcon::svg('message', 'st-i') !!}Observações do seu profissional</div>
+            <div style="white-space:pre-line;font-weight:500;">{{ $workout->notes }}</div>
+        </div>
+    @endif
+
     @if($currentDay)
         <div class="st-card">
             <div class="st-row" style="justify-content:space-between;margin-bottom:10px;">

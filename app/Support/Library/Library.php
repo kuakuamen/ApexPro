@@ -91,7 +91,7 @@ class Library
             'name' => $name ?: self::withoutStudent($plan->name, $plan->student),
             'goal' => $plan->goal, 'description' => $description,
             'categories' => self::cleanCategories($categories, WorkoutLibrary::CATEGORIES),
-            'data' => ['days' => $days],
+            'data' => ['days' => $days] + (filled($plan->notes) ? ['notes' => $plan->notes] : []),
         ]);
     }
 
@@ -215,6 +215,7 @@ class Library
                 'personal_id' => $personal->id,
                 'name' => $name ?: $tpl['name'],
                 'goal' => $tpl['goal'] ?? null,
+                'notes' => $tpl['notes'] ?? null,
                 'start_date' => now(),
                 'is_active' => true,
             ]);
