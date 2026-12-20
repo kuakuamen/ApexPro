@@ -5,7 +5,7 @@
 @section('pitch')
     <span class="auth-eyebrow">Área do aluno</span>
     <h1>Seu treino, sua dieta e sua evolução <span>na palma da mão.</span></h1>
-    <p>Tudo o que seu personal preparou para você, num app simples de usar no celular.</p>
+    <p>Tudo o que seu profissional preparou para você, num app simples de usar no celular.</p>
 
     <ul class="auth-feats">
         <li>
@@ -27,11 +27,11 @@
     @include('auth._switch', ['active' => 'aluno'])
 
     <h2>Olá, aluno!</h2>
-    <p class="auth-sub">Entre com o e-mail e a senha que seu personal cadastrou para você.</p>
+    <p class="auth-sub">Entre com o e-mail e a senha que seu profissional cadastrou para você.</p>
 
     @include('auth._login_form')
 
     <div class="auth-note">
-        <b>Ainda não tem acesso?</b> Sua conta é criada pelo seu personal. Peça para ele te cadastrar no ApexPro.
+        <b>Ainda não tem acesso?</b> Sua conta é criada pelo seu profissional. Peça para ele te cadastrar no ApexPro.
     </div>
 @endsection

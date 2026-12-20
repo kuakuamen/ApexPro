@@ -11,5 +11,5 @@
     @include('auth._login_form')
 
     <div class="auth-sep">Ainda não usa o ApexPro?</div>
-    <a href="{{ route('register') }}" class="auth-btn auth-btn-ghost">Criar conta de personal</a>
+    <a href="{{ route('register') }}" class="auth-btn auth-btn-ghost">Criar conta de profissional</a>
 @endsection

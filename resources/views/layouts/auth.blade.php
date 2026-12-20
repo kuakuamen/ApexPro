@@ -98,7 +98,7 @@
         .auth-btn-ghost { background: #fff; color: var(--apx-ink); border: 1.5px solid var(--line); font-weight: 500; }
         .auth-btn-ghost:hover { border-color: #c9c9d8; background: #fafafd; }
 
-        /* Escolha "Sou personal / Sou aluno" no topo do login */
+        /* Escolha "Sou profissional / Sou aluno" no topo do login */
         .auth-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 26px; border-radius: 14px; background: #f1f1f6; }
         .auth-switch a { display: flex; align-items: center; justify-content: center; gap: 8px; height: 42px; border-radius: 11px; font-size: 14.5px; font-weight: 700; color: var(--muted); text-decoration: none; transition: background .15s, color .15s; }
         .auth-switch a svg { width: 17px; height: 17px; }

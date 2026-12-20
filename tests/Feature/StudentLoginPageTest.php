@@ -20,12 +20,12 @@ class StudentLoginPageTest extends TestCase
     public function test_login_pages_show_switch_and_student_texts(): void
     {
         $this->get(route('login'))->assertOk()
-            ->assertSee('Sou personal')->assertSee('Sou aluno')->assertSee(route('login.student'), false)
-            ->assertSee('Criar conta de personal');
+            ->assertSee('Sou profissional')->assertSee('Sou aluno')->assertSee(route('login.student'), false)
+            ->assertSee('Criar conta de profissional');
 
         $this->get(route('login.student'))->assertOk()
-            ->assertSee('Olá, aluno!')->assertSee('Sua conta é criada pelo seu personal')
-            ->assertDontSee('Criar conta de personal')->assertDontSee('Gestão para personal trainers');
+            ->assertSee('Olá, aluno!')->assertSee('Sua conta é criada pelo seu profissional')
+            ->assertDontSee('Criar conta de profissional')->assertDontSee('Gestão para personal trainers');
     }
 
     public function test_student_logs_in_and_logout_returns_to_student_page(): void
