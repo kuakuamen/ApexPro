@@ -32,7 +32,7 @@ class AiQuota
         $response = $next($request);
 
         if (in_array($response->getStatusCode(), [200, 201], true)) {
-            $this->quota->record($user, $kind, $request->is('api/*') ? 'whatsapp' : 'painel');
+            $this->quota->record($user, $kind, $request->is('api/*') && !$request->attributes->has('apex_web_personal') ? 'whatsapp' : 'painel');
         }
 
         return $response;

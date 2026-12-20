@@ -91,7 +91,13 @@ Route::middleware(['auth', 'role:personal', 'subscription'])->prefix('personal')
     Route::get('/dashboard', [PersonalController::class, 'dashboard'])->name('dashboard');
     Route::get('/perfil',    [PersonalController::class, 'showProfile'])->name('profile');
     Route::put('/perfil',    [PersonalController::class, 'updateProfile'])->name('profile.update');
-    Route::view('/meu-assessor', 'personal.assessor')->name('assessor');
+    Route::get('/meu-assessor', [\App\Http\Controllers\AssessorChatController::class, 'index'])->name('assessor');
+    // Conversa com o assessor dentro do painel (mesmas ações do assessor do WhatsApp)
+    Route::post('/meu-assessor/mensagem', [\App\Http\Controllers\AssessorChatController::class, 'send'])->name('assessor.send')->middleware('throttle:20,1');
+    Route::post('/meu-assessor/confirmar/{pending}', [\App\Http\Controllers\AssessorChatController::class, 'confirm'])->where('pending', '[a-z0-9]{12}')->name('assessor.confirm')->middleware('throttle:20,1');
+    Route::post('/meu-assessor/cancelar/{pending}', [\App\Http\Controllers\AssessorChatController::class, 'cancel'])->where('pending', '[a-z0-9]{12}')->name('assessor.cancel');
+    Route::post('/meu-assessor/nova-conversa', [\App\Http\Controllers\AssessorChatController::class, 'reset'])->name('assessor.reset');
+    Route::get('/meu-assessor/arquivo/{file}', [\App\Http\Controllers\AssessorChatController::class, 'file'])->where('file', '[a-z0-9]{16}')->name('assessor.file');
     
     // Alunos
     Route::get('/alunos', [PersonalController::class, 'studentsIndex'])->name('students.index');

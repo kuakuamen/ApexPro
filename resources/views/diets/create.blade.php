@@ -70,6 +70,9 @@
     .df-linkbtn:hover { border-color: #8b5cf6; }
     .df-linkbtn.is-off { color: #a0a0b4; border-color: #ececf3; cursor: not-allowed; }
     .df-linkbtn svg { width: 16px; height: 16px; }
+    .df-ai-notes { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; }
+    .df-ai-notes label { font-size: 13px; font-weight: 700; color: #0b0b12; }
+    .df-ai-notes label small { font-weight: 400; color: #8a8aa0; }
     .df-ai { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; border-radius: 16px; background: linear-gradient(135deg, rgba(34,211,238,.08), rgba(168,85,247,.10)); border: 1px solid #e9e5ff; }
     .df-ok { font-size: 13px; color: #059669; margin-top: 6px; }
     .df-bad { font-size: 13px; color: #e11d48; margin-top: 6px; }
@@ -452,6 +455,10 @@
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                     <span x-text="generatingAi ? 'Gerando...' : 'Gerar dieta com IA'"></span>
                 </button>
+                <div class="df-ai-notes">
+                    <label for="df-ai-notes">Recado para a IA <small>(opcional · o que você escrever aqui a IA segue)</small></label>
+                    <textarea id="df-ai-notes" x-model="aiNotes" rows="3" maxlength="2000" class="apx-input" placeholder="Ex.: 5 refeições, café da manhã rápido, sem whey, jantar leve, ela come fora no almoço de segunda a sexta..."></textarea>
+                </div>
             </div>
         @endif
 
@@ -671,6 +678,7 @@ function dietForm(initialMeals, initialState, generateAiUrl, csrfToken, canUseDi
         goalSelect: '',
         goalCustom: '',
         initialKcal: initialState?.initial_kcal || '',
+        aiNotes: '',
         anamnesis: thisNormalizeAnamnesis(initialState?.anamnesis || {}),
 
         meals: Array.isArray(initialMeals) && initialMeals.length
@@ -896,6 +904,7 @@ function dietForm(initialMeals, initialState, generateAiUrl, csrfToken, canUseDi
                         student_id: this.studentId,
                         goal: this.goal,
                         initial_kcal: this.initialKcal,
+                        notes: this.aiNotes,
                         anamnesis: this.anamnesis,
                     }),
                 });

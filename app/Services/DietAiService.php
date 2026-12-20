@@ -83,6 +83,7 @@ class DietAiService
         $height = $studentData['height'] ?? null;
         $bodyFat = $studentData['body_fat'] ?? null;
         $anamnesis = is_array($studentData['anamnesis'] ?? null) ? $studentData['anamnesis'] : [];
+        $personalNotes = trim((string) ($studentData['personal_notes'] ?? ''));
 
         $prompt = "Voce e um nutricionista esportivo e deve montar um plano alimentar inicial para um aluno.\n\n" .
             "DADOS DO ALUNO:\n" .
@@ -96,10 +97,16 @@ class DietAiService
             "- Kcal dia informada pelo personal: " . ($initialKcal ?: 'Nao informado') . "\n\n" .
             "ANAMNESE NUTRICIONAL:\n" .
             $this->formatAnamnesisForPrompt($anamnesis) . "\n\n" .
+            ($personalNotes !== ''
+                ? "RECADO DO PERSONAL (OBRIGATORIO, vale mais que as suas preferencias e que as regras abaixo):\n" .
+                  $personalNotes . "\n" .
+                  "Siga tudo o que o personal escreveu acima (numero de refeicoes, horarios, alimentos que quer ou nao quer, suplementos, rotina). " .
+                  "So nao siga se contrariar uma alergia, restricao ou condicao de saude da anamnese; nesse caso escolha o mais seguro e explique na observation do alimento.\n\n"
+                : '') .
             "REGRAS:\n" .
             "0. Considere obrigatoriamente o objetivo, restricoes, alergias, rotina de treino e comportamento alimentar.\n" .
             "1. Retorne somente JSON valido, sem markdown.\n" .
-            "2. Monte de 4 a 6 refeicoes.\n" .
+            "2. Monte de 4 a 6 refeicoes, a nao ser que o personal tenha pedido outro numero.\n" .
             "3. Em cada refeicao, inclua ao menos 2 alimentos.\n" .
             "4. Para CADA alimento informe calories (kcal, string numerica) e os macros em gramas: protein, carbs, fat (numeros). Use valores da Tabela TACO/IBGE para a quantidade indicada; confira que calories ~= 4*protein + 4*carbs + 9*fat.\n" .
             "5. Campo observation e obrigatorio em TODOS os alimentos, com orientacao objetiva (preparo/consumo/horario). Nao pode ser vazio, null, '-' nem 'opcional'.\n" .

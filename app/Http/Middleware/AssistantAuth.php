@@ -22,6 +22,13 @@ class AssistantAuth
 {
     public function handle(Request $request, Closure $next): Response
     {
+        // Assessor do painel (aba "Meu assessor"): a chamada nasce dentro do próprio Laravel, com o personal logado.
+        // Esse atributo só é colocado pelo servidor (App\Services\Assessor\AssessorApi), nunca vem do navegador.
+        $web = $request->attributes->get('apex_web_personal');
+        if ($web instanceof User) {
+            return $this->allowWebPersonal($request, $next, $web);
+        }
+
         $expected = (string) config('services.assistant.token');
         $given    = (string) $request->bearerToken();
 
@@ -56,6 +63,25 @@ class AssistantAuth
             ]);
         }
 
+        if (!$personal->hasActiveSubscription()) {
+            return $this->deny('subscription_inactive', 402, [
+                'message'   => 'Assinatura do Apex vencida ou suspensa.',
+                'renew_url' => route('subscription.renew'),
+            ]);
+        }
+
+        Auth::setUser($personal);
+        $request->attributes->set('assistant_personal', $personal);
+
+        return $next($request);
+    }
+
+    private function allowWebPersonal(Request $request, Closure $next, User $personal): Response
+    {
+        $personal = $personal->fresh();
+        if (!$personal || $personal->role !== 'personal' || !$personal->is_active) {
+            return $this->deny('inactive', 403, ['message' => 'Conta de personal inativa.', 'renew_url' => route('subscription.renew')]);
+        }
         if (!$personal->hasActiveSubscription()) {
             return $this->deny('subscription_inactive', 402, [
                 'message'   => 'Assinatura do Apex vencida ou suspensa.',

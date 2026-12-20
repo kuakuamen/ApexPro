@@ -932,6 +932,7 @@ class DietPlanController extends Controller
             'student_id' => 'required|exists:users,id',
             'goal' => 'nullable|string|max:255',
             'initial_kcal' => 'nullable|numeric|min:600|max:10000',
+            'notes' => 'nullable|string|max:2000',
         ], $this->anamnesisRules()));
 
         $studentId = (int) $validated['student_id'];
@@ -974,6 +975,7 @@ class DietPlanController extends Controller
             'height' => $latestMeasurement?->height,
             'body_fat' => $latestMeasurement?->body_fat,
             'anamnesis' => $this->hasMeaningfulAnamnesis($anamnesis) ? $anamnesis : null,
+            'personal_notes' => trim((string) ($validated['notes'] ?? '')),
         ];
 
         if ($this->hasMeaningfulAnamnesis($anamnesis)) {

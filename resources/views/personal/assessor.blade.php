@@ -60,7 +60,7 @@
     .ma-area-ico svg { width: 18px; height: 18px; }
     .ma-area-name { font-size: 15px; font-weight: 700; color: #0b0b12; }
     .ma-area-desc { font-size: 13px; color: #6b6b80; line-height: 1.5; }
-    .ma-msg { align-self: flex-start; max-width: 100%; font-size: 13px; color: #1f2d24; background: #dcf8c6; border-radius: 12px 12px 12px 4px; padding: 7px 11px; box-shadow: 0 1px 1px rgba(0, 0, 0, .06); }
+    .ma-msg { cursor: pointer; border: 0; text-align: left; font-family: inherit; align-self: flex-start; max-width: 100%; font-size: 13px; color: #1f2d24; background: #dcf8c6; border-radius: 12px 12px 12px 4px; padding: 7px 11px; box-shadow: 0 1px 1px rgba(0, 0, 0, .06); }
     .ma-notes { display: grid; gap: 10px; padding: 18px 20px; border-radius: 16px; background: linear-gradient(135deg, rgba(34,211,238,.07), rgba(168,85,247,.07)); border: 1px solid #e9e5ff; }
     .ma-notes p { font-size: 13.5px; color: #33334a; line-height: 1.55; }
     .ma-notes b { color: #0b0b12; }
@@ -70,8 +70,10 @@
     <div>
         <span class="apx-eyebrow">Assessor Apex</span>
         <h1 class="ma-title">Meu assessor</h1>
-        <p class="ma-sub">Seu assistente no WhatsApp: faz pelo celular o que você faria aqui no painel.</p>
+        <p class="ma-sub">Converse com ele aqui no painel, escrevendo ou falando, ou pelo WhatsApp. É o mesmo assessor.</p>
     </div>
+
+    @include('personal.partials.assessor-chat', ['transcript' => $assessorTranscript ?? [], 'pending' => $assessorPending ?? [], 'ai' => $ai])
 
     <div class="ma-hero">
         <div>
@@ -80,7 +82,7 @@
                     <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.8 14.02c-.24.69-1.42 1.32-1.96 1.37-.5.05-1.13.07-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.94-4.36-.14-.19-1.18-1.57-1.18-3s.75-2.13 1.02-2.42c.26-.29.57-.36.76-.36h.55c.18 0 .42-.07.65.5.24.57.81 1.98.88 2.12.07.14.12.31.02.5-.09.19-.14.31-.28.48-.14.17-.3.37-.43.5-.14.14-.29.29-.12.57.17.29.74 1.22 1.59 1.98 1.09.97 2.01 1.27 2.3 1.41.29.14.45.12.62-.07.17-.19.71-.83.9-1.12.19-.29.38-.24.64-.14.26.09 1.67.79 1.96.93.29.14.48.21.55.33.07.12.07.69-.17 1.38z"/></svg>
                 </span>
                 <div>
-                    <p class="ma-h">Faça tudo pelo WhatsApp</p>
+                    <p class="ma-h">Também pelo WhatsApp</p>
                     <p class="ma-sub" style="margin-top:2px;">Restam <b style="color:#0b0b12;">{{ $ai['remaining'] }}</b> análises de IA hoje (painel e WhatsApp juntos).</p>
                 </div>
             </div>
@@ -101,7 +103,7 @@
     </div>
 
     <div style="display:flex;flex-direction:column;gap:12px;">
-        <p class="ma-h2">Como começar</p>
+        <p class="ma-h2">Como começar no WhatsApp</p>
         <div class="ma-steps">
             <div class="ma-step"><i>1</i><div><b>Toque em "Chame seu assessor"</b><span>Abre o WhatsApp com a conversa pronta. Salve o contato para achar fácil.</span></div></div>
             <div class="ma-step"><i>2</i><div><b>Mande um "oi"</b><span>Ele reconhece você pelo celular do seu cadastro e já mostra os avisos do dia.</span></div></div>
@@ -120,7 +122,7 @@
                     </div>
                     <p class="ma-area-desc">{{ $desc }}</p>
                     @foreach($msgs as $msg)
-                        <span class="ma-msg">{{ $msg }}</span>
+                        <button type="button" class="ma-msg" data-ac-example="{{ $msg }}" title="Usar no chat">{{ $msg }}</button>
                     @endforeach
                 </div>
             @endforeach
@@ -129,7 +131,7 @@
 
     <div class="ma-notes">
         <p class="ma-h2" style="margin-bottom:2px;">Bom saber</p>
-        <p>✅ <b>Ele confirma antes de gravar.</b> Cadastro, medidas, baixa de pagamento e exclusões só acontecem depois do seu "sim".</p>
+        <p>✅ <b>Ele confirma antes de gravar.</b> Cadastro, medidas, baixa de pagamento e exclusões só acontecem depois do seu "sim" ou do botão Confirmar.</p>
         <p>📝 <b>Treino e dieta da IA chegam como rascunho.</b> Você pede ajustes e só depois aprova.</p>
         <p>⚡ <b>O limite de IA é o mesmo do painel</b> ({{ $ai['daily_limit'] }} por dia e {{ $ai['weekly_limit'] }} por semana). Cadastros, medidas e financeiro não contam.</p>
         <p>🔒 <b>Ele só fala com você.</b> Não manda mensagem para os seus alunos.</p>
