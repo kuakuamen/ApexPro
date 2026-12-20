@@ -180,6 +180,12 @@ class DietPlanController extends Controller
         }
 
         $formatted = number_format((float) $value, $decimals, '.', '');
+        // Só tira zeros depois da vírgula (80.50 -> 80.5). Sem casas decimais não mexe:
+        // antes 1500 virava "15" e 10 refeições viravam "1".
+        if ($decimals <= 0 || !str_contains($formatted, '.')) {
+            return $formatted;
+        }
+
         return rtrim(rtrim($formatted, '0'), '.');
     }
 
