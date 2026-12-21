@@ -7,6 +7,7 @@ use App\Models\FinancialPlan;
 use App\Models\StudentPlan;
 use App\Models\Payment;
 use App\Models\User;
+use App\Support\StudentStatus;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -88,17 +89,17 @@ class FinancialController extends Controller
         $aReceber    = (float) (clone $aReceberQuery)->sum('amount');
         $qtdAReceber = (clone $aReceberQuery)->count();
 
-        // Em atraso: tudo que venceu e não foi pago, de qualquer mês
-        $overdueQuery = Payment::where('personal_id', $personalId)
-            ->where(fn ($q) => $q->where('status', 'overdue')
-                ->orWhere(fn ($q2) => $q2->where('status', 'pending')->whereDate('due_date', '<', $today)));
+        // Em atraso: venceu e não foi pago (no 5º dia sai da lista e o aluno vai para Inativos)
+        $overdueQuery = Payment::where('personal_id', $personalId)->recentlyLate();
         $emAtraso       = (float) (clone $overdueQuery)->sum('amount');
         $alunosAtraso   = (clone $overdueQuery)->distinct()->count('student_id');
         $atrasados      = (clone $overdueQuery)->with('student')->orderBy('due_date')->limit(6)->get();
 
-        $alunosAtivos     = StudentPlan::where('personal_id', $personalId)->where('status', 'active')->count();
-        $alunosBloqueados = StudentPlan::where('personal_id', $personalId)->blockedNotInactive()->count();
-        $alunosInativos   = StudentPlan::where('personal_id', $personalId)->inactiveByPayment()->count();
+        // Mesmos números de Meus alunos
+        $situacao = StudentStatus::forPersonal($this->personal())->countBy('status');
+        $alunosAtivos     = $situacao->get(StudentStatus::ACTIVE, 0);
+        $alunosBloqueados = $situacao->get(StudentStatus::BLOCKED, 0);
+        $alunosInativos   = $situacao->get(StudentStatus::INACTIVE, 0);
 
         // Receita dos 12 meses que terminam no mês escolhido
         $receitaMensal = [];
@@ -156,16 +157,21 @@ class FinancialController extends Controller
     public function plans()
     {
         $plans = FinancialPlan::where('personal_id', Auth::id())
-            ->withCount([
-                'studentPlans',
-                'studentPlans as active_count' => fn ($q) => $q->where('status', 'active'),
-                'studentPlans as blocked_count' => fn ($q) => $q->blockedNotInactive(),
-                'studentPlans as inactive_count' => fn ($q) => $q->inactiveByPayment(),
-            ])
-            ->with(['studentPlans' => fn ($q) => $q->where('status', 'active')->with('student:id,name,profile_photo_path')->latest('id')->limit(200)])
+            ->withCount('studentPlans')
+            ->with(['studentPlans' => fn ($q) => $q->with('student:id,name,profile_photo_path')->latest('id')])
             ->orderByDesc('active')
             ->orderBy('price')
             ->get();
+
+        // Situação de cada aluno pela mesma regra de Meus alunos (aluno desativado conta como inativo, não bloqueado)
+        $statuses = StudentStatus::forPersonal($this->personal());
+        foreach ($plans as $plan) {
+            $by = $plan->studentPlans->unique('student_id')->groupBy(fn ($sp) => $statuses[$sp->student_id]['status'] ?? 'fora');
+            $plan->active_count = $by->get(StudentStatus::ACTIVE, collect())->count();
+            $plan->blocked_count = $by->get(StudentStatus::BLOCKED, collect())->count();
+            $plan->inactive_count = $by->get(StudentStatus::INACTIVE, collect())->count();
+            $plan->active_students = $by->get(StudentStatus::ACTIVE, collect())->pluck('student')->filter()->values();
+        }
 
         return view('personal.financial.plans.index', compact('plans'));
     }
@@ -393,8 +399,7 @@ class FinancialController extends Controller
         $pid   = Auth::id();
         $today = now()->startOfDay();
         $base  = fn () => Payment::with('student:id,name,phone,profile_photo_path', 'studentPlan.financialPlan')->where('personal_id', $pid);
-        $overdueQ = fn ($q) => $q->where(fn ($w) => $w->where('status', 'overdue')
-            ->orWhere(fn ($w2) => $w2->where('status', 'pending')->whereDate('due_date', '<', $today)));
+        $overdueQ = fn ($q) => $q->recentlyLate(); // no 5º dia sai daqui e o aluno vai para Inativos
         $upcomingQ = fn ($q) => $q->where('status', 'pending')->whereDate('due_date', '>=', $today);
 
         // Números do topo (sem busca: sempre o total real)
@@ -430,7 +435,8 @@ class FinancialController extends Controller
 
         $query = $base();
         match ($tab) {
-            'overdue'  => $overdueQ($query)->orderBy('due_date'),
+            // Buscando pelo nome, acha também as antigas que já saíram da lista (para dar baixa se o aluno voltar)
+            'overdue'  => ($request->filled('search') ? $query->late() : $overdueQ($query))->orderBy('due_date'),
             'upcoming' => $upcomingQ($query)->orderBy('due_date'),
             'paid'     => $query->where('status', 'paid')
                 ->when($mesDate, fn ($q) => $q->whereBetween('paid_at', [$mesDate, $mesDate->copy()->endOfMonth()]))

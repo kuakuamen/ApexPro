@@ -44,9 +44,9 @@ class BillingReminderController extends Controller
         }
 
         return back()->with('success', match (true) {
-            $never => 'Pronto: o treino dos alunos não será mais travado.',
-            $user->block_after_days === 0 => 'Pronto: o treino trava no dia seguinte ao vencimento, se o aluno não pagar.',
-            default => 'Pronto: o treino trava depois de ' . $user->block_after_days . ($user->block_after_days === 1 ? ' dia' : ' dias') . ' de tolerância.',
+            $never => 'Pronto: o treino e a dieta dos alunos não serão mais travados.',
+            $user->block_after_days === 0 => 'Pronto: o treino e a dieta travam no dia seguinte ao vencimento, se o aluno não pagar.',
+            default => 'Pronto: o treino e a dieta travam depois de ' . $user->block_after_days . ($user->block_after_days === 1 ? ' dia' : ' dias') . ' de tolerância.',
         });
     }
 

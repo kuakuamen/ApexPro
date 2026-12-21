@@ -35,6 +35,12 @@ class StudentStatus
         return $students->mapWithKeys(fn (User $s) => [$s->id => self::resolve($s, $plans->get($s->id, collect()))]);
     }
 
+    /** Situação de todos os alunos do personal: a mesma conta de Meus alunos, tela inicial, Financeiro e Planos. */
+    public static function forPersonal(User $personal): Collection
+    {
+        return self::forStudents($personal, $personal->students()->get());
+    }
+
     public static function resolve(User $student, Collection $plans): array
     {
         $today = Carbon::today();

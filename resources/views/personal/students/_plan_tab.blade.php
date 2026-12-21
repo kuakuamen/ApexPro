@@ -41,7 +41,7 @@
                 @csrf @method('PATCH')
                 <div style="flex:1;min-width:0;">
                     <div class="ptab-h" style="font-size:15px;">🔒 Nunca travar este aluno</div>
-                    <div class="ptab-sub" style="margin:2px 0 0;">{{ $currentPlan->never_block ? 'Ligado: o treino deste aluno nunca trava, mesmo com a mensalidade atrasada.' : 'Desligado: segue a regra do Financeiro (treino trava se não pagar).' }}</div>
+                    <div class="ptab-sub" style="margin:2px 0 0;">{{ $currentPlan->never_block ? 'Ligado: o treino e a dieta deste aluno nunca travam, mesmo com a mensalidade atrasada.' : 'Desligado: segue a regra do Financeiro (treino e dieta travam se não pagar).' }}</div>
                 </div>
                 <button type="submit" style="flex-shrink:0;padding:10px 16px;border-radius:12px;font-size:13.5px;font-weight:800;border:1px solid #ececf3;background:{{ $currentPlan->never_block ? '#fff' : '#f5f3ff' }};color:#5b21b6;">{{ $currentPlan->never_block ? 'Desligar' : 'Ligar' }}</button>
             </form>

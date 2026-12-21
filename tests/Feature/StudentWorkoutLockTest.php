@@ -70,8 +70,30 @@ class StudentWorkoutLockTest extends TestCase
             ->assertSee('Seu treino está esperando por você')
             ->assertSee('em breve seu treino será liberado por Eduardo');
         $this->actingAs($s)->get(route('workouts.index'))->assertRedirect(route('student.locked'));
-        $this->actingAs($s)->get(route('student.locked'))->assertOk()->assertSee('Treino travado');
+        $this->actingAs($s)->get(route('student.locked'))->assertOk()->assertSee('Treino e dieta travados');
         $this->actingAs($s)->get(route('student.profile'))->assertOk();
+    }
+
+    public function test_dieta_trava_junto_com_o_treino_e_libera_com_a_baixa(): void
+    {
+        [$p, $s, $sp] = $this->scenario('2026-12-14'); // vence hoje: tudo liberado
+        $diet = \App\Models\DietPlan::forceCreate(['student_id' => $s->id, 'nutritionist_id' => $p->id, 'name' => 'Dieta Verao', 'is_active' => true]);
+        $this->actingAs($s)->get(route('diets.index'))->assertOk();
+        $this->actingAs($s)->get(route('student.dashboard'))->assertOk()->assertSee('Dieta Verao');
+
+        // dia seguinte bloqueia; no 5º dia (inativo) continua travado
+        foreach (['2026-12-15', '2026-12-19'] as $dia) {
+            Carbon::setTestNow($dia . ' 10:00:00');
+            $this->actingAs($s)->get(route('diets.index'))->assertRedirect(route('student.locked'));
+            $this->actingAs($s)->get(route('diets.show', $diet))->assertRedirect(route('student.locked'));
+            $this->actingAs($s)->get(route('diets.pdf', $diet))->assertRedirect(route('student.locked'));
+            $this->actingAs($s)->post(route('student.diet.checkin'), ['answer' => 'tudo'])->assertRedirect(route('student.locked'));
+            $this->actingAs($s)->get(route('student.dashboard'))->assertOk()->assertDontSee('Dieta Verao')->assertDontSee('Como foi sua dieta hoje?');
+        }
+        $this->actingAs($p)->get(route('diets.show', $diet))->assertOk(); // o personal continua vendo
+
+        $sp->update(['status' => 'active', 'due_date' => '2027-01-14']);
+        $this->actingAs($s->fresh())->get(route('diets.index'))->assertOk();
     }
 
     public function test_regra_padrao_trava_no_dia_seguinte(): void

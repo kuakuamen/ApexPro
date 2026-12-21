@@ -49,8 +49,28 @@ class FinancialPlansTest extends TestCase
         $this->actingAs($p)->get(route('personal.financial.plans'))->assertOk()
             ->assertSee('Seus planos')
             ->assertSee('Consultoria Pro')->assertSee('R$ 899,90', false)->assertSee('por mês')
-            ->assertSee('1 aluno em dia')->assertSee('1 bloqueado por falta de pagamento')
+            ->assertSee('1 aluno ativo')->assertSee('1 bloqueado')
             ->assertSee('Desativados · 1', false)->assertSee('Plano Velho')->assertSee('Reativar');
+    }
+
+    public function test_planos_resumo_e_meus_alunos_contam_igual(): void
+    {
+        $p = $this->personal();
+        $pro = FinancialPlan::create(['personal_id' => $p->id, 'name' => 'Consultoria Pro', 'price' => 199.9, 'periodicity' => 'monthly', 'active' => true]);
+        $this->link($p, $pro, 'Ativa', 'active');
+        $this->link($p, $pro, 'Desativada', 'suspended');   // suspensa e desativada pelo personal: inativa, não bloqueada
+        User::where('name', 'Desativada')->update(['is_active' => false]);
+        $this->link($p, $pro, 'Venceu', 'suspended');
+        StudentPlan::where('student_id', User::where('name', 'Venceu')->value('id'))->update(['due_date' => today()->subDays(4)]);
+        $this->link($p, $pro, 'Sumiu', 'suspended');
+        StudentPlan::where('student_id', User::where('name', 'Sumiu')->value('id'))->update(['due_date' => today()->subDays(5)]);
+
+        $alunos = $this->actingAs($p)->get(route('personal.students.index'))->assertOk()->viewData('counts');
+        $this->assertSame(['ativo' => 1, 'bloqueado' => 1, 'inativo' => 2], $alunos);
+        $card = $this->get(route('personal.financial.plans'))->assertOk()->assertSee('1 bloqueado · 2 inativos')->viewData('plans')->first();
+        $this->assertSame(array_values($alunos), [$card->active_count, $card->blocked_count, $card->inactive_count]);
+        $fin = $this->get(route('personal.financial.dashboard'))->assertOk();
+        $this->assertSame(array_values($alunos), [$fin->viewData('alunosAtivos'), $fin->viewData('alunosBloqueados'), $fin->viewData('alunosInativos')]);
     }
 
     public function test_sem_planos_mostra_modelos_e_modelo_preenche_formulario(): void

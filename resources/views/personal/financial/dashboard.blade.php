@@ -154,12 +154,12 @@
             <svg class="go" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg>
             <div class="l"><i style="background:#f43f5e"></i>Em atraso</div>
             <div class="v">{{ $brl($emAtraso) }}</div>
-            <div class="s">{{ $alunosAtraso ? $alunosAtraso . ' ' . ($alunosAtraso === 1 ? 'aluno devendo' : 'alunos devendo') : 'Ninguém devendo' }}</div>
+            <div class="s">{{ $alunosAtraso ? $alunosAtraso . ' ' . ($alunosAtraso === 1 ? 'aluno devendo' : 'alunos devendo') : 'Ninguém nos últimos 5 dias' }}</div>
         </a>
 
         <a href="{{ route('personal.students.index') }}" class="fin-card fin-kpi">
             <svg class="go" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg>
-            <div class="l"><i style="background:#8b5cf6"></i>Alunos em dia</div>
+            <div class="l"><i style="background:#8b5cf6"></i>Alunos ativos</div>
             <div class="v">{{ $alunosAtivos }}</div>
             @php
                 $finPartes = array_filter([
@@ -167,7 +167,7 @@
                     $alunosInativos ? $alunosInativos . ' ' . ($alunosInativos === 1 ? 'inativo' : 'inativos') : null,
                 ]);
             @endphp
-            <div class="s">{{ $finPartes ? implode(' · ', $finPartes) . ' por falta de pagamento' : 'Nenhum aluno bloqueado' }}</div>
+            <div class="s">{{ $finPartes ? implode(' · ', $finPartes) : 'Nenhum aluno bloqueado' }}</div>
         </a>
     </div>
 
@@ -211,7 +211,7 @@
                 @empty
                     <div class="fin-empty">
                         <svg width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        Nenhum pagamento atrasado.
+                        Nenhum pagamento atrasado nos últimos 5 dias.
                     </div>
                 @endforelse
                 @if($atrasados->count() >= 6)

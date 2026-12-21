@@ -71,11 +71,11 @@ class CheckSubscription
             // Travado desde o dia do bloqueio (calculado pela data, não espera a rotina da meia-noite).
             $isSuspended = StudentPlan::studentLocked($user->id);
 
-            // Mensalidade em aberto e bloqueada: o aluno continua entrando no app (vê evolução,
-            // dieta, perfil), mas o treino fica trancado até o personal dar baixa no pagamento.
-            if ($isSuspended && $request->routeIs('workouts.*', 'student.workout.*', 'student.exercise.*')) {
-                if ($request->expectsJson() || ! $request->isMethod('GET')) {
-                    return response()->json(['ok' => false, 'locked' => true, 'message' => 'Seu treino está travado até a mensalidade ser paga.'], 423);
+            // Mensalidade em aberto e bloqueada: o aluno continua entrando no app (vê evolução
+            // e perfil), mas o treino e a dieta ficam trancados até o personal dar baixa no pagamento.
+            if ($isSuspended && $request->routeIs('workouts.*', 'student.workout.*', 'student.exercise.*', 'diets.*', 'student.diet.*')) {
+                if ($request->expectsJson() || (! $request->isMethod('GET') && ! $request->routeIs('student.diet.*'))) {
+                    return response()->json(['ok' => false, 'locked' => true, 'message' => 'Seu treino e sua dieta estão travados até a mensalidade ser paga.'], 423);
                 }
 
                 return redirect()->route('student.locked');

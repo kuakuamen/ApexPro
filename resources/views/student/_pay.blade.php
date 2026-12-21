@@ -15,8 +15,8 @@
     [$tone, $title, $sub] = match ($a['state']) {
         'soon'   => ['v', 'Sua mensalidade vence dia ' . $dueTxt, 'Pague até lá para seu treino continuar liberado 💪'],
         'today'  => ['o', 'Sua mensalidade vence hoje', 'Pague hoje para seu treino continuar liberado amanhã.'],
-        'late'   => ['r', 'Sua mensalidade venceu dia ' . $dueTxt, 'Pague para seu treino não ser travado.'],
-        default  => ['r', 'Seu treino está travado', 'Renove a mensalidade para liberar.'],
+        'late'   => ['r', 'Sua mensalidade venceu dia ' . $dueTxt, 'Pague para seu treino e sua dieta não serem travados.'],
+        default  => ['r', 'Seu treino e sua dieta estão travados', 'Renove a mensalidade para liberar.'],
     };
 @endphp
 <style>

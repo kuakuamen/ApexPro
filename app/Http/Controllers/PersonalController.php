@@ -100,13 +100,8 @@ class PersonalController extends Controller
             ->take(5)
             ->values();
 
-        // Pagamentos atrasados: mesma regra da aba "Atrasados" do financeiro, sem os alunos que já
-        // passaram para Inativos (5 dias ou mais sem pagar). Esses já contam em "inativos".
-        $overduePayments = \App\Models\Payment::where('personal_id', $user->id)
-            ->where(fn ($q) => $q->where('status', 'overdue')
-                ->orWhere(fn ($q2) => $q2->where('status', 'pending')->where('due_date', '<', now()->startOfDay())))
-            ->where(fn ($q) => $q->whereNull('student_plan_id')
-                ->orWhereNotIn('student_plan_id', \App\Models\StudentPlan::where('personal_id', $user->id)->inactiveByPayment()->select('id')));
+        // Pagamentos atrasados: mesma regra da aba "Vencidos" do financeiro (sai no 5º dia, junto com a ida para Inativos)
+        $overduePayments = \App\Models\Payment::where('personal_id', $user->id)->recentlyLate();
         $overduePaymentsCount = (clone $overduePayments)->count();
         $overduePaymentsTotal = (float) (clone $overduePayments)->sum('amount');
 
@@ -644,7 +639,7 @@ class PersonalController extends Controller
             ->with('success', $msg ?: 'Plano atualizado.');
     }
 
-    /** Liga/desliga "Nunca travar este aluno" (o treino não trava mesmo com a mensalidade atrasada). */
+    /** Liga/desliga "Nunca travar este aluno" (treino e dieta não travam mesmo com a mensalidade atrasada). */
     public function toggleNeverBlock(User $student)
     {
         $this->validateStudentBelongsToPersonal($student);
@@ -654,7 +649,7 @@ class PersonalController extends Controller
         $sp->update(['never_block' => $on] + ($on && $sp->status === 'suspended' ? ['status' => 'overdue'] : []));
 
         return redirect()->route('personal.students.show', ['student' => $student, 'aba' => 'plano'])
-            ->with('success', $on ? 'Pronto: o treino deste aluno nunca será travado.' : 'Pronto: este aluno volta a seguir a regra de travar o treino.');
+            ->with('success', $on ? 'Pronto: o treino e a dieta deste aluno nunca serão travados.' : 'Pronto: este aluno volta a seguir a regra de travar treino e dieta.');
     }
 
     public function updateStudentPhoto(Request $request, User $student)

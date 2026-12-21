@@ -100,7 +100,7 @@
         @if($inativos->isNotEmpty())<div class="pl-sec">{{ $titulo }} · {{ $lista->count() }}</div>@endif
         <div class="pl-grid">
             @foreach($lista as $plan)
-                @php $alunos = $plan->studentPlans->pluck('student')->filter(); @endphp
+                @php $alunos = $plan->active_students; @endphp
                 <div class="pl-card {{ $off ? 'off' : '' }}">
                     <span class="pl-tag">{{ $off ? 'Desativado' : $plan->periodicityLabel() }}</span>
                     <h3>{{ $plan->name }}</h3>
@@ -123,15 +123,15 @@
                         @endif
                         <p>
                             @if($plan->active_count)
-                                <b>{{ $plan->active_count }} {{ $plan->active_count === 1 ? 'aluno em dia' : 'alunos em dia' }}</b>
+                                <b>{{ $plan->active_count }} {{ $plan->active_count === 1 ? 'aluno ativo' : 'alunos ativos' }}</b>
                             @else
-                                <b>Nenhum aluno em dia</b>
+                                <b>Nenhum aluno ativo</b>
                             @endif
                             @if($plan->blocked_count || $plan->inactive_count)
                                 <small class="warn">{{ implode(' · ', array_filter([
                                     $plan->blocked_count ? $plan->blocked_count . ' ' . ($plan->blocked_count === 1 ? 'bloqueado' : 'bloqueados') : null,
                                     $plan->inactive_count ? $plan->inactive_count . ' ' . ($plan->inactive_count === 1 ? 'inativo' : 'inativos') : null,
-                                ])) }} por falta de pagamento</small>
+                                ])) }}</small>
                             @elseif(! $plan->student_plans_count)
                                 <small>Ainda ninguém neste plano</small>
                             @endif

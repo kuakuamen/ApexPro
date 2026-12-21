@@ -57,7 +57,8 @@ class FinancialDashboardTest extends TestCase
         $pay($ana, $spAna, 200, 'paid', '2026-11-05', '2026-11-05', 'pix');       // novembro, até o dia 15
         $pay($caio, null, 300, 'paid', '2026-11-25', '2026-11-25', 'dinheiro');    // novembro, depois do dia 15
         $pay($ana, $spAna, 250, 'pending', '2026-12-18');                          // ainda vai entrar
-        $pay($beto, $spBeto, 250, 'overdue', '2026-11-20');                        // atrasado (mês passado)
+        $pay($beto, $spBeto, 250, 'overdue', '2026-11-20');                        // atrasado há 25 dias: fora da lista
+        $pay($caio, null, 90, 'overdue', '2026-12-12', null, null, 'Aula extra');  // atrasado há 3 dias
 
         return [$p];
     }
@@ -76,12 +77,12 @@ class FinancialDashboardTest extends TestCase
             ->assertSee('1 cobrança vence até o fim do mês')
             ->assertSee('Em atraso')
             ->assertSee('1 aluno devendo')
-            ->assertSee('Beto Lima')
-            ->assertSee('25 dias de atraso')
+            ->assertSee('3 dias de atraso')
+            ->assertDontSee('25 dias de atraso')       // passou de 5 dias: some da lista
             ->assertSee('Ana Paula')
             ->assertSee('Aula avulsa')
             ->assertSee('Pix')->assertSee('Cartão')
-            ->assertSee('1 inativo por falta de pagamento'); // 25 dias sem pagar: já inativo (5º dia)
+            ->assertSee('1 inativo'); // 25 dias sem pagar: já inativo (5º dia)
     }
 
     public function test_escolher_mes_anterior(): void
@@ -107,7 +108,7 @@ class FinancialDashboardTest extends TestCase
             'price' => 97, 'status' => 'active', 'starts_at' => now()->subMonth(), 'expires_at' => now()->addMonth()]);
 
         $this->actingAs($outro)->get(route('personal.financial.dashboard'))->assertOk()
-            ->assertSee('R$ 0,00', false)->assertDontSee('Beto Lima')->assertSee('Ninguém devendo');
+            ->assertSee('R$ 0,00', false)->assertDontSee('Beto Lima')->assertSee('Ninguém nos últimos 5 dias');
     }
 
     public function test_rotina_cria_cobranca_que_faltava_e_tela_sem_botao_gerar(): void
@@ -117,7 +118,7 @@ class FinancialDashboardTest extends TestCase
         $s = User::factory()->create(['role' => 'aluno', 'name' => 'Dora Sem Cobranca']);
         ProfessionalStudent::create(['professional_id' => $p->id, 'student_id' => $s->id, 'type' => 'personal']);
         $sp = StudentPlan::create(['student_id' => $s->id, 'personal_id' => $p->id, 'financial_plan_id' => $plan->id,
-            'start_date' => '2026-11-10', 'due_date' => '2026-12-10', 'periodicity' => 'monthly', 'status' => 'active']);
+            'start_date' => '2026-11-12', 'due_date' => '2026-12-12', 'periodicity' => 'monthly', 'status' => 'active']);
 
         $this->artisan('financial:suspend-overdue')->assertSuccessful();
         $this->assertSame('suspended', $sp->fresh()->status);

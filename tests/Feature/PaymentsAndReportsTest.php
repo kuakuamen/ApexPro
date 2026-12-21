@@ -51,13 +51,13 @@ class PaymentsAndReportsTest extends TestCase
 
     public function test_pagamentos_abre_em_vencidos_com_numeros_e_botao_de_cobrar(): void
     {
-        // Ana: entrou em 01/11 sem pagar → 01/11 vencido, 01/12 vencido
-        StudentBilling::assign($this->p->id, $this->ana->id, $this->plan, ['start_date' => '2026-11-01', 'paid_now' => false]);
+        // Ana: entrou em 12/11 sem pagar → 12/11 vencido (33 dias, fora da lista), 12/12 vencido (3 dias)
+        StudentBilling::assign($this->p->id, $this->ana->id, $this->plan, ['start_date' => '2026-11-12', 'paid_now' => false]);
         // Bia pagou avulso este mês
         Payment::create(['student_id' => $this->bia->id, 'personal_id' => $this->p->id, 'amount' => 120, 'due_date' => '2026-12-10', 'paid_at' => '2026-12-10', 'status' => 'paid', 'payment_method' => 'pix', 'notes' => 'Avaliação física']);
 
         $r = $this->actingAs($this->p)->get(route('personal.financial.payments'))->assertOk();
-        $r->assertSee('Vencidos')->assertSee('R$ 1.000,00')->assertSee('1 aluno devendo')
+        $r->assertSee('Vencidos')->assertSee('R$ 500,00')->assertDontSee('R$ 1.000,00')->assertSee('1 aluno devendo')
           ->assertSee('R$ 120,00')            // recebido no mês
           ->assertSee('wa.me/5545999112233', false)
           ->assertSee('Dar baixa');
@@ -66,6 +66,25 @@ class PaymentsAndReportsTest extends TestCase
             ->assertOk()->assertSee('Avulso · Avaliação física')->assertSee('Estornar');
         // nome antigo da aba continua valendo
         $this->actingAs($this->p)->get(route('personal.financial.payments', ['tab' => 'all_pending']))->assertOk()->assertSee('A vencer');
+    }
+
+    public function test_vencido_some_da_lista_no_5o_dia_mas_a_busca_acha(): void
+    {
+        $mk = fn (User $s, string $due, float $v, string $st) => Payment::create(['student_id' => $s->id, 'personal_id' => $this->p->id, 'amount' => $v, 'due_date' => $due, 'status' => $st]);
+        $mk($this->ana, '2026-12-11', 111, 'overdue');        // 4 dias: ainda na lista
+        $velha = $mk($this->bia, '2026-12-10', 222, 'pending'); // 5º dia: some (vai para Inativos)
+
+        $r = $this->actingAs($this->p)->get(route('personal.financial.payments', ['tab' => 'overdue']))->assertOk();
+        $this->assertSame([111.0], $r->viewData('payments')->map(fn ($p) => (float) $p->amount)->all());
+        $this->assertSame(1, $r->viewData('countOverdue'));
+        $this->assertEqualsWithDelta(111, $r->viewData('overdueSum'), 0.001);
+        $this->assertSame(1, $this->get(route('personal.dashboard'))->assertOk()->viewData('overduePaymentsCount'));
+        $this->assertSame(1, $this->get(route('personal.financial.dashboard'))->assertOk()->viewData('alunosAtraso'));
+
+        // não foi apagada: a busca pelo nome acha, para dar baixa
+        $this->assertDatabaseHas('payments', ['id' => $velha->id, 'status' => 'pending']);
+        $r = $this->get(route('personal.financial.payments', ['tab' => 'overdue', 'search' => 'Bia']))->assertOk()->assertSee('Dar baixa');
+        $this->assertSame([$velha->id], $r->viewData('payments')->pluck('id')->all());
     }
 
     public function test_registrar_avulso_pago_e_a_pagar(): void

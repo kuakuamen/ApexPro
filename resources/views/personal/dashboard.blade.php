@@ -112,7 +112,7 @@
                 @if($overduePaymentsCount > 0)
                     R$ {{ number_format($overduePaymentsTotal, 2, ',', '.') }} em aberto
                 @else
-                    Tudo em dia
+                    Nenhum nos últimos 5 dias
                 @endif
             </p>
         </a>

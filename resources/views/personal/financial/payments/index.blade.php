@@ -153,7 +153,7 @@
         <a href="{{ route('personal.financial.payments', ['tab' => 'overdue']) }}" class="pg-kpi {{ $overdueSum > 0 ? 'alert' : '' }}">
             <small><i style="background:#f43f5e"></i>Vencido</small>
             <b>{{ $brl($overdueSum) }}</b>
-            <span>{{ $overdueStudents ? $overdueStudents . ' ' . ($overdueStudents === 1 ? 'aluno devendo' : 'alunos devendo') : 'Ninguém devendo' }}</span>
+            <span>{{ $overdueStudents ? $overdueStudents . ' ' . ($overdueStudents === 1 ? 'aluno devendo' : 'alunos devendo') : 'Ninguém nos últimos 5 dias' }}</span>
         </a>
         <a href="{{ route('personal.financial.payments', ['tab' => 'upcoming']) }}" class="pg-kpi">
             <small><i style="background:#f59e0b"></i>Vence em 7 dias</small>
@@ -198,6 +198,10 @@
                 @endif
                 @if(request('search')) · busca: “{{ request('search') }}” <a href="{{ route('personal.financial.payments', ['tab' => $tab]) }}" style="color:#6d28d9;font-weight:700">limpar</a>@endif
             </div>
+        @endif
+
+        @if($tab === 'overdue' && ! request('search'))
+            <div class="pg-sum">No {{ \App\Models\StudentPlan::INACTIVE_FROM_DAY }}º dia sem pagamento a cobrança sai daqui e o aluno vai para Inativos. Para achar uma mais antiga, busque pelo nome do aluno.</div>
         @endif
 
         @forelse($payments as $p)
@@ -246,7 +250,7 @@
                     <b>Nada encontrado para “{{ request('search') }}”</b>
                     <a href="{{ route('personal.financial.payments', ['tab' => $tab]) }}" style="color:#6d28d9;font-weight:700">Limpar busca</a>
                 @elseif($tab === 'overdue')
-                    <b>Nenhum pagamento vencido</b>Todos os alunos estão em dia.
+                    <b>Nenhum pagamento vencido nos últimos 5 dias</b>
                 @elseif($tab === 'upcoming')
                     <b>Nada a vencer</b>As próximas mensalidades aparecem aqui conforme os planos dos alunos.
                 @else

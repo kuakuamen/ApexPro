@@ -57,20 +57,20 @@
     <form method="POST" action="{{ route('personal.financial.block-settings') }}" class="br">
         @csrf
         <div>
-            <h2>🔒 Treino de quem não pagou</h2>
+            <h2>🔒 Treino e dieta de quem não pagou</h2>
             <p class="d">
                 O aluno vê no app quando a mensalidade está perto de vencer e paga pelo botão <b>Pagar agora</b>, com a sua chave Pix.
-                Se não pagar, o <b>treino fica travado</b> (evolução, dieta e perfil continuam abertos) até você dar baixa no pagamento.
+                Se não pagar, o <b>treino e a dieta ficam travados</b> (evolução e perfil continuam abertos) até você dar baixa no pagamento.
                 Assim você quase não precisa cobrar ninguém.
             </p>
             <div class="br-row">
-                <select name="block" class="apx-input" aria-label="Quando travar o treino">
+                <select name="block" class="apx-input" aria-label="Quando travar o treino e a dieta">
                     <option value="0" @selected($blockOpt === '0')>Travar no dia seguinte ao vencimento</option>
                     <option value="1" @selected($blockOpt === '1')>Dar 1 dia de tolerância</option>
                     <option value="2" @selected($blockOpt === '2')>Dar 2 dias de tolerância</option>
                     <option value="3" @selected($blockOpt === '3')>Dar 3 dias de tolerância</option>
                     <option value="5" @selected($blockOpt === '5')>Dar 5 dias de tolerância</option>
-                    <option value="never" @selected($blockOpt === 'never')>Nunca travar o treino</option>
+                    <option value="never" @selected($blockOpt === 'never')>Nunca travar</option>
                 </select>
                 <button type="submit" class="apx-btn apx-btn-primary">Salvar</button>
             </div>
@@ -79,10 +79,10 @@
         <div>
             <div class="br-prev-l">O que o aluno vê no app</div>
             <div class="br-prev" style="background:#f5f3ff;color:#2e1065;border-radius:12px;">⏰ <b>Sua mensalidade vence dia 15</b>
-Pague até lá para seu treino continuar liberado 💪   [Pagar agora]
+Pague até lá para seu treino e sua dieta continuarem liberados 💪   [Pagar agora]
 
 🔒 <b>Seu treino está esperando por você</b>
-Renove para liberar o treino.   [Pagar agora]</div>
+Renove para liberar o treino e a dieta.   [Pagar agora]</div>
         </div>
     </form>
 </div>

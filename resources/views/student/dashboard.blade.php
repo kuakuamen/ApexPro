@@ -22,6 +22,9 @@
     $minutes = $dayExercises ? max(20, (int) round($dayExercises * 9 / 5) * 5) : null;
     $access = \App\Support\StudentAccess::for(auth()->user());
     $locked = ($access['state'] ?? null) === 'locked';
+    if ($locked) {
+        $activeDiet = null; // dieta trava junto com o treino
+    }
 @endphp
 
 <div class="st">

@@ -137,7 +137,7 @@ class StudentStatusTest extends TestCase
         $fin = $this->actingAs($p)->get(route('personal.financial.dashboard'))->assertOk();
         $this->assertSame(0, $fin->viewData('alunosBloqueados'));
         $this->assertSame(1, $fin->viewData('alunosInativos'));
-        $fin->assertSee('1 inativo por falta de pagamento');
+        $fin->assertSee('1 inativo');
 
         // aluno inativo não entra no app
         $this->actingAs($s)->get(route('workouts.index'))->assertRedirect(route('student.locked')); // entra no app, treino travado

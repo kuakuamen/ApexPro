@@ -36,6 +36,24 @@ class Payment extends Model
         ];
     }
 
+    /** Venceu e não foi pago, de qualquer data. */
+    public function scopeLate($q)
+    {
+        return $q->where(fn ($w) => $w->where('status', 'overdue')
+            ->orWhere(fn ($w2) => $w2->where('status', 'pending')->whereDate('due_date', '<', today())));
+    }
+
+    /**
+     * Atrasados que o personal ainda vai cobrar: até a véspera do dia em que o aluno vira inativo
+     * (StudentPlan::INACTIVE_FROM_DAY); aluno desativado pelo personal já é inativo e não entra. Nesse dia a cobrança só sai da lista; ela continua em aberto
+     * no perfil do aluno, nos relatórios e na busca por nome em Pagamentos.
+     */
+    public function scopeRecentlyLate($q)
+    {
+        return $q->late()->whereDate('due_date', '>', StudentPlan::inactiveCutoff())
+            ->whereDoesntHave('student', fn ($s) => $s->where('is_active', false));
+    }
+
     public function studentPlan()
     {
         return $this->belongsTo(StudentPlan::class);
