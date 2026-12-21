@@ -369,7 +369,7 @@
                             <input id="photo_front" name="photo_front" type="file" class="sr-only" accept="image/*">
                         </div>
                         <div id="photo_front_preview_wrapper" class="hidden w-full space-y-3 text-center">
-                            <img id="photo_front_preview" src="" alt="Preview frente" class="mx-auto w-full max-w-[11rem] object-cover object-top rounded-lg border border-gray-600" style="aspect-ratio: 3 / 4;">
+                            <img id="photo_front_preview" src="" alt="Preview frente" class="mx-auto w-full max-w-[11rem] object-contain bg-gray-900 rounded-lg border border-gray-600" style="aspect-ratio: 3 / 4;">
                             <div class="mt-2 flex justify-center">
                                 <button type="button" id="photo_front_remove" class="px-3 py-1 text-xs rounded-md border border-gray-500 text-gray-200 bg-gray-700 hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">Remover</button>
                             </div>
@@ -398,7 +398,7 @@
                             <input id="photo_back" name="photo_back" type="file" class="sr-only" accept="image/*">
                         </div>
                         <div id="photo_back_preview_wrapper" class="hidden w-full space-y-3 text-center">
-                            <img id="photo_back_preview" src="" alt="Preview costas" class="mx-auto w-full max-w-[11rem] object-cover object-top rounded-lg border border-gray-600" style="aspect-ratio: 3 / 4;">
+                            <img id="photo_back_preview" src="" alt="Preview costas" class="mx-auto w-full max-w-[11rem] object-contain bg-gray-900 rounded-lg border border-gray-600" style="aspect-ratio: 3 / 4;">
                             <div class="mt-2 flex justify-center">
                                 <button type="button" id="photo_back_remove" class="px-3 py-1 text-xs rounded-md border border-gray-500 text-gray-200 bg-gray-700 hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">Remover</button>
                             </div>
@@ -427,7 +427,7 @@
                             <input id="photo_side_right" name="photo_side_right" type="file" class="sr-only" accept="image/*">
                         </div>
                         <div id="photo_side_right_preview_wrapper" class="hidden w-full space-y-3 text-center">
-                            <img id="photo_side_right_preview" src="" alt="Preview lateral direito" class="mx-auto w-full max-w-[11rem] object-cover object-top rounded-lg border border-gray-600" style="aspect-ratio: 3 / 4;">
+                            <img id="photo_side_right_preview" src="" alt="Preview lateral direito" class="mx-auto w-full max-w-[11rem] object-contain bg-gray-900 rounded-lg border border-gray-600" style="aspect-ratio: 3 / 4;">
                             <div class="mt-2 flex justify-center">
                                 <button type="button" id="photo_side_right_remove" class="px-3 py-1 text-xs rounded-md border border-gray-500 text-gray-200 bg-gray-700 hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">Remover</button>
                             </div>
@@ -456,7 +456,7 @@
                             <input id="photo_side_left" name="photo_side_left" type="file" class="sr-only" accept="image/*">
                         </div>
                         <div id="photo_side_left_preview_wrapper" class="hidden w-full space-y-3 text-center">
-                            <img id="photo_side_left_preview" src="" alt="Preview lateral esquerdo" class="mx-auto w-full max-w-[11rem] object-cover object-top rounded-lg border border-gray-600" style="aspect-ratio: 3 / 4;">
+                            <img id="photo_side_left_preview" src="" alt="Preview lateral esquerdo" class="mx-auto w-full max-w-[11rem] object-contain bg-gray-900 rounded-lg border border-gray-600" style="aspect-ratio: 3 / 4;">
                             <div class="mt-2 flex justify-center">
                                 <button type="button" id="photo_side_left_remove" class="px-3 py-1 text-xs rounded-md border border-gray-500 text-gray-200 bg-gray-700 hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">Remover</button>
                             </div>
@@ -706,7 +706,7 @@
                 const img = document.createElement('img');
                 img.src = objectUrl;
                 img.alt = 'Preview imagem extra';
-                img.className = 'h-full w-full object-cover';
+                img.className = 'h-full w-full object-contain bg-gray-900';
                 img.style.objectPosition = 'center top';
 
                 const removeSingleBtn = document.createElement('button');

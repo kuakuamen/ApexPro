@@ -372,7 +372,7 @@
                     <div class="mt-1 border-2 border-gray-600 border-dashed rounded-lg relative hover:border-indigo-400 transition-colors p-4 min-h-[210px] flex items-center justify-center bg-gray-800/50 backdrop-blur-sm">
                         <div class="space-y-3 text-center w-full" data-photo-slot>
                             @if($measurement->photo_front)
-                                <img src="{{ route('measurement.photo', [$measurement->id, 'front']) }}?v={{ $measurement->updated_at?->timestamp }}" class="mx-auto w-full max-w-[11rem] object-cover object-top rounded-lg border border-gray-600" style="aspect-ratio: 3 / 4;">
+                                <img src="{{ route('measurement.photo', [$measurement->id, 'front']) }}?v={{ $measurement->updated_at?->timestamp }}" class="mx-auto w-full max-w-[11rem] object-contain bg-gray-900 rounded-lg border border-gray-600" style="aspect-ratio: 3 / 4;">
                             @else
                                 <svg class="mx-auto h-12 w-12 text-gray-500" stroke="currentColor" fill="none" viewBox="0 0 48 48">
                                     <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
@@ -399,7 +399,7 @@
                     <div class="mt-1 border-2 border-gray-600 border-dashed rounded-lg relative hover:border-indigo-400 transition-colors p-4 min-h-[250px] flex items-center justify-center bg-gray-800/50 backdrop-blur-sm">
                         <div class="space-y-3 text-center w-full" data-photo-slot>
                             @if($measurement->photo_back)
-                                <img src="{{ route('measurement.photo', [$measurement->id, 'back']) }}?v={{ $measurement->updated_at?->timestamp }}" class="mx-auto w-full max-w-[11rem] object-cover object-top rounded-lg border border-gray-600" style="aspect-ratio: 3 / 4;">
+                                <img src="{{ route('measurement.photo', [$measurement->id, 'back']) }}?v={{ $measurement->updated_at?->timestamp }}" class="mx-auto w-full max-w-[11rem] object-contain bg-gray-900 rounded-lg border border-gray-600" style="aspect-ratio: 3 / 4;">
                             @else
                                 <svg class="mx-auto h-12 w-12 text-gray-500" stroke="currentColor" fill="none" viewBox="0 0 48 48">
                                     <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
@@ -426,7 +426,7 @@
                     <div class="mt-1 border-2 border-gray-600 border-dashed rounded-lg relative hover:border-indigo-400 transition-colors p-4 min-h-[250px] flex items-center justify-center bg-gray-800/50 backdrop-blur-sm">
                         <div class="space-y-3 text-center w-full" data-photo-slot>
                             @if($measurement->photo_side_right || $measurement->photo_side)
-                                <img src="{{ route('measurement.photo', [$measurement->id, 'side_right']) }}?v={{ $measurement->updated_at?->timestamp }}" class="mx-auto w-full max-w-[11rem] object-cover object-top rounded-lg border border-gray-600" style="aspect-ratio: 3 / 4;">
+                                <img src="{{ route('measurement.photo', [$measurement->id, 'side_right']) }}?v={{ $measurement->updated_at?->timestamp }}" class="mx-auto w-full max-w-[11rem] object-contain bg-gray-900 rounded-lg border border-gray-600" style="aspect-ratio: 3 / 4;">
                             @else
                                 <svg class="mx-auto h-12 w-12 text-gray-500" stroke="currentColor" fill="none" viewBox="0 0 48 48">
                                     <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
@@ -453,7 +453,7 @@
                     <div class="mt-1 border-2 border-gray-600 border-dashed rounded-lg relative hover:border-indigo-400 transition-colors p-4 min-h-[250px] flex items-center justify-center bg-gray-800/50 backdrop-blur-sm">
                         <div class="space-y-3 text-center w-full" data-photo-slot>
                             @if($measurement->photo_side_left)
-                                <img src="{{ route('measurement.photo', [$measurement->id, 'side_left']) }}?v={{ $measurement->updated_at?->timestamp }}" class="mx-auto w-full max-w-[11rem] object-cover object-top rounded-lg border border-gray-600" style="aspect-ratio: 3 / 4;">
+                                <img src="{{ route('measurement.photo', [$measurement->id, 'side_left']) }}?v={{ $measurement->updated_at?->timestamp }}" class="mx-auto w-full max-w-[11rem] object-contain bg-gray-900 rounded-lg border border-gray-600" style="aspect-ratio: 3 / 4;">
                             @else
                                 <svg class="mx-auto h-12 w-12 text-gray-500" stroke="currentColor" fill="none" viewBox="0 0 48 48">
                                     <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
@@ -497,7 +497,7 @@
                                             id="extra_preview_{{ $index }}"
                                             src="{{ route('measurement.photo.extra', [$measurement->id, $index]) }}?v={{ $measurement->updated_at?->timestamp }}"
                                             alt="Foto extra {{ $index + 1 }}"
-                                            class="mx-auto w-full object-cover object-top rounded-md border border-gray-600 bg-gray-900"
+                                            class="mx-auto w-full object-contain rounded-md border border-gray-600 bg-gray-900"
                                             style="aspect-ratio: 3 / 4;"
                                         >
                                         <button
@@ -962,7 +962,7 @@
             let previewImage = container.querySelector('img');
             if (!previewImage) {
                 previewImage = document.createElement('img');
-                previewImage.className = 'mx-auto w-full max-w-[11rem] object-cover object-top rounded-lg border border-gray-600';
+                previewImage.className = 'mx-auto w-full max-w-[11rem] object-contain bg-gray-900 rounded-lg border border-gray-600';
                 previewImage.style.aspectRatio = '3 / 4';
                 container.insertBefore(previewImage, container.firstChild);
             }
@@ -1032,7 +1032,7 @@
                 const img = document.createElement('img');
                 img.src = objectUrl;
                 img.alt = 'Preview imagem extra';
-                img.className = 'h-full w-full object-cover';
+                img.className = 'h-full w-full object-contain bg-gray-900';
                 img.style.objectPosition = 'center top';
 
                 const removeSingleBtn = document.createElement('button');
