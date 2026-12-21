@@ -99,6 +99,40 @@ class StudentSalesTest extends TestCase
         $this->assertSame('active', StudentPlan::where('student_id', $s->id)->sole()->status);
     }
 
+    public function test_baixa_e_nova_venda_desbloqueiam_aluno_desativado(): void
+    {
+        $p = $this->personal();
+        $plan = $this->plan($p);
+        $situacao = fn (User $s) => \App\Support\StudentStatus::forStudents($p, collect([$s->fresh()]))[$s->id]['status'];
+
+        Carbon::setTestNow('2026-05-05 10:00');
+        [$a, $b] = [$this->student($p), $this->student($p)];
+        foreach ([$a, $b] as $s) {
+            StudentBilling::assign($p->id, $s->id, $plan, ['start_date' => '2026-05-05', 'paid_now' => true, 'payment_method' => 'pix']);
+        }
+        Carbon::setTestNow('2026-09-10 10:00');
+        StudentPlan::applyOverdueRules();
+        User::whereIn('id', [$a->id, $b->id])->update(['is_active' => false]);
+
+        // cobrança avulsa paga não desbloqueia
+        $avulsa = Payment::create(['student_id' => $a->id, 'personal_id' => $p->id, 'amount' => 50, 'due_date' => '2026-09-10', 'status' => 'pending', 'notes' => 'Aula']);
+        $this->actingAs($p)->patch(route('personal.financial.payments.mark-paid', $avulsa), ['payment_method' => 'pix'])->assertRedirect();
+        $this->assertSame('inativo', $situacao($a));
+
+        // uma baixa só na mensalidade antiga: volta para ativo, próximo vencimento um mês depois de hoje
+        $junho = Payment::where('student_id', $a->id)->where('status', 'overdue')->sole();
+        $this->actingAs($p)->patch(route('personal.financial.payments.mark-paid', $junho), ['payment_method' => 'pix'])->assertRedirect();
+        $this->assertSame('ativo', $situacao($a));
+        $this->assertSame('2026-10-10', StudentPlan::where('student_id', $a->id)->sole()->due_date->toDateString());
+        $this->assertSame('inativo', $situacao($b), 'não mexe em outro aluno');
+
+        // nova venda também desbloqueia
+        $this->actingAs($p)->post(route('personal.students.sales.store', $b), [
+            'sale_plan_id' => $plan->id, 'sale_start' => '2026-09-10', 'sale_paid' => '1', 'sale_method' => 'pix', 'sale_reason' => 'Retorno após inatividade',
+        ])->assertRedirect();
+        $this->assertSame('ativo', $situacao($b));
+    }
+
     public function test_inactive_student_returns_with_new_sale_and_old_debt_is_cleared(): void
     {
         Carbon::setTestNow('2026-05-05 10:00');

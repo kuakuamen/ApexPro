@@ -279,6 +279,12 @@ class StudentBilling
         return $voltou;
     }
 
+    /** Aluno que o personal tinha desativado (Bloquear Acesso) e voltou: libera o acesso. Devolve se mudou algo. */
+    public static function reactivate(int $studentId): bool
+    {
+        return \App\Models\User::whereKey($studentId)->where('role', 'aluno')->where('is_active', false)->update(['is_active' => true]) > 0;
+    }
+
     /**
      * Desfaz uma baixa: o pagamento volta a ficar em aberto e o plano volta o vencimento, se era a última mensalidade paga.
      * Devolve se o pagamento ficou vencido.

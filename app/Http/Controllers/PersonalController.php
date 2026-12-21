@@ -600,6 +600,7 @@ class PersonalController extends Controller
                 'payment_method' => $data['sale_method'] ?? null,
                 'replaced'       => $previous,
             ]);
+            \App\Support\StudentBilling::reactivate($student->id); // aluno desativado que voltou
         });
 
         return redirect()->route('personal.students.show', ['student' => $student, 'aba' => 'vendas'])

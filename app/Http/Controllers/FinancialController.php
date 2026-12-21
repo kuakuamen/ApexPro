@@ -587,6 +587,10 @@ class FinancialController extends Controller
             'amount'          => $finalAmount,
         ]);
 
+        // Mensalidade do ciclo atual paga: o aluno desativado volta a ter acesso (avulso ou dívida antiga não mexe nisso).
+        $reativou = $sp && (! $sp->due_date || $p->due_date->gte($sp->due_date))
+            && \App\Support\StudentBilling::reactivate($p->student_id);
+
         // Mensalidade: avança o plano para o próximo vencimento e lança a próxima cobrança.
         $voltou = \App\Support\StudentBilling::advanceAfter($p);
 
@@ -595,7 +599,9 @@ class FinancialController extends Controller
                 . $voltou->format('d/m/Y') . '. Os meses em que ele ficou parado não foram cobrados.');
         }
 
-        return back()->with('success', 'Pagamento confirmado com sucesso!');
+        return back()->with('success', $reativou
+            ? 'Pagamento confirmado e acesso do aluno liberado de novo!'
+            : 'Pagamento confirmado com sucesso!');
     }
 
     /**
