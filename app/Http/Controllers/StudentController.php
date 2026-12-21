@@ -427,17 +427,35 @@ class StudentController extends Controller
         $weightPoints = $measurements->filter(fn ($m) => (float) $m->weight > 0)->take(12)->reverse()->values()
             ->map(fn ($m) => ['date' => $m->date?->format('d/m') ?? '', 'value' => (float) $m->weight]);
 
-        // Antes e depois: primeira e última avaliação com foto de frente
-        $withPhoto = $measurements->filter(fn ($m) => ! empty($m->photo_front));
-        $photoAfter = $withPhoto->first();
-        $photoBefore = $withPhoto->count() > 1 ? $withPhoto->last() : null;
+        // Antes e depois: avaliações com pelo menos uma das 4 fotos (frente, costas, lado D, lado E),
+        // da mais antiga para a mais nova. O aluno escolhe quais comparar, como no perfil do personal.
+        $photoViews = ['front' => 'photo_front', 'back' => 'photo_back', 'side_right' => 'photo_side_right', 'side_left' => 'photo_side_left'];
+        $photoList = $measurements->sortBy(fn ($m) => [$m->date?->format('Y-m-d'), $m->id])->values()
+            ->map(function ($m) use ($photoViews) {
+                $photos = [];
+                foreach ($photoViews as $k => $col) {
+                    $has = $k === 'side_right' ? ($m->photo_side_right || $m->photo_side) : (bool) $m->{$col};
+                    $photos[$k] = $has ? route('measurement.photo', [$m->id, $k]) . '?v=' . ($m->updated_at?->timestamp ?? 0) : null;
+                }
+                $n = fn ($v) => $v === null || $v === '' ? null : (float) $v;
+
+                return [
+                    'id' => $m->id,
+                    'date' => $m->date?->format('d/m/Y') ?? '—',
+                    'iso' => $m->date?->format('Y-m-d'),
+                    'weight' => $n($m->weight),
+                    'fat' => $n($m->body_fat),
+                    'photos' => $photos,
+                ];
+            })
+            ->filter(fn ($m) => count(array_filter($m['photos'])) > 0)->values();
 
         $professional = \App\Support\StudentContext::professional($user);
 
         return view('student.progress', compact(
             'user', 'weeklyStats', 'totalWorkouts', 'streak',
             'bestStreak', 'thisMonthCount', 'latestMeasurement',
-            'measurements', 'weightPoints', 'photoBefore', 'photoAfter', 'professional'
+            'measurements', 'weightPoints', 'photoList', 'professional'
         ));
     }
 
