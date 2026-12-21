@@ -4,7 +4,7 @@
     @include('signup._head')
     <title>Cadastro · {{ $personal->name }}</title>
 </head>
-<body class="bg-[#f6f6fb] text-[#0b0b12] min-h-screen">
+<body class="apx-page text-[#0b0b12] min-h-screen">
 @php
     $per = fn ($p) => match ($p->periodicity) {
         'monthly' => 'por mês', 'quarterly' => 'a cada 3 meses', 'semiannual' => 'a cada 6 meses',
@@ -203,7 +203,7 @@
             @csrf
         </form>
     </div>
-    <p class="text-center text-xs text-slate-400 mt-6">Tecnologia <span class="font-bold text-slate-500">ApexPro</span></p>
+    <p class="text-center text-xs mt-6 apx-foot">Tecnologia <span class="font-bold">ApexPro</span></p>
 </div>
 
 <script>

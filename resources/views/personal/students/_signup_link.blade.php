@@ -55,12 +55,14 @@
                     </div>
 
                     {{-- Prévia --}}
-                    <div :style="{ background: color }" style="margin-top:10px;border-radius:14px;padding:16px 12px 14px;text-align:center;">
-                        <div style="display:inline-grid;place-items:center;background:#fff;border-radius:12px;padding:8px 14px;min-width:56px;min-height:44px;box-shadow:0 8px 20px -10px rgba(0,0,0,.4);">
-                            <template x-if="logo"><img :src="logo" alt="" style="max-height:34px;max-width:130px;object-fit:contain;"></template>
-                            <template x-if="!logo"><span style="font-weight:800;font-size:20px;" :style="{ color: color }">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</span></template>
+                    <div :style="{ background: color }" style="margin-top:10px;border-radius:14px;overflow:hidden;text-align:center;">
+                        <template x-if="logo"><img :src="logo" alt="" style="display:block;width:100%;height:96px;object-fit:cover;"></template>
+                        <template x-if="!logo">
+                            <div style="padding-top:14px;"><span style="display:inline-grid;place-items:center;width:44px;height:44px;background:#fff;border-radius:12px;font-weight:800;font-size:20px;" :style="{ color: color }">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</span></div>
+                        </template>
+                        <div style="padding:12px 12px 14px;">
+                            <div style="margin:0 auto;max-width:220px;height:34px;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;color:#0b0b12;">Garanta sua vaga</div>
                         </div>
-                        <div style="margin:10px auto 0;max-width:220px;height:30px;border-radius:999px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;" :style="{ color: color }">Garanta sua vaga</div>
                     </div>
 
                     <p style="font-size:12.5px;font-weight:600;color:#3b3b4f;margin-top:12px;">Cor (use a cor da sua logo)</p>

@@ -4,7 +4,7 @@
     @include('signup._head')
     <title>Cadastro concluído</title>
 </head>
-<body class="bg-[#f6f6fb] text-[#0b0b12] min-h-screen">
+<body class="apx-page text-[#0b0b12] min-h-screen">
 @php
     $first = \Illuminate\Support\Str::of($student->name)->explode(' ')->first();
     $pFirst = $personal ? \Illuminate\Support\Str::of($personal->name)->explode(' ')->first() : 'seu personal';

@@ -11,6 +11,9 @@
     :root { --brand: {{ $brand['color'] }}; --brand-ink: {{ $brand['ink'] }}; --brand-soft: {{ $brand['soft'] }}; --brand-deep: {{ $brand['deep'] }}; }
     body { font-family: 'Montserrat', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
     .apx-hero { background: var(--brand); color: var(--brand-ink); }
+    /* Fundo da página inteira na cor do personal; os quadros de preencher continuam brancos */
+    .apx-page { background: var(--brand); }
+    .apx-foot { color: var(--brand-ink); opacity: .7; }
     .apx-logo-box { background: #fff; border-radius: 22px; box-shadow: 0 18px 40px -18px rgba(16,12,40,.45); }
     .apx-btn { background: var(--brand); color: var(--brand-ink); border-radius: 999px; box-shadow: 0 14px 30px -12px color-mix(in srgb, var(--brand) 70%, transparent); transition: filter .15s; }
     .apx-btn:hover { filter: brightness(1.06); }
