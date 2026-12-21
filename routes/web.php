@@ -45,6 +45,11 @@ Route::get('/assinatura/status/{ref}', [SubscriptionController::class, 'checkSta
 Route::get('/assinatura/pix/{ref}', [SubscriptionController::class, 'pixWaiting'])->name('subscription.pix-waiting');
 Route::get('/assinatura/resultado/{ref}', [SubscriptionController::class, 'paymentResult'])->name('subscription.payment-result');
 
+// Link de cadastro do personal: o aluno preenche dados, endereço, plano e paga (sem login)
+Route::get('/cadastro/{token}', [\App\Http\Controllers\StudentSignupController::class, 'show'])->where('token', '[a-z0-9]{6,32}')->middleware('throttle:60,1')->name('student-signup.show');
+Route::post('/cadastro/{token}', [\App\Http\Controllers\StudentSignupController::class, 'store'])->where('token', '[a-z0-9]{6,32}')->middleware('throttle:10,1')->name('student-signup.store');
+Route::get('/cadastro-concluido', [\App\Http\Controllers\StudentSignupController::class, 'done'])->middleware('auth')->name('student-signup.done');
+
 // Link assinado para aluno responder anamnese nutricional (sem login)
 Route::middleware('signed')->group(function () {
     Route::get('/anamnese/nutricional/{professional}/{student}', [DietPlanController::class, 'showAnamnesisLinkForm'])->name('diets.anamnesis-link.show');
@@ -102,6 +107,7 @@ Route::middleware(['auth', 'role:personal', 'subscription'])->prefix('personal')
     // Alunos
     Route::get('/alunos', [PersonalController::class, 'studentsIndex'])->name('students.index');
     Route::get('/alunos/novo', [PersonalController::class, 'createStudent'])->name('students.create');
+    Route::post('/alunos/link-cadastro/novo', [\App\Http\Controllers\StudentSignupController::class, 'regenerate'])->middleware('throttle:10,1')->name('students.signup-link.regenerate');
 
     // Importações (alunos, treinos e avaliações de outros apps, PDF, fotos ou planilha)
     Route::get('/importacoes', [ImportController::class, 'index'])->name('imports.index');

@@ -188,6 +188,26 @@ class AsaasGateway implements PaymentGateway
         ], ['billingTypes' => ['PIX'], 'chargeTypes' => ['DETACHED']], $payment->studentPlan?->financialPlan?->name ?? 'Mensalidade');
     }
 
+    /** Dados do aluno para preencher a página de pagamento. Só manda quando tem CPF válido (11 dígitos). */
+    public static function customerData(?User $student): ?array
+    {
+        $cpf = preg_replace('/\D/', '', (string) $student?->cpf);
+        if (! $student || strlen($cpf) !== 11) {
+            return null;
+        }
+
+        return array_filter([
+            'name' => $student->name,
+            'cpfCnpj' => $cpf,
+            'email' => $student->email,
+            'phone' => preg_replace('/\D/', '', (string) $student->phone) ?: null,
+            'address' => $student->address_street,
+            'addressNumber' => $student->address_number,
+            'postalCode' => preg_replace('/\D/', '', (string) $student->address_cep) ?: null,
+            'province' => $student->address_neighborhood,
+        ], fn ($v) => $v !== null && $v !== '');
+    }
+
     /** Dia da primeira cobrança no cartão: o vencimento da mensalidade em aberto mais antiga, ou hoje se já passou. */
     public static function firstCharge(StudentPlan $plan): Carbon
     {
@@ -242,11 +262,23 @@ class AsaasGateway implements PaymentGateway
 
         $back = route('student.financial');
         $share = $account->isMain() ? 0 : self::apexShare((int) round($amount * 100), $method, $this->fees($account));
-        $r = (new AsaasClient($account->api_key))->post('/checkouts', $type + [
+        $body = $type + [
             'minutesToExpire' => self::CHECKOUT_MINUTES,
             'items' => [['name' => Str::limit($item, 27), 'description' => Str::limit($item, 140), 'quantity' => 1, 'value' => $amount]],
             'callback' => ['successUrl' => $back . '?pagamento=ok', 'cancelUrl' => $back, 'expiredUrl' => $back],
-        ] + ($share > 0 ? ['splits' => [['walletId' => config('apexpay.asaas.wallet_id'), 'fixedValue' => $share / 100]]] : []));
+        ] + ($share > 0 ? ['splits' => [['walletId' => config('apexpay.asaas.wallet_id'), 'fixedValue' => $share / 100]]] : []);
+        $client = new AsaasClient($account->api_key);
+        $customer = self::customerData(User::find($owner['student_id'] ?? null));
+        try {
+            // Dados do aluno já preenchidos na página de pagamento (ele não precisa digitar tudo de novo)
+            $r = $client->post('/checkouts', $body + ($customer ? ['customerData' => $customer] : []));
+        } catch (GatewayException $e) {
+            if (! $customer || $e->getCode() < 400 || $e->getCode() >= 500) {
+                throw $e;
+            }
+            Log::warning('Apex Pay: Asaas recusou os dados do aluno no checkout; abrindo sem eles', ['error' => $e->getMessage()]);
+            $r = $client->post('/checkouts', $body);
+        }
 
         if (empty($r['id'])) {
             throw new GatewayException('O Asaas não devolveu o link de pagamento. Tente de novo.');

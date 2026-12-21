@@ -9,6 +9,10 @@
             <span class="apx-eyebrow">Alunos</span>
             <h1 class="apx-form-title">Cadastrar Novo Aluno</h1>
             <p class="apx-form-sub">Crie o acesso para seu aluno.</p>
+            <div style="margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 14px;border:1px dashed #d8d4ee;border-radius:14px;background:#faf9ff;">
+                <span style="font-size:13px;color:#4b4b60;flex:1;min-width:220px;">Prefere que o aluno preencha? Mande o link: ele coloca os dados, o endereço, escolhe o plano e já paga.</span>
+                @include('personal.students._signup_link')
+            </div>
         </div>
         
         @php
