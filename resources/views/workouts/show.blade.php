@@ -80,9 +80,15 @@
                         $done = in_array((int) $exercise->id, $todayLogIds, true);
                         $conj = $exercise->group_key ? ([2 => 'Bi-set', 3 => 'Tri-set'][$groupSizes[$exercise->group_key] ?? 0] ?? 'Circuito') : null;
                         $rest = \App\Support\SetPlan::restLabel($exercise->rest_time);
+                        // Bi-set/tri-set: os exercícios do grupo ficam juntos, com uma faixa roxa e um título só
+                        $prevEx = $day->exercises->values()->get($loop->index - 1);
+                        $grpStart = $conj && ($loop->first || ! $prevEx || $prevEx->group_key !== $exercise->group_key);
                     @endphp
+                    @if($grpStart)
+                        <div style="margin:10px 0 0;padding:6px 10px;border-left:3px solid #a78bfa;background:var(--st-vbg, #f3efff);border-radius:0 10px 0 0;font-size:13px;font-weight:700;color:var(--st-v);">{{ $conj }} · faça um atrás do outro e descanse no fim</div>
+                    @endif
                     <a href="{{ route('student.workout.active', ['workout' => $workout, 'day' => $day, 'exercise_id' => $exercise->id]) }}"
-                       class="st-row" style="padding:10px 4px;border-bottom:1px solid {{ $loop->last ? 'transparent' : 'var(--st-line)' }};align-items:flex-start;">
+                       class="st-row" style="padding:10px 4px;border-bottom:1px solid {{ $loop->last ? 'transparent' : 'var(--st-line)' }};align-items:flex-start;{{ $conj ? 'border-left:3px solid #a78bfa;padding-left:10px;' : '' }}">
                         <div style="width:54px;height:54px;border-radius:13px;background:var(--st-soft);flex-shrink:0;overflow:hidden;display:flex;align-items:center;justify-content:center;">
                             @if(\App\Support\SetPlan::isImage($exercise->video_url))
                                 <img src="{{ $exercise->video_url }}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;" onerror="this.remove()">

@@ -26,6 +26,11 @@
     .aw-rest-time { font-size: 34px; font-weight: 800; color: #0891b2; font-variant-numeric: tabular-nums; line-height: 1; }
     /* Botões logo abaixo das séries (não ficam por cima dos campos de carga e repetições) */
     .aw-foot { display: flex; gap: 8px; padding: 4px 0; scroll-margin-bottom: calc(84px + env(safe-area-inset-bottom)); }
+    /* Bi-set / tri-set: os exercícios do grupo ficam juntos na mesma tela */
+    .aw-grp-hd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; line-height: 1.35; background: var(--st-vbg, #f3efff); border-radius: 14px; padding: 10px 12px; }
+    .aw-grp { border-left: 3px solid #a78bfa; padding-left: 12px; }
+    .aw-media.sm { max-height: 24vh; }
+    .aw-letter { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 9px; background: var(--st-v); color: #fff; font-size: 15px; margin-right: 8px; vertical-align: 3px; }
     .aw-done { position: fixed; inset: 0; z-index: 120; background: rgba(255, 255, 255, .97); display: flex; align-items: safe center; justify-content: center; padding: 24px; overflow-y: auto; }
 </style>
 
@@ -35,7 +40,7 @@
     <div class="aw-top">
         <a href="{{ route('workouts.show', $workout) }}" class="st-back" aria-label="Voltar">{!! StIcon::svg('arrow-left') !!}</a>
         <div style="min-width:0;">
-            <div style="font-size:15px;font-weight:700;" x-text="'Exercício ' + (idx + 1) + ' de {{ $totalEx }}'"></div>
+            <div style="font-size:15px;font-weight:700;" x-text="(exs().length > 1 ? ex().group : 'Exercício') + ' ' + (idx + 1) + ' de ' + steps.length"></div>
             <div class="st-mut" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $day->name }}</div>
         </div>
         <div class="aw-timer" x-text="clock(elapsed)">0:00</div>
@@ -45,46 +50,12 @@
     <template x-if="ex()">
         <div style="display:flex;flex-direction:column;gap:12px;">
 
-            {{-- Demonstração --}}
-            <template x-if="ex().media_type">
-                <div class="aw-media">
-                    <template x-if="ex().media_type === 'image'"><img :src="ex().media" :alt="ex().name"></template>
-                    {{-- Vídeo 3D do catálogo: curto e sem som, roda sozinho em loop como um GIF --}}
-                    <template x-if="ex().media_type === 'clip'"><video :src="ex().media" :poster="ex().poster || ''" autoplay loop muted playsinline preload="auto"></video></template>
-                    <template x-if="ex().media_type !== 'image' && ex().media_type !== 'clip' && !showVideo">
-                        <button type="button" class="aw-play" @click="showVideo = true"><span>{!! StIcon::svg('play', 'st-i') !!}</span>Ver como fazer</button>
-                    </template>
-                    <template x-if="ex().media_type === 'video' && showVideo"><video :src="ex().media" controls playsinline autoplay></video></template>
-                    <template x-if="ex().media_type === 'iframe' && showVideo"><iframe :src="ex().media" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></template>
+            {{-- Bi-set / tri-set: aviso de como fazer --}}
+            <template x-if="exs().length > 1">
+                <div class="aw-grp-hd">
+                    <span class="st-pill v" x-text="ex().group"></span>
+                    <span>Faça <b x-text="exs().map((e, k) => letter(k)).join(', ').replace(/, ([^,]*)$/, ' e $1')"></b> um atrás do outro e descanse só no fim da rodada.</span>
                 </div>
-            </template>
-
-            {{-- Sem vídeo do personal: busca uma demonstração no YouTube pelo nome --}}
-            <template x-if="!ex().media_type">
-                <div>
-                    <template x-if="yt[ex().id] && yt[ex().id].id">
-                        <div class="aw-media"><iframe :src="'https://www.youtube-nocookie.com/embed/' + yt[ex().id].id + '?autoplay=1&rel=0'" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
-                    </template>
-                    <template x-if="!(yt[ex().id] && yt[ex().id].id)">
-                        <button type="button" class="st-btn st-btn-line" @click="findVideo(ex())" :disabled="yt[ex().id] && yt[ex().id].loading">
-                            {!! StIcon::svg('play', 'st-i') !!}
-                            <span x-text="yt[ex().id] && yt[ex().id].loading ? 'Procurando vídeo…' : (yt[ex().id] && yt[ex().id].error ? yt[ex().id].error : 'Ver vídeo demonstrativo')"></span>
-                        </button>
-                    </template>
-                </div>
-            </template>
-
-            <div>
-                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
-                    <template x-if="ex().group"><span class="st-pill v" x-text="ex().group + ' · faça em sequência'"></span></template>
-                    <template x-if="ex().rest_label"><span class="st-pill c" x-text="ex().rest_label + ' de descanso'"></span></template>
-                    <template x-if="ex().done_today"><span class="st-pill g">Feito hoje</span></template>
-                </div>
-                <h1 class="aw-name" x-text="ex().name"></h1>
-            </div>
-
-            <template x-if="ex().observation">
-                <div class="st-note">{!! StIcon::svg('message', 'st-i') !!}<span><b>Recado de {{ \App\Support\StudentContext::firstName($professional) }}:</b> <span x-text="ex().observation"></span></span></div>
             </template>
 
             {{-- Descanso --}}
@@ -99,29 +70,80 @@
                 </div>
             </template>
 
-            {{-- Séries --}}
-            <div class="st-card">
-                <div class="aw-sets">
-                    <span class="hd" style="text-align:center;">Série</span>
-                    <span class="hd" style="text-align:center;">Carga (kg)</span>
-                    <span class="hd" style="text-align:center;" x-text="ex().seconds ? 'Segundos' : 'Repetições'"></span>
-                    <span></span>
-                    <template x-for="(r, i) in ex().rows" :key="ex().id + '-' + i">
-                        <div style="display:contents;" :class="r.done ? 'aw-row-done' : (i === cur() ? 'aw-row-cur' : '')">
-                            <span class="aw-n" :style="r.done ? 'color:var(--st-g)' : (i === cur() ? 'color:var(--st-v)' : '')" x-text="r.n"></span>
-                            <input class="aw-in" inputmode="decimal" x-model="r.kg" :placeholder="r.target_load || '—'" aria-label="Carga">
-                            <input class="aw-in" inputmode="numeric" x-model="r.reps" :placeholder="r.target_reps || '—'" aria-label="Repetições">
-                            <button type="button" class="aw-chk" :class="r.done && 'on'" @click="toggleRow(i)" :aria-label="r.done ? 'Desmarcar série' : 'Marcar série feita'">
-                                <span x-show="r.done">{!! StIcon::svg('check-circle', 'st-i', 2.2) !!}</span>
-                                <span x-show="!r.done">{!! StIcon::svg('circle', 'st-i', 2) !!}</span>
-                            </button>
+            <template x-for="(e, k) in exs()" :key="e.id">
+                <div :class="exs().length > 1 ? 'aw-grp' : ''" style="display:flex;flex-direction:column;gap:12px;">
+
+                    {{-- Demonstração --}}
+                    <template x-if="e.media_type">
+                        <div class="aw-media" :class="exs().length > 1 && 'sm'">
+                            <template x-if="e.media_type === 'image'"><img :src="e.media" :alt="e.name"></template>
+                            {{-- Vídeo 3D do catálogo: curto e sem som, roda sozinho em loop como um GIF --}}
+                            <template x-if="e.media_type === 'clip'"><video :src="e.media" :poster="e.poster || ''" autoplay loop muted playsinline preload="auto"></video></template>
+                            <template x-if="e.media_type !== 'image' && e.media_type !== 'clip' && !showVideo[e.id]">
+                                <button type="button" class="aw-play" @click="showVideo[e.id] = true"><span>{!! StIcon::svg('play', 'st-i') !!}</span>Ver como fazer</button>
+                            </template>
+                            <template x-if="e.media_type === 'video' && showVideo[e.id]"><video :src="e.media" controls playsinline autoplay></video></template>
+                            <template x-if="e.media_type === 'iframe' && showVideo[e.id]"><iframe :src="e.media" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></template>
                         </div>
                     </template>
+
+                    {{-- Sem vídeo do personal: busca uma demonstração no YouTube pelo nome --}}
+                    <template x-if="!e.media_type">
+                        <div>
+                            <template x-if="yt[e.id] && yt[e.id].id">
+                                <div class="aw-media" :class="exs().length > 1 && 'sm'"><iframe :src="'https://www.youtube-nocookie.com/embed/' + yt[e.id].id + '?autoplay=1&rel=0'" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
+                            </template>
+                            <template x-if="!(yt[e.id] && yt[e.id].id)">
+                                <button type="button" class="st-btn st-btn-line" @click="findVideo(e)" :disabled="yt[e.id] && yt[e.id].loading">
+                                    {!! StIcon::svg('play', 'st-i') !!}
+                                    <span x-text="yt[e.id] && yt[e.id].loading ? 'Procurando vídeo…' : (yt[e.id] && yt[e.id].error ? yt[e.id].error : 'Ver vídeo demonstrativo')"></span>
+                                </button>
+                            </template>
+                        </div>
+                    </template>
+
+                    <div>
+                        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+                            <template x-if="e.group && exs().length < 2"><span class="st-pill v" x-text="e.group + ' · faça em sequência'"></span></template>
+                            <template x-if="e.rest_label && exs().length < 2"><span class="st-pill c" x-text="e.rest_label + ' de descanso'"></span></template>
+                            <template x-if="e.done_today"><span class="st-pill g">Feito hoje</span></template>
+                        </div>
+                        <h1 class="aw-name"><template x-if="exs().length > 1"><span class="aw-letter" x-text="letter(k)"></span></template><span x-text="e.name"></span></h1>
+                    </div>
+
+                    <template x-if="e.observation">
+                        <div class="st-note">{!! StIcon::svg('message', 'st-i') !!}<span><b>Recado de {{ \App\Support\StudentContext::firstName($professional) }}:</b> <span x-text="e.observation"></span></span></div>
+                    </template>
+
+                    {{-- Séries --}}
+                    <div class="st-card">
+                        <div class="aw-sets">
+                            <span class="hd" style="text-align:center;">Série</span>
+                            <span class="hd" style="text-align:center;">Carga (kg)</span>
+                            <span class="hd" style="text-align:center;" x-text="e.seconds ? 'Segundos' : 'Repetições'"></span>
+                            <span></span>
+                            <template x-for="(r, i) in e.rows" :key="e.id + '-' + i">
+                                <div style="display:contents;" :class="r.done ? 'aw-row-done' : (isCur(e, i) ? 'aw-row-cur' : '')">
+                                    <span class="aw-n" :style="r.done ? 'color:var(--st-g)' : (isCur(e, i) ? 'color:var(--st-v)' : '')" x-text="r.n"></span>
+                                    <input class="aw-in" inputmode="decimal" x-model="r.kg" :placeholder="r.target_load || '—'" aria-label="Carga">
+                                    <input class="aw-in" inputmode="numeric" x-model="r.reps" :placeholder="r.target_reps || '—'" aria-label="Repetições">
+                                    <button type="button" class="aw-chk" :class="r.done && 'on'" @click="toggleRow(e, i)" :aria-label="r.done ? 'Desmarcar série' : 'Marcar série feita'">
+                                        <span x-show="r.done">{!! StIcon::svg('check-circle', 'st-i', 2.2) !!}</span>
+                                        <span x-show="!r.done">{!! StIcon::svg('circle', 'st-i', 2) !!}</span>
+                                    </button>
+                                </div>
+                            </template>
+                        </div>
+                        <template x-if="e.last && e.last.sets.length">
+                            <div class="st-mut" style="font-size:13px;margin-top:10px;">Última vez (<span x-text="e.last.date"></span>): <span x-text="e.last.sets.join(' · ')"></span></div>
+                        </template>
+                    </div>
                 </div>
-                <template x-if="ex().last && ex().last.sets.length">
-                    <div class="st-mut" style="font-size:13px;margin-top:10px;">Última vez (<span x-text="ex().last.date"></span>): <span x-text="ex().last.sets.join(' · ')"></span></div>
-                </template>
-            </div>
+            </template>
+
+            <template x-if="exs().length > 1 && stepRest()">
+                <div class="st-mut" style="font-size:13px;text-align:center;">Descanso de <b x-text="clock(stepRest())"></b> no fim de cada rodada</div>
+            </template>
 
         </div>
     </template>
@@ -131,16 +153,16 @@
         <button type="button" class="st-btn st-btn-line" style="width:auto;padding:14px;" @click="go(idx - 1)" :disabled="idx === 0" aria-label="Exercício anterior">{!! StIcon::svg('arrow-left') !!}</button>
         <template x-if="cur() !== null">
             <button type="button" class="st-btn st-btn-g" @click="completeSet()">
-                {!! StIcon::svg('check', 'st-i', 3) !!} <span x-text="'Concluir série ' + (cur() + 1)"></span>
+                {!! StIcon::svg('check', 'st-i', 3) !!} <span x-text="'Concluir série ' + (cur().i + 1) + (exs().length > 1 ? ' de ' + letter(cur().k) : '')"></span>
             </button>
         </template>
         <template x-if="cur() === null">
             <button type="button" class="st-btn st-btn-v" @click="next()">
-                <span x-text="idx + 1 < plan.length ? 'Próximo exercício' : 'Finalizar treino'"></span> {!! StIcon::svg('chevron-right') !!}
+                <span x-text="idx + 1 < steps.length ? 'Próximo exercício' : 'Finalizar treino'"></span> {!! StIcon::svg('chevron-right') !!}
             </button>
         </template>
     </div>
-    <button type="button" class="st-mut" style="background:none;border:0;font-size:14px;cursor:pointer;margin-top:-4px;" x-show="cur() !== null && idx + 1 < plan.length" @click="next()">Pular este exercício</button>
+    <button type="button" class="st-mut" style="background:none;border:0;font-size:14px;cursor:pointer;margin-top:-4px;" x-show="cur() !== null && idx + 1 < steps.length" @click="next()" x-text="exs().length > 1 ? 'Pular este ' + ex().group.toLowerCase() : 'Pular este exercício'">Pular este exercício</button>
 
     {{-- Fim --}}
     <div class="aw-done" x-show="finished" x-cloak>
@@ -183,9 +205,9 @@
 <script>
 function activeWorkout(plan, startId, csrf) {
     return {
-        plan, idx: 0, elapsed: 0, tick: null,
+        plan, steps: [], idx: 0, elapsed: 0, tick: null,
         resting: false, restLeft: 0, restTimer: null,
-        showVideo: false, finished: false, yt: {}, score: null, checkinId: null, rating: '', note: '', noteSent: false,
+        showVideo: {}, finished: false, yt: {}, score: null, checkinId: null, rating: '', note: '', noteSent: false,
 
         findVideo(e) {
             this.yt[e.id] = { loading: true };
@@ -196,30 +218,50 @@ function activeWorkout(plan, startId, csrf) {
         },
 
         init() {
-            const i = this.plan.findIndex(e => Number(e.id) === Number(startId));
-            this.idx = i >= 0 ? i : 0;
+            // Cada passo do treino é um exercício, ou um bi-set/tri-set inteiro (exercícios seguidos do mesmo grupo).
+            // O Alpine pode chamar init() duas vezes (sozinho e pelo x-init): só monta e liga o relógio uma vez.
+            if (this.steps.length) return;
+            this.plan.forEach((e, i) => {
+                const last = this.steps[this.steps.length - 1];
+                if (e.group_key && last && this.plan[last[last.length - 1]].group_key === e.group_key) last.push(i);
+                else this.steps.push([i]);
+            });
+            const s = this.steps.findIndex(st => st.some(i => Number(this.plan[i].id) === Number(startId)));
+            this.idx = s >= 0 ? s : 0;
             this.tick = setInterval(() => this.elapsed++, 1000);
         },
-        ex() { return this.plan[this.idx] || null; },
-        cur() { const e = this.ex(); if (!e) return null; const i = e.rows.findIndex(r => !r.done); return i < 0 ? null : i; },
+        exs() { return (this.steps[this.idx] || []).map(i => this.plan[i]); },
+        ex() { return this.exs()[0] || null; },
+        letter(k) { return String.fromCharCode(65 + k); },
+        // Próxima série: no bi-set alterna A1, B1, A2, B2...
+        cur() {
+            const xs = this.exs(), rounds = Math.max(0, ...xs.map(e => e.rows.length));
+            for (let i = 0; i < rounds; i++) for (let k = 0; k < xs.length; k++) {
+                if (xs[k].rows[i] && !xs[k].rows[i].done) return { e: xs[k], k, i };
+            }
+            return null;
+        },
+        isCur(e, i) { const c = this.cur(); return !!c && c.e === e && c.i === i; },
+        stepRest() { const xs = this.exs(); if (!xs.length) return 0; return xs[xs.length - 1].rest || Math.max(0, ...xs.map(e => e.rest || 0)); },
         doneCount() { return this.plan.filter(e => e.done_today).length; },
 
         completeSet() {
-            const e = this.ex(), i = this.cur();
-            if (i === null) return;
-            const r = e.rows[i];
+            const c = this.cur();
+            if (c === null) return;
+            const e = c.e, i = c.i, r = e.rows[i];
             if (r.kg === '' && r.target_load && /^\d+([.,]\d+)?$/.test(r.target_load)) r.kg = r.target_load;
             if (r.reps === '' && r.target_reps && /^\d+$/.test(r.target_reps)) r.reps = r.target_reps;
             r.done = true;
-            if (this.cur() === null) { this.save(e); }
-            else if (e.rest) { this.startRest(e.rest); }
+            if (!e.rows.some(x => !x.done)) this.save(e);
+            const n = this.cur();
+            // descansa ao fim da série (no bi-set, só no fim da rodada)
+            if (n !== null && n.k <= c.k && this.stepRest()) this.startRest(this.stepRest());
             // mantém o botão da próxima série à vista (acima do menu)
             this.$nextTick(() => this.$refs.foot?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
         },
-        toggleRow(i) {
-            const e = this.ex();
+        toggleRow(e, i) {
             e.rows[i].done = !e.rows[i].done;
-            if (this.cur() === null) this.save(e);
+            if (!e.rows.some(x => !x.done)) this.save(e);
         },
         save(e) {
             this.stopRest();
@@ -240,9 +282,9 @@ function activeWorkout(plan, startId, csrf) {
             }, 1000);
         },
         stopRest() { clearInterval(this.restTimer); this.resting = false; },
-        go(i) { if (i < 0 || i >= this.plan.length) return; this.stopRest(); this.showVideo = false; this.idx = i; window.scrollTo({ top: 0, behavior: 'smooth' }); document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' }); },
+        go(i) { if (i < 0 || i >= this.steps.length) return; this.stopRest(); this.showVideo = {}; this.idx = i; window.scrollTo({ top: 0, behavior: 'smooth' }); document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' }); },
         next() {
-            if (this.idx + 1 < this.plan.length) { this.go(this.idx + 1); return; }
+            if (this.idx + 1 < this.steps.length) { this.go(this.idx + 1); return; }
             this.stopRest(); clearInterval(this.tick); this.finished = true;
             // Pontos do ranking (1 vez por dia, só se marcou algum exercício)
             setTimeout(() => fetch(@js(route('student.workout.finish', [$workout, $day])), { method: 'POST', headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ duration: this.elapsed }) })

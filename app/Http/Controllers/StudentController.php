@@ -340,6 +340,8 @@ class StudentController extends Controller
                 'rest' => \App\Support\SetPlan::restSeconds($ex->rest_time),
                 'rest_label' => \App\Support\SetPlan::restLabel($ex->rest_time),
                 'group' => $ex->group_key ? ([2 => 'Bi-set', 3 => 'Tri-set'][$groupSizes[$ex->group_key] ?? 0] ?? 'Circuito') : null,
+                // Exercícios do mesmo bi-set/tri-set aparecem juntos na mesma tela do treino
+                'group_key' => $ex->group_key && ($groupSizes[$ex->group_key] ?? 0) > 1 ? (string) $ex->group_key : null,
                 'media' => $media,
                 'media_type' => \App\Support\SetPlan::isImage($media) ? 'image' : (\App\Support\SetPlan::isCatalogVideo($media) ? 'clip' : (preg_match('/\.(mp4|webm|ogg)(\?|$)/i', (string) $media) ? 'video' : ($media ? 'iframe' : null))),
                 'poster' => \App\Support\SetPlan::posterUrl($media),
