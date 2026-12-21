@@ -5,13 +5,12 @@
     <title>Cadastro concluído</title>
 </head>
 <body class="bg-[#f6f6fb] text-[#0b0b12] min-h-screen">
-<div class="apx-bar"></div>
 @php
     $first = \Illuminate\Support\Str::of($student->name)->explode(' ')->first();
     $pFirst = $personal ? \Illuminate\Support\Str::of($personal->name)->explode(' ')->first() : 'seu personal';
 @endphp
-<div class="max-w-xl mx-auto px-4 py-10">
-    @include('signup._personal')
+@include('signup._personal')
+<div class="max-w-xl mx-auto px-4 pb-10 -mt-12 relative">
     <div class="apx-card overflow-hidden">
         <div class="px-6 py-6 border-b border-[#e7e6f0]">
             <span class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 grid place-items-center mb-3">

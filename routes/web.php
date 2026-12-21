@@ -117,6 +117,7 @@ Route::middleware(['auth', 'role:personal', 'subscription'])->prefix('personal')
     Route::get('/alunos', [PersonalController::class, 'studentsIndex'])->name('students.index');
     Route::get('/alunos/novo', [PersonalController::class, 'createStudent'])->name('students.create');
     Route::post('/alunos/link-cadastro/novo', [\App\Http\Controllers\StudentSignupController::class, 'regenerate'])->middleware('throttle:10,1')->name('students.signup-link.regenerate');
+    Route::post('/alunos/link-cadastro/aparencia', [\App\Http\Controllers\StudentSignupController::class, 'saveLook'])->middleware('throttle:20,1')->name('students.signup-link.look');
 
     // Importações (alunos, treinos e avaliações de outros apps, PDF, fotos ou planilha)
     Route::get('/importacoes', [ImportController::class, 'index'])->name('imports.index');

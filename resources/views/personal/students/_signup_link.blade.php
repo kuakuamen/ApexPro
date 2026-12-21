@@ -2,9 +2,11 @@
 @php
     $signupLink = \App\Http\Controllers\StudentSignupController::linkFor(auth()->user());
     $signupApexPay = \App\Support\CardSubscriptions::visibleTo(auth()->user()) && app(\App\Services\ApexPay\PaymentGateway::class)->accepts(auth()->id());
-    $signupMsg = 'Oi! Faça seu cadastro no meu app de treinos por este link: ' . $signupLink;
+    $signupColor = \App\Support\SignupBrand::color(auth()->user());
+    $signupLogo = auth()->user()->brand_logo_path ? asset('storage/' . auth()->user()->brand_logo_path) : null;
+    $signupMsg ='Oi! Faça seu cadastro no meu app de treinos por este link: ' . $signupLink;
 @endphp
-<div x-data="{ open: {{ session('signup_link_open') ? 'true' : 'false' }}, copied: false, copy() { navigator.clipboard.writeText(@js($signupLink)); this.copied = true; setTimeout(() => this.copied = false, 2000) } }" style="display:inline-block;">
+<div x-data="{ open: {{ session('signup_link_open') || $errors->hasAny(['signup_color', 'logo']) ? 'true' : 'false' }}, copied: false, copy() { navigator.clipboard.writeText(@js($signupLink)); this.copied = true; setTimeout(() => this.copied = false, 2000) } }" style="display:inline-block;">
     <button type="button" class="apx-btn apx-btn-line" @click="open = true">
         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
         Link de cadastro
@@ -41,6 +43,50 @@
                     @endif
                     <li>• O mesmo link serve para todos os alunos.</li>
                 </ul>
+
+                {{-- Aparência: a página fica com a logo e a cor do personal (é o checkout dele) --}}
+                <form method="POST" action="{{ route('personal.students.signup-link.look') }}" enctype="multipart/form-data"
+                      x-data="{ color: @js($signupColor), logo: @js($signupLogo), pick(e) { const f = e.target.files[0]; if (f) this.logo = URL.createObjectURL(f) } }"
+                      style="margin-top:16px;border-top:1px solid #eeedf5;padding-top:14px;">
+                    @csrf
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                        <h4 style="font-size:14.5px;font-weight:800;">Aparência da página</h4>
+                        <a href="{{ $signupLink }}" target="_blank" rel="noopener" style="font-size:12.5px;color:#7c3aed;font-weight:600;">Ver a página ↗</a>
+                    </div>
+
+                    {{-- Prévia --}}
+                    <div :style="{ background: color }" style="margin-top:10px;border-radius:14px;padding:16px 12px 14px;text-align:center;">
+                        <div style="display:inline-grid;place-items:center;background:#fff;border-radius:12px;padding:8px 14px;min-width:56px;min-height:44px;box-shadow:0 8px 20px -10px rgba(0,0,0,.4);">
+                            <template x-if="logo"><img :src="logo" alt="" style="max-height:34px;max-width:130px;object-fit:contain;"></template>
+                            <template x-if="!logo"><span style="font-weight:800;font-size:20px;" :style="{ color: color }">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</span></template>
+                        </div>
+                        <div style="margin:10px auto 0;max-width:220px;height:30px;border-radius:999px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;" :style="{ color: color }">Garanta sua vaga</div>
+                    </div>
+
+                    <p style="font-size:12.5px;font-weight:600;color:#3b3b4f;margin-top:12px;">Cor (use a cor da sua logo)</p>
+                    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;align-items:center;">
+                        @foreach(\App\Support\SignupBrand::PRESETS as $c)
+                            <button type="button" @click="color = '{{ $c }}'" aria-label="Cor {{ $c }}" style="width:28px;height:28px;border-radius:999px;background:{{ $c }};"
+                                    :style="{ boxShadow: color === '{{ $c }}' ? '0 0 0 2px #fff, 0 0 0 4px {{ $c }}' : 'none' }"></button>
+                        @endforeach
+                        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#4b4b60;margin-left:4px;cursor:pointer;">
+                            <input type="color" x-model="color" style="width:32px;height:30px;border:1px solid #dcdbe7;border-radius:8px;padding:1px;background:#fff;cursor:pointer;">
+                            Outra cor
+                        </label>
+                    </div>
+                    <input type="hidden" name="signup_color" :value="color">
+
+                    <p style="font-size:12.5px;font-weight:600;color:#3b3b4f;margin-top:12px;">Logo</p>
+                    <label style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12.5px;color:#4b4b60;cursor:pointer;">
+                        <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" @change="pick" style="font-size:12px;max-width:100%;">
+                    </label>
+                    <p style="font-size:11.5px;color:#8a8aa0;margin-top:4px;">É a mesma logo dos PDFs e da imagem para postar. PNG com fundo transparente fica melhor.</p>
+                    @if($errors->has('signup_color') || $errors->has('logo'))
+                        <p style="font-size:12px;color:#e11d48;margin-top:6px;">{{ $errors->first('signup_color') ?: $errors->first('logo') }}</p>
+                    @endif
+
+                    <button type="submit" class="apx-btn apx-btn-primary" style="margin-top:12px;width:100%;justify-content:center;">Salvar aparência</button>
+                </form>
 
                 <form method="POST" action="{{ route('personal.students.signup-link.regenerate') }}" style="margin-top:14px;border-top:1px solid #eeedf5;padding-top:12px;"
                       onsubmit="return confirm('Gerar um link novo? O link atual para de funcionar.')">

@@ -5,7 +5,6 @@
     <title>Cadastro · {{ $personal->name }}</title>
 </head>
 <body class="bg-[#f6f6fb] text-[#0b0b12] min-h-screen">
-<div class="apx-bar"></div>
 @php
     $per = fn ($p) => match ($p->periodicity) {
         'monthly' => 'por mês', 'quarterly' => 'a cada 3 meses', 'semiannual' => 'a cada 6 meses',
@@ -18,13 +17,14 @@
     $oldPay = old('pay_method', $apexPay ? '' : 'manual');
 @endphp
 
-<div class="max-w-2xl mx-auto px-4 py-8">
-    @include('signup._personal')
+@php $heroText = $plans->isNotEmpty() ? 'Escolha seu plano e comece hoje.' : 'Faça seu cadastro e comece hoje.'; $n = 0; @endphp
+@include('signup._personal')
 
+<div class="max-w-2xl mx-auto px-4 pb-10 -mt-12 relative">
     <div class="apx-card overflow-hidden">
         <div class="px-6 py-5 border-b border-[#e7e6f0]">
-            <h1 class="text-2xl font-extrabold tracking-tight">Faça seu cadastro</h1>
-            <p class="text-slate-600 text-sm mt-1">Preencha seus dados{{ $plans->isNotEmpty() ? ', escolha o plano e a forma de pagamento' : '' }}. No final você já entra no app.</p>
+            <h1 class="text-2xl font-extrabold tracking-tight">{{ $plans->isNotEmpty() ? 'Garanta sua vaga' : 'Faça seu cadastro' }}</h1>
+            <p class="text-slate-600 text-sm mt-1">{{ $plans->isNotEmpty() ? 'Escolha o plano, preencha seus dados e a forma de pagamento.' : 'Preencha seus dados.' }} No final você já entra no app.</p>
         </div>
 
         <form method="POST" action="{{ route('student-signup.store', $token) }}" id="signup-form" class="p-6 space-y-8" novalidate>
@@ -38,9 +38,30 @@
                 </div>
             @endif
 
-            {{-- 1. Dados --}}
+            @if($plans->isNotEmpty())
+            {{-- Plano --}}
+            <section class="space-y-3">
+                <h2 class="flex items-center gap-2.5 text-lg font-bold"><span class="apx-step">{{ ++$n }}</span> Escolha seu plano</h2>
+                @foreach($plans as $p)
+                    <label class="apx-opt">
+                        <input type="radio" name="plan_id" value="{{ $p->id }}" data-card="{{ $payable[$p->id]['card'] ? 1 : 0 }}" data-pix="{{ $payable[$p->id]['pix'] ? 1 : 0 }}" data-price="{{ $money($p->price) }}" @checked($oldPlan === (string) $p->id) required>
+                        <span class="flex-1 min-w-0">
+                            <span class="flex flex-wrap items-baseline justify-between gap-x-3">
+                                <span class="font-bold">{{ $p->name }}</span>
+                                <span class="font-extrabold apx-price">{{ $money($p->price) }} <span class="text-xs font-semibold text-slate-500">{{ $per($p) }}</span></span>
+                            </span>
+                            @if($p->description)<span class="block text-sm text-slate-600 mt-1">{{ $p->description }}</span>@endif
+                        </span>
+                    </label>
+                @endforeach
+                @error('plan_id') <span class="apx-err">{{ $message }}</span> @enderror
+            </section>
+
+            @endif
+
+            {{-- Dados --}}
             <section class="space-y-4">
-                <h2 class="flex items-center gap-2.5 text-lg font-bold"><span class="apx-step">1</span> Seus dados</h2>
+                <h2 class="flex items-center gap-2.5 text-lg font-bold"><span class="apx-step">{{ ++$n }}</span> Seus dados</h2>
                 <div>
                     <label class="apx-label">Nome completo</label>
                     <input type="text" name="name" value="{{ old('name') }}" class="apx-input" autocomplete="name" required>
@@ -94,9 +115,9 @@
                 </div>
             </section>
 
-            {{-- 2. Endereço --}}
+            {{-- Endereço --}}
             <section class="space-y-4">
-                <h2 class="flex items-center gap-2.5 text-lg font-bold"><span class="apx-step">2</span> Endereço</h2>
+                <h2 class="flex items-center gap-2.5 text-lg font-bold"><span class="apx-step">{{ ++$n }}</span> Endereço</h2>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                         <label class="apx-label">CEP</label>
@@ -137,32 +158,14 @@
             </section>
 
             @if($plans->isNotEmpty())
-            {{-- 3. Plano --}}
+            {{-- Pagamento --}}
             <section class="space-y-3">
-                <h2 class="flex items-center gap-2.5 text-lg font-bold"><span class="apx-step">3</span> Escolha seu plano</h2>
-                @foreach($plans as $p)
-                    <label class="apx-opt">
-                        <input type="radio" name="plan_id" value="{{ $p->id }}" data-card="{{ $payable[$p->id]['card'] ? 1 : 0 }}" data-pix="{{ $payable[$p->id]['pix'] ? 1 : 0 }}" @checked($oldPlan === (string) $p->id) required>
-                        <span class="flex-1 min-w-0">
-                            <span class="flex flex-wrap items-baseline justify-between gap-x-3">
-                                <span class="font-bold">{{ $p->name }}</span>
-                                <span class="font-extrabold text-violet-700">{{ $money($p->price) }} <span class="text-xs font-semibold text-slate-500">{{ $per($p) }}</span></span>
-                            </span>
-                            @if($p->description)<span class="block text-sm text-slate-600 mt-1">{{ $p->description }}</span>@endif
-                        </span>
-                    </label>
-                @endforeach
-                @error('plan_id') <span class="apx-err">{{ $message }}</span> @enderror
-            </section>
-
-            {{-- 4. Pagamento --}}
-            <section class="space-y-3">
-                <h2 class="flex items-center gap-2.5 text-lg font-bold"><span class="apx-step">4</span> Como você vai pagar</h2>
+                <h2 class="flex items-center gap-2.5 text-lg font-bold"><span class="apx-step">{{ ++$n }}</span> Como você vai pagar</h2>
                 @if($apexPay)
                     <label class="apx-opt" id="opt-card">
                         <input type="radio" name="pay_method" value="card" @checked($oldPay === 'card')>
                         <span>
-                            <span class="font-bold">Cartão de crédito <span class="font-semibold text-violet-700">(Apex Pay)</span></span>
+                            <span class="font-bold">Cartão de crédito <span class="font-semibold apx-price">(Apex Pay)</span></span>
                             <span class="block text-sm text-slate-600 mt-0.5">Paga agora e renova sozinho no cartão. Você pode cancelar pelo app quando quiser.</span>
                             <span class="block text-xs text-amber-700 mt-1 hidden" data-off-note>Este plano não aceita cartão automático.</span>
                         </span>
@@ -195,11 +198,12 @@
 
             <div class="pt-2">
                 <button type="submit" id="submit-btn" class="apx-btn w-full py-4 font-bold text-[15px]">Concluir cadastro</button>
-                <p class="text-xs text-slate-500 text-center mt-3">Já tem cadastro? <a href="{{ route('login') }}" class="text-violet-700 font-semibold">Entrar no app</a></p>
+                <p class="text-xs text-slate-500 text-center mt-3">Já tem cadastro? <a href="{{ route('login') }}" class="apx-link font-semibold">Entrar no app</a></p>
             </div>
             @csrf
         </form>
     </div>
+    <p class="text-center text-xs text-slate-400 mt-6">Tecnologia <span class="font-bold text-slate-500">ApexPro</span></p>
 </div>
 
 <script>
@@ -254,6 +258,7 @@
         var btn = $('submit-btn');
         btn.textContent = pay && pay.value === 'card' ? 'Cadastrar e pagar no cartão'
             : pay && pay.value === 'pix' ? 'Cadastrar e pagar no Pix' : 'Concluir cadastro';
+        if (plan && pay && pay.value !== 'manual') btn.textContent += ' · ' + plan.dataset.price;
     }
     document.querySelectorAll('input[name=plan_id], input[name=pay_method]').forEach(function (i) { i.addEventListener('change', syncPay); });
     syncPay();

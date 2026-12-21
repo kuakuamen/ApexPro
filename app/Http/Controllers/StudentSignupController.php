@@ -48,6 +48,30 @@ class StudentSignupController extends Controller
         return back()->with('success', 'Link novo gerado. O link antigo não funciona mais.')->with('signup_link_open', true);
     }
 
+    /** Aparência da página do link: cor e logo (a logo é a mesma do Perfil, dos PDFs e da imagem para postar). */
+    public function saveLook(Request $request)
+    {
+        $v = $request->validate([
+            'signup_color' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:4096'],
+        ], [
+            'signup_color.regex' => 'Cor inválida.',
+            'logo.image' => 'A logo precisa ser uma imagem (PNG, JPG ou WEBP).',
+            'logo.max' => 'A logo pode ter no máximo 4 MB.',
+        ]);
+        $user = $request->user();
+        $data = ['signup_color' => strtolower($v['signup_color'])];
+        if ($request->hasFile('logo')) {
+            if (! empty($user->brand_logo_path)) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($user->brand_logo_path);
+            }
+            $data['brand_logo_path'] = $request->file('logo')->store('brand-logos', 'public');
+        }
+        $user->forceFill($data)->save();
+
+        return back()->with('success', 'Aparência da página de cadastro salva.')->with('signup_link_open', true);
+    }
+
     private static function newToken(): string
     {
         do {
