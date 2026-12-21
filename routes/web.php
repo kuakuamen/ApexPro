@@ -338,6 +338,8 @@ Route::middleware(['auth', 'subscription'])->group(function () {
     Route::post('/dietas/calcular-alimentos', [DietPlanController::class, 'estimateFoods'])->name('diets.estimate-foods')->middleware('throttle:20,1');
     Route::get('/dietas/{diet}/editar', [DietPlanController::class, 'edit'])->name('diets.edit');
     Route::put('/dietas/{diet}', [DietPlanController::class, 'update'])->name('diets.update');
+    Route::patch('/dietas/{diet}/ativar', [DietPlanController::class, 'toggleActive'])->name('diets.toggle-active');
+    Route::delete('/dietas/{diet}', [DietPlanController::class, 'destroy'])->name('diets.destroy');
     Route::get('/dietas/{diet}/pdf', [DietPlanController::class, 'exportPdf'])->name('diets.pdf');
     Route::get('/dietas/{diet}', [DietPlanController::class, 'show'])->name('diets.show');
     

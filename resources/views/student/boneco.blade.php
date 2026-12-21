@@ -90,6 +90,14 @@
     .bn-char.on { border-color: var(--st-v); box-shadow: 0 0 0 2px var(--st-v); }
     .bn-char.on span { color: var(--st-v); }
     .bn-save { margin-top: 14px; }
+    /* Depois de escolher, só o boneco escolhido aparece; "Trocar boneco" reabre as opções. */
+    .bn-picked-row { display: none; align-items: center; gap: 14px; }
+    .bn-picked-row .bn-char { width: 84px; flex-shrink: 0; cursor: default; }
+    .bn-picked-row .bn-char span { display: none; }
+    .bn-picked-info b { display: block; font-size: 15px; color: var(--st-tx); }
+    .bn-picked-info button { margin-top: 6px; background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: var(--st-v); font-weight: 700; text-decoration: underline; cursor: pointer; }
+    #bn-custom.picked .bn-picked-row { display: flex; }
+    #bn-custom.picked .bn-pick-all { display: none; }
     .bn-saved { font-size: 13px; color: var(--st-g-dk); font-weight: 700; text-align: center; margin-top: 8px; display: none; }
 </style>
 
@@ -182,7 +190,24 @@
             $thumbBody = Boneco::bodyLevel($body['now']['fat'] ?? null);
             $thumbMus = Boneco::muscleLevel((int) $b['stage']);
         @endphp
-        <div class="st-card" id="bn-custom">
+        @php
+            $chosenChar = $look['character'] ?? null;
+            $chosenLabel = collect(Boneco::characters($gender))->firstWhere(0, $chosenChar)[1] ?? '';
+            $hasChosen = in_array(auth()->user()->boneco_look['character'] ?? null, array_column(Boneco::characters($gender), 0), true); // aluno que nunca escolheu continua vendo as opções
+        @endphp
+        <div class="st-card {{ $hasChosen ? 'picked' : '' }}" id="bn-custom">
+            <div class="bn-picked-row">
+                <div class="bn-char on" aria-hidden="true">
+                    <img id="bn-picked-img" src="{{ asset("boneco-img/$chosenChar-b$thumbBody-$thumbMus-0.webp") }}" alt="">
+                    <span id="bn-picked-label">{{ $chosenLabel }}</span>
+                </div>
+                <div class="bn-picked-info">
+                    <span class="st-sub" style="font-size:12.5px;">Seu boneco</span>
+                    <b id="bn-picked-name">{{ $chosenLabel }}</b>
+                    <button type="button" id="bn-change">Trocar boneco</button>
+                </div>
+            </div>
+            <div class="bn-pick-all">
             <div class="st-row-title" style="margin-bottom:4px;">Qual boneco parece com você?</div>
             <div class="st-sub" style="font-size:13px;margin-bottom:12px;">Escolha o que mais se parece com você. O corpo dele segue a sua avaliação física e os seus treinos.</div>
             <div class="bn-chars">
@@ -192,6 +217,7 @@
                         <span>{{ $label }}</span>
                     </button>
                 @endforeach
+            </div>
             </div>
             <div class="bn-saved" id="bn-saved">Boneco salvo! ✅</div>
         </div>
@@ -339,8 +365,19 @@
 
         // Personagens prontos: escolher já salva.
         document.querySelectorAll('#bn-custom .bn-char').forEach((b) => b.addEventListener('click', () => {
-            save({ character: b.dataset.val }).catch(() => alert('Não foi possível salvar. Tente de novo.'));
+            save({ character: b.dataset.val }).then(() => {
+                // Escolheu: some a lista, fica só o boneco escolhido.
+                const card = document.getElementById('bn-custom');
+                document.getElementById('bn-picked-img').src = b.querySelector('img').src;
+                document.getElementById('bn-picked-label').textContent = b.querySelector('span').textContent;
+                document.getElementById('bn-picked-name').textContent = b.querySelector('span').textContent;
+                card.classList.add('picked');
+            }).catch(() => alert('Não foi possível salvar. Tente de novo.'));
         }));
+        document.getElementById('bn-change')?.addEventListener('click', () => {
+            document.getElementById('bn-saved').style.display = 'none';
+            document.getElementById('bn-custom').classList.remove('picked');
+        });
 
         document.getElementById('bn-save')?.addEventListener('click', async (e) => {
             const btn = e.currentTarget;

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use Barryvdh\DomPDF\Facade\Pdf;
+use App\Models\DietFood;
 use App\Models\DietPlan;
+use App\Models\Meal;
 use App\Models\NutritionAnamnesisSubmission;
 use App\Models\ProfessionalStudent;
 use App\Models\User;
@@ -714,6 +716,52 @@ class DietPlanController extends Controller
      * Calcula kcal e macros de alimentos que o personal digitou (botão "Calcular" na edição).
      * Não conta no limite diário de IA: é uma consulta pequena, com limite por minuto na rota.
      */
+    /** PATCH /dietas/{diet}/ativar — ativa ou desativa a dieta (só o profissional dono). */
+    public function toggleActive(DietPlan $diet)
+    {
+        /** @var User $user */
+        $user = Auth::user();
+        if (!$this->canManageDiets($user) || (int) $user->id !== (int) $diet->nutritionist_id) {
+            abort(403);
+        }
+
+        $diet->update(['is_active' => !$diet->is_active]);
+
+        return $this->backToStudentDiets($diet, $diet->is_active
+            ? 'Dieta "' . $diet->name . '" ativada. Ela já aparece para o aluno.'
+            : 'Dieta "' . $diet->name . '" desativada. O aluno não vê mais esta dieta.');
+    }
+
+    /** DELETE /dietas/{diet} — apaga a dieta com refeições e alimentos (só o profissional dono). */
+    public function destroy(DietPlan $diet)
+    {
+        /** @var User $user */
+        $user = Auth::user();
+        if (!$this->canManageDiets($user) || (int) $user->id !== (int) $diet->nutritionist_id) {
+            abort(403);
+        }
+
+        $name = $diet->name;
+        DB::transaction(function () use ($diet) {
+            $mealIds = $diet->meals()->pluck('id');
+            DietFood::whereIn('meal_id', $mealIds)->delete();
+            Meal::whereIn('id', $mealIds)->delete();
+            $diet->delete();
+        });
+
+        return $this->backToStudentDiets($diet, 'Dieta "' . $name . '" apagada.');
+    }
+
+    /** Volta para a aba Dietas do aluno (ou para a lista de dietas, se não houver aluno). */
+    private function backToStudentDiets(DietPlan $diet, string $msg)
+    {
+        $to = $diet->student_id
+            ? route('personal.students.show', ['student' => $diet->student_id, 'aba' => 'dietas'])
+            : route('diets.index');
+
+        return redirect()->to($to)->with('success', $msg);
+    }
+
     public function estimateFoods(Request $request, DietAiService $dietAiService): JsonResponse
     {
         /** @var User $user */

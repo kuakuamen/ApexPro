@@ -522,28 +522,77 @@
         </div>
 
         <!-- Aba: Dietas -->
-        <div x-show="activeTab === 'diets'" x-cloak>
+        <div x-show="activeTab === 'diets'" x-cloak x-data="{ del: null }">
+            <style>
+                .sd-row { display: flex; align-items: center; gap: 10px; padding: 0 12px 0 0; }
+                .sd-row > a { flex: 1; min-width: 0; padding: 16px; }
+                .sd-acts { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+                .sd-acts form { margin: 0; }
+                .sd-tg { font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 9px; border: 1px solid #d4d4dc; background: #fff; color: #3f3f50; cursor: pointer; white-space: nowrap; }
+                .sd-tg:hover { border-color: #8b5cf6; color: #6d28d9; }
+                .sd-del { width: 32px; height: 32px; border-radius: 9px; border: 1px solid #f3c2c2; background: #fff; color: #dc2626; display: grid; place-items: center; cursor: pointer; }
+                .sd-del:hover { background: #fef2f2; }
+                .sd-del svg { width: 16px; height: 16px; }
+                .sd-modal { position: fixed; inset: 0; z-index: 80; background: rgba(9, 9, 13, .55); display: grid; place-items: center; padding: 20px; }
+                .sd-box { width: 100%; max-width: 380px; background: #fff; border-radius: 18px; padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,.25); color: #0b0b12; }
+                .sd-box h3 { margin: 0 0 6px; font-size: 17px; font-weight: 800; }
+                .sd-box p { margin: 0 0 18px; font-size: 14px; color: #6b6b80; line-height: 1.5; }
+                .sd-box .row { display: flex; gap: 10px; justify-content: flex-end; }
+                .sd-box button { padding: 9px 16px; border-radius: 10px; font-weight: 700; font-size: 14px; cursor: pointer; border: 1px solid #e4e4ec; background: #fff; color: #3f3f50; }
+                .sd-box button.danger { background: #dc2626; border-color: #dc2626; color: #fff; }
+                @media (max-width: 560px) {
+                    .sd-row { flex-wrap: wrap; padding: 0 0 12px; }
+                    .sd-row > a { flex-basis: 100%; padding-bottom: 8px; }
+                    .sd-acts { padding: 0 16px; width: 100%; }
+                    .sd-acts .sd-pill { margin-right: auto; }
+                }
+            </style>
             <div class="bg-gray-800/50 backdrop-blur-md border border-gray-700 rounded-2xl shadow-xl overflow-hidden">
                 <ul class="divide-y divide-gray-700/50">
                     @forelse($diets as $diet)
-                        <li>
-                            <a href="{{ route('diets.show', $diet) }}" class="block hover:bg-gray-700/30 transition-colors">
-                                <div class="px-4 py-4 flex justify-between items-center">
-                                    <div>
-                                        <p class="text-sm font-medium text-green-400">{{ $diet->name }}</p>
-                                        <p class="text-xs text-gray-400">{{ $diet->goal }}@if($diet->hasDays())<span style="color:#6d28d9;font-weight:600;">{{ $diet->goal ? ' · ' : '' }}{{ $diet->daysLabel() }}</span>@endif</p>
-                                    </div>
-                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full {{ $diet->is_active ? 'bg-green-600/20 text-green-400' : 'bg-gray-600/20 text-gray-400' }}">
-                                        {{ $diet->is_active ? 'Ativo' : 'Inativo' }}
-                                    </span>
-                                </div>
+                        <li class="sd-row hover:bg-gray-700/30 transition-colors">
+                            <a href="{{ route('diets.show', $diet) }}">
+                                <p class="text-sm font-medium text-green-400">{{ $diet->name }}</p>
+                                <p class="text-xs text-gray-400">{{ $diet->goal }}@if($diet->hasDays())<span style="color:#6d28d9;font-weight:600;">{{ $diet->goal ? ' · ' : '' }}{{ $diet->daysLabel() }}</span>@endif</p>
                             </a>
+                            <div class="sd-acts">
+                                <span class="sd-pill px-2 inline-flex text-xs leading-5 font-semibold rounded-full {{ $diet->is_active ? 'bg-green-600/20 text-green-400' : 'bg-gray-600/20 text-gray-400' }}">
+                                    {{ $diet->is_active ? 'Ativo' : 'Inativo' }}
+                                </span>
+                                @if((int) $diet->nutritionist_id === (int) auth()->id())
+                                    <form method="POST" action="{{ route('diets.toggle-active', $diet) }}">
+                                        @csrf
+                                        @method('PATCH')
+                                        <button type="submit" class="sd-tg">{{ $diet->is_active ? 'Desativar' : 'Ativar' }}</button>
+                                    </form>
+                                    <button type="button" class="sd-del" title="Apagar dieta" aria-label="Apagar dieta {{ $diet->name }}"
+                                            @click="del = { name: @js($diet->name), url: @js(route('diets.destroy', $diet)) }">
+                                        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 002 2h8a2 2 0 002-2l1-12M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3"/></svg>
+                                    </button>
+                                @endif
+                            </div>
                         </li>
                     @empty
                         <li class="px-4 py-8 text-center text-gray-400">Nenhuma dieta atribuída.</li>
                     @endforelse
                 </ul>
             </div>
+
+            {{-- Confirmação de apagar (dentro da página) --}}
+            <template x-teleport="body">
+                <div class="sd-modal" x-show="del" x-cloak x-transition.opacity @keydown.escape.window="del = null" @click.self="del = null">
+                    <div class="sd-box" role="dialog" aria-modal="true">
+                        <h3>Apagar a dieta <span x-text="del ? '&quot;' + del.name + '&quot;' : ''"></span>?</h3>
+                        <p>Isso não pode ser desfeito. As refeições e os alimentos dela também são apagados.</p>
+                        <form method="POST" :action="del ? del.url : ''" class="row">
+                            @csrf
+                            @method('DELETE')
+                            <button type="button" @click="del = null">Cancelar</button>
+                            <button type="submit" class="danger">Apagar</button>
+                        </form>
+                    </div>
+                </div>
+            </template>
         </div>
 
         <!-- Aba: Histórico de Avaliações (CRUD Completo) -->
