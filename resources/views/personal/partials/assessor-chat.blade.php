@@ -9,8 +9,14 @@
     .ac-reset { font-size: 12px; font-weight: 600; color: #6b6b80; background: #fff; border: 1px solid #e4e4ee; border-radius: 9px; padding: 5px 9px; cursor: pointer; }
     .ac-reset:hover { color: #0b0b12; border-color: #cfcfe0; }
     .ac-list { display: flex; flex-direction: column; gap: 10px; padding: 16px; max-height: 460px; overflow-y: auto; background: #fafafe; border-bottom: 1px solid #f0eef8; }
-    .ac-list.is-empty, .ac-reset.is-empty { display: none; }
-    @media (max-width: 640px) { .ac-list { max-height: 340px; padding: 10px; } }
+    .ac-reset.is-empty { display: none; }
+    /* Conversa vazia: só um convite no centro; some quando a primeira mensagem entra. */
+    .ac-list.is-empty { min-height: 220px; align-items: center; justify-content: center; }
+    .ac-empty { display: none; text-align: center; padding: 10px 16px; }
+    .ac-list.is-empty .ac-empty { display: block; }
+    .ac-empty-t { font-size: 22px; font-weight: 800; letter-spacing: -.01em; background: var(--apx-grad, linear-gradient(135deg,#22d3ee,#a855f7)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .ac-empty-s { margin-top: 6px; font-size: 13.5px; color: #8a8aa0; line-height: 1.5; }
+    @media (max-width: 640px) { .ac-list { max-height: 340px; padding: 10px; } .ac-list.is-empty { min-height: 160px; } .ac-empty-t { font-size: 19px; } }
     .ac-msg { max-width: 82%; font-size: 14px; line-height: 1.55; padding: 10px 13px; border-radius: 14px; white-space: pre-wrap; word-wrap: break-word; }
     .ac-msg.user { align-self: flex-end; background: #0b0b12; color: #fff; border-bottom-right-radius: 4px; }
     .ac-msg.assistant { align-self: flex-start; background: #fff; color: #1f1f2e; border: 1px solid #ececf3; border-bottom-left-radius: 4px; }
@@ -72,6 +78,10 @@
     </div>
 
     <div class="ac-list is-empty" id="ac-list" aria-live="polite">
+        <div class="ac-empty" id="ac-empty">
+            <p class="ac-empty-t">Peça algo pro Apex</p>
+            <p class="ac-empty-s">Monte treinos, dietas, avaliações, agenda e financeiro só pedindo.</p>
+        </div>
     </div>
 
     <form class="ac-compose" id="ac-form" autocomplete="off">
