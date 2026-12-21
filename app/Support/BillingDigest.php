@@ -38,7 +38,11 @@ class BillingDigest
         return User::with('professionalSubscription')
             ->where('role', 'personal')
             ->where('is_active', true)
-            ->where(fn ($q) => $q->where('billing_digest', true)->orWhere('inactivity_alert', true))
+            ->where(fn ($q) => $q->where('billing_digest', true)->orWhere('inactivity_alert', true)
+                // Mensagem programada para hoje: os alunos sem notificação vão no recado com o link pronto
+                ->orWhereIn('id', fn ($s) => $s->select('personal_id')->from('scheduled_messages')
+                    ->where(fn ($w) => $w->where('is_active', true)->whereDate('next_run_on', $now->toDateString()))
+                    ->orWhereDate('last_run_on', $now->toDateString())))
             ->where(fn ($q) => $q->whereNull('billing_digest_sent_on')->orWhereDate('billing_digest_sent_on', '<', $now->toDateString()))
             ->get()
             ->filter(fn (User $p) => BrazilPhone::whatsapp($p->phone) !== null && $p->hasActiveSubscription())
@@ -46,8 +50,9 @@ class BillingDigest
                 'personal' => $p,
                 'items' => $p->billing_digest ? self::items($p, $now) : collect(),
                 'inactive' => $p->inactivity_alert ? InactiveStudents::alertsToday($p, $now) : collect(),
+                'scheduled' => ScheduledMessages::digestItems($p, $now),
             ])
-            ->filter(fn ($r) => $r['items']->isNotEmpty() || $r['inactive']->isNotEmpty())
+            ->filter(fn ($r) => $r['items']->isNotEmpty() || $r['inactive']->isNotEmpty() || $r['scheduled']->isNotEmpty())
             ->values();
     }
 
@@ -133,9 +138,10 @@ class BillingDigest
     }
 
     /** Mensagem que o personal recebe no WhatsApp dele (mensalidades de hoje + alunos sem treinar). */
-    public static function message(User $personal, Collection $items, ?Carbon $now = null, ?Collection $inactive = null): string
+    public static function message(User $personal, Collection $items, ?Carbon $now = null, ?Collection $inactive = null, ?Collection $scheduled = null): string
     {
         $inactive = $inactive ?? collect();
+        $scheduled = $scheduled ?? collect();
         $first = explode(' ', trim($personal->name))[0];
         $lines = ["☀️ Bom dia, {$first}!"];
 
@@ -166,6 +172,20 @@ class BillingDigest
             foreach ($inactive->take(self::MAX_ITEMS) as $r) {
                 $lines[] = "• *{$r['student']->name}*: {$r['days']} dias sem treinar";
                 $lines[] = '  Mandar mensagem pronta: ' . self::link('a', $r['link_id']);
+            }
+        }
+
+        foreach ($scheduled as $r) {
+            $m = $r['message'];
+            $lines[] = '';
+            $lines[] = '📣 *Mensagem programada de hoje* (' . $m->send_time . ')';
+            $lines[] = '"' . mb_strimwidth(str_ireplace('{nome}', '…', $m->body), 0, 90, '…') . '"';
+            $lines[] = 'Quem ligou as notificações recebe no app. Estes ainda não ligaram:';
+            foreach ($r['students']->take(self::MAX_ITEMS) as $s) {
+                $lines[] = "• *{$s->name}*: " . ScheduledMessages::link($m, $s);
+            }
+            if ($r['students']->count() > self::MAX_ITEMS) {
+                $lines[] = '• e mais ' . ($r['students']->count() - self::MAX_ITEMS) . ' na tela Mensagens do ApexPro';
             }
         }
 

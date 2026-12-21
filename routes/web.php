@@ -35,6 +35,9 @@ Route::get('/planos', [SubscriptionController::class, 'index'])->name('plans.ind
 // Link do lembrete das mensalidades (vai no WhatsApp do personal): abre a conversa com o aluno e o texto pronto
 Route::get('/cobrar/{kind}/{id}/{sig}', [\App\Http\Controllers\BillingReminderController::class, 'message'])
     ->whereIn('kind', ['s', 'p', 'a'])->whereNumber('id')->where('sig', '[a-f0-9]{12}')->middleware('throttle:60,1')->name('billing.message');
+// Link da mensagem programada (vai no recado da manhã do personal): abre a conversa com o aluno e o texto pronto
+Route::get('/mensagem/{message}/{student}/{sig}', [\App\Http\Controllers\ScheduledMessageController::class, 'whatsapp'])
+    ->whereNumber('message')->whereNumber('student')->where('sig', '[a-f0-9]{12}')->middleware('throttle:60,1')->name('scheduled-message.whatsapp');
 Route::get('/planos/{plan}/checkout', [SubscriptionController::class, 'checkout'])->name('plans.checkout');
 Route::post('/planos/{plan}/process', [SubscriptionController::class, 'processPayment'])->name('plans.process');
 Route::get('/cupom/{code}', [SubscriptionController::class, 'checkCoupon'])->where('code', '[A-Za-z0-9]{1,30}')->middleware('throttle:30,1')->name('coupon.check');
@@ -97,6 +100,12 @@ Route::middleware(['auth', 'role:personal', 'subscription'])->prefix('personal')
     Route::get('/perfil',    [PersonalController::class, 'showProfile'])->name('profile');
     Route::put('/perfil',    [PersonalController::class, 'updateProfile'])->name('profile.update');
     Route::get('/meu-assessor', [\App\Http\Controllers\AssessorChatController::class, 'index'])->name('assessor');
+    // Mensagens programadas para os alunos (notificação no app + link pronto no recado da manhã)
+    Route::get('/mensagens', [\App\Http\Controllers\ScheduledMessageController::class, 'index'])->name('messages.index');
+    Route::post('/mensagens', [\App\Http\Controllers\ScheduledMessageController::class, 'store'])->middleware('throttle:30,1')->name('messages.store');
+    Route::put('/mensagens/{message}', [\App\Http\Controllers\ScheduledMessageController::class, 'update'])->whereNumber('message')->name('messages.update');
+    Route::patch('/mensagens/{message}/ligar', [\App\Http\Controllers\ScheduledMessageController::class, 'toggle'])->whereNumber('message')->name('messages.toggle');
+    Route::delete('/mensagens/{message}', [\App\Http\Controllers\ScheduledMessageController::class, 'destroy'])->whereNumber('message')->name('messages.destroy');
     // Conversa com o assessor dentro do painel (mesmas ações do assessor do WhatsApp)
     Route::post('/meu-assessor/mensagem', [\App\Http\Controllers\AssessorChatController::class, 'send'])->name('assessor.send')->middleware('throttle:20,1');
     Route::post('/meu-assessor/confirmar/{pending}', [\App\Http\Controllers\AssessorChatController::class, 'confirm'])->where('pending', '[a-z0-9]{12}')->name('assessor.confirm')->middleware('throttle:20,1');
@@ -391,6 +400,9 @@ Route::middleware(['auth', 'subscription'])->group(function () {
         Route::post('/aluno/dieta/hoje', [\App\Http\Controllers\RankingController::class, 'dietCheckin'])->name('student.diet.checkin');
         Route::post('/aluno/treino/checkin/{checkin}', [\App\Http\Controllers\RankingController::class, 'rateWorkout'])->whereNumber('checkin')->name('student.workout.rate');
         Route::get('/aluno/ranking', [\App\Http\Controllers\RankingController::class, 'student'])->name('student.ranking');
+        // Notificações no celular (mensagens programadas do personal)
+        Route::post('/aluno/notificacoes', [\App\Http\Controllers\ScheduledMessageController::class, 'subscribe'])->middleware('throttle:20,1')->name('student.push.subscribe');
+        Route::post('/aluno/notificacoes/desligar', [\App\Http\Controllers\ScheduledMessageController::class, 'unsubscribe'])->middleware('throttle:20,1')->name('student.push.unsubscribe');
         // Meu boneco: personagem que fica mais forte com os treinos reais
         Route::get('/aluno/boneco', [\App\Http\Controllers\BonecoController::class, 'show'])->name('student.boneco');
         Route::post('/aluno/boneco/visual', [\App\Http\Controllers\BonecoController::class, 'saveLook'])->middleware('throttle:30,1')->name('student.boneco.look');

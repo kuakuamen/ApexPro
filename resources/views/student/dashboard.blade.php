@@ -41,6 +41,9 @@
         <div class="st-sub">{{ $dateStr }}@if($weekDaysWorked > 0) · {{ $weekDaysWorked }} {{ $weekDaysWorked === 1 ? 'treino' : 'treinos' }} na semana @endif</div>
     </div>
 
+    {{-- Notificações no celular (mensagens programadas do personal) --}}
+    @include('student._push')
+
     {{-- Mensalidade: aviso antes de vencer --}}
     @if($access && ! $locked)
         @include('student._pay', ['access' => $access])

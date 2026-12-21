@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\ScoreEvent;
 use App\Models\User;
 use App\Models\WorkoutCheckin;
 use App\Models\WorkoutDay;
@@ -64,17 +65,29 @@ class WorkoutSummary
             ->where(fn ($q) => $q->whereNull('workout_summary_sent_on')->orWhereDate('workout_summary_sent_on', '<', $now->toDateString()))
             ->get()
             ->filter(fn (User $p) => BrazilPhone::whatsapp($p->phone) !== null && $p->hasActiveSubscription())
-            ->map(fn (User $p) => ['personal' => $p, 'checkins' => self::today($p, $now)])
-            ->filter(fn ($r) => $r['checkins']->isNotEmpty())
+            ->map(fn (User $p) => ['personal' => $p, 'checkins' => self::today($p, $now), 'diets' => self::dietsToday($p, $now)])
+            ->filter(fn ($r) => $r['checkins']->isNotEmpty() || $r['diets']->isNotEmpty())
             ->values();
     }
 
-    /** Mensagem do resumo das 20h. Quem precisa de atenção (achou pesado ou deixou recado) vem primeiro. */
-    public static function message(User $personal, Collection $checkins): string
+    /** Dieta do dia marcada pelos alunos do personal (pergunta "fez a dieta hoje?" do app): aluno => tudo|parte|nao. */
+    public static function dietsToday(User $personal, ?Carbon $now = null): Collection
     {
+        return ScoreEvent::with('student')->where('type', 'dieta')
+            ->whereDate('date', ($now ?? now())->toDateString())
+            ->whereIn('student_id', fn ($q) => $q->select('student_id')->from('professional_students')->where('professional_id', $personal->id))
+            ->get()->filter(fn ($e) => $e->student)->sortBy(fn ($e) => $e->student->name)->values();
+    }
+
+    /** Mensagem do resumo das 20h. Quem precisa de atenção (achou pesado ou deixou recado) vem primeiro. Depois, a dieta do dia. */
+    public static function message(User $personal, Collection $checkins, ?Collection $diets = null): string
+    {
+        $diets = $diets ?? collect();
         $first = explode(' ', trim($personal->name))[0];
         $students = $checkins->pluck('student_id')->unique()->count();
-        $lines = ["🌙 Boa noite, {$first}! Hoje " . ($students === 1 ? '1 aluno treinou' : "{$students} alunos treinaram") . ':', ''];
+        $lines = $students > 0
+            ? ["🌙 Boa noite, {$first}! Hoje " . ($students === 1 ? '1 aluno treinou' : "{$students} alunos treinaram") . ':', '']
+            : ["🌙 Boa noite, {$first}! Hoje ninguém finalizou treino no app."];
 
         $sorted = $checkins->sortBy(fn ($c) => [$c->needsAttention() ? 0 : 1, $c->student->name])->values();
         foreach ($sorted->take(25) as $c) {
@@ -93,6 +106,15 @@ class WorkoutSummary
         }
         if ($sorted->count() > 25) {
             $lines[] = '• e mais ' . ($sorted->count() - 25) . ' no painel do ApexPro';
+        }
+
+        if ($diets->isNotEmpty()) {
+            $lines[] = '';
+            $lines[] = '🥗 *Dieta de hoje*';
+            $label = ['tudo' => '✅ seguiu toda a dieta', 'parte' => '🟡 seguiu parte', 'nao' => '❌ não seguiu'];
+            foreach ($diets->take(25) as $e) {
+                $lines[] = "• *{$e->student->name}*: " . ($label[$e->detail] ?? $e->detail);
+            }
         }
         $lines[] = '';
         $lines[] = 'Bom descanso! Amanhã tem mais 💪';

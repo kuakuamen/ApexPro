@@ -18,6 +18,7 @@
         'upload'   => 'M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12',
         'card'     => 'M3 10h18M7 15h2m4 0h1M5 5h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z',
         'money'    => 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
+        'bell'     => 'M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9',
         'tag'      => 'M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z',
     ];
     // Uma cor por função, como nos sistemas de academia: fica fácil achar cada item de olho.
@@ -40,6 +41,7 @@
         'money'    => '#22c55e', // financeiro
         'chat'     => '#25D366', // meu assessor (WhatsApp)
         'tag'      => '#f43f5e', // afiliados
+        'bell'     => '#ef4444', // mensagens programadas
     ];
     // Apex Pay: recorrência, carteira e antecipação, só para quem já participa
     $apexPay = \App\Support\CardSubscriptions::menuFor(auth()->user())
@@ -61,6 +63,7 @@
             ['Importações', route('personal.imports.index'), 'upload', request()->routeIs('personal.imports.*')],
             ['Evolução', route('personal.evolution.index'), 'chart', request()->routeIs('personal.evolution.*')],
             ['Avaliações', route('personal.assessments.pending'), 'clock', request()->routeIs('personal.assessments.pending')],
+            ['Mensagens', route('personal.messages.index'), 'bell', request()->routeIs('personal.messages.*')],
             ['Ranking', route('personal.ranking'), 'trophy', request()->routeIs('personal.ranking')],
         ]],
         ['title' => 'Treinos e dietas', 'items' => [

@@ -33,8 +33,8 @@ class RemindersController extends Controller
         $items = \App\Support\BillingDigest::due()->map(fn ($r) => [
             'id' => $r['personal']->id,
             'to' => BrazilPhone::whatsappId($r['personal']->phone),
-            'message' => \App\Support\BillingDigest::message($r['personal'], $r['items'], null, $r['inactive']),
-            'count' => $r['items']->count() + $r['inactive']->count(),
+            'message' => \App\Support\BillingDigest::message($r['personal'], $r['items'], null, $r['inactive'], $r['scheduled']),
+            'count' => $r['items']->count() + $r['inactive']->count() + $r['scheduled']->sum(fn ($s) => $s['students']->count()),
         ])->values();
 
         return response()->json(['ok' => true, 'digests' => $items]);
@@ -54,8 +54,8 @@ class RemindersController extends Controller
         $items = \App\Support\WorkoutSummary::due()->map(fn ($r) => [
             'id' => $r['personal']->id,
             'to' => BrazilPhone::whatsappId($r['personal']->phone),
-            'message' => \App\Support\WorkoutSummary::message($r['personal'], $r['checkins']),
-            'count' => $r['checkins']->count(),
+            'message' => \App\Support\WorkoutSummary::message($r['personal'], $r['checkins'], $r['diets']),
+            'count' => $r['checkins']->count() + $r['diets']->count(),
         ])->values();
 
         return response()->json(['ok' => true, 'summaries' => $items]);

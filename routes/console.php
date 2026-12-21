@@ -35,3 +35,17 @@ Artisan::command('admin:snapshot-personals', function () {
     $this->info("Personais hoje: {$c['active']} ativos, {$c['inactive']} inativos, {$c['total']} no total.");
 })->purpose('Grava quantos personais estão ativos e inativos hoje');
 Schedule::command('admin:snapshot-personals')->dailyAt('23:50');
+
+// Mensagens programadas do personal para os alunos: notificação no app (quem ligou) e link pronto no recado da manhã (quem não ligou)
+Artisan::command('messages:send-scheduled', function () {
+    foreach (\App\Support\ScheduledMessages::due() as $m) {
+        $r = \App\Support\ScheduledMessages::run($m);
+        $this->info("Mensagem {$m->id}: {$r['push']} por notificação, {$r['link']} pelo link do recado.");
+    }
+})->purpose('Dispara as mensagens programadas que chegaram na data e hora');
+Schedule::command('messages:send-scheduled')->everyFiveMinutes()->withoutOverlapping();
+
+// Gera a chave das notificações (uma vez só, vai no .env como VAPID_PRIVATE_KEY)
+Artisan::command('push:vapid', function () {
+    $this->line('VAPID_PRIVATE_KEY=' . \App\Services\WebPush::generatePrivateKey());
+})->purpose('Gera a chave das notificações no celular do aluno');

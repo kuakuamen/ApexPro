@@ -49,6 +49,12 @@ return [
         'whatsapp_number' => preg_replace('/\D+/', '', (string) env('APEX_WHATSAPP_NUMBER', '')),
     ],
 
+    // Notificação no celular do aluno (Web Push). Sem chave = desligado.
+    'webpush' => [
+        'private_key' => env('VAPID_PRIVATE_KEY'),
+        'subject'     => env('VAPID_SUBJECT', 'mailto:contato@apexproai.com.br'),
+    ],
+
     // Limite de IA por personal (painel + WhatsApp somados)
     'ai_quota' => [
         'daily'  => (int) env('AI_QUOTA_DAILY', 20),

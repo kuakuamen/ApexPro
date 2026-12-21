@@ -131,6 +131,12 @@ class User extends Authenticatable
         return $this->hasMany(ProfessionalStudent::class, 'professional_id');
     }
 
+    /** Celulares do aluno com notificação ligada (Web Push) */
+    public function pushSubscriptions()
+    {
+        return $this->hasMany(PushSubscription::class);
+    }
+
     public function financialPlans()
     {
         return $this->hasMany(FinancialPlan::class, 'personal_id');
