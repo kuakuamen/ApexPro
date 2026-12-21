@@ -15,7 +15,7 @@
     .afa-code { font-weight: 800; letter-spacing: .05em; color: #8b5cf6; background: rgba(139,92,246,.12); border-radius: 8px; padding: 3px 10px; }
     .afa-nums { display: flex; gap: 18px; color: #5b5b70; font-size: .9rem; flex-wrap: wrap; }
     .afa-nums b { color: #0b0b12; }
-    .afa-form { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 12px; align-items: end; }
+    .afa-form { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 12px; align-items: end; }
     .afa-form label { font-size: .75rem; color: #6b6b80; font-weight: 600; display: block; margin-bottom: 4px; }
     .afa-form select, .afa-form input[type=number], .afa-form input[type=text] { width: 100%; background: #ffffff; color: #0b0b12; border: 1px solid rgba(148,163,184,.3); border-radius: 10px; padding: .5rem .6rem; font-size: .9rem; }
     .afa-btn { background: var(--apx-grad); color: #fff; border: 0; border-radius: 10px; padding: .55rem 1rem; font-weight: 700; cursor: pointer; }

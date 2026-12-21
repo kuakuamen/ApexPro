@@ -40,6 +40,19 @@
             <div class="af-box">
                 <small>Seu cupom</small>
                 <div class="code"><span id="af-code">{{ $affiliate->code }}</span><button type="button" class="af-copy" data-copy="{{ $affiliate->code }}">Copiar</button></div>
+                <details class="af-edit" @if($errors->code->any()) open @endif>
+                    <summary>Trocar cupom</summary>
+                    <form method="POST" action="{{ route('affiliates.code.update') }}">
+                        @csrf
+                        @method('PATCH')
+                        <div class="row">
+                            <input type="text" name="code" value="{{ old('code', $affiliate->code) }}" maxlength="20" required autocomplete="off" aria-label="Novo cupom">
+                            <button type="submit" class="af-copy">Salvar</button>
+                        </div>
+                        @if($errors->code->any())<div class="err">{{ $errors->code->first('code') }}</div>@endif
+                        <div class="hint">Só letras e números. O cupom e o link antigos param de valer, e quem já assinou continua sendo seu indicado.</div>
+                    </form>
+                </details>
             </div>
             <div class="af-box">
                 <small>Seu link de indicação</small>
@@ -137,7 +150,7 @@
     </div>
 </div>
 <script>
-    document.querySelectorAll('.af-copy').forEach(function (btn) {
+    document.querySelectorAll(".af-copy[data-copy]").forEach(function (btn) {
         btn.addEventListener('click', function () {
             var text = btn.getAttribute('data-copy');
             var done = function () { var t = btn.textContent; btn.textContent = 'Copiado!'; setTimeout(function () { btn.textContent = t; }, 1600); };

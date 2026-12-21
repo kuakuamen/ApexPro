@@ -33,12 +33,21 @@ class AdminAffiliateController extends Controller
 
     public function update(Request $request, Affiliate $affiliate)
     {
+        // Cupom: o admin pode trocar (ex.: o afiliado quer um nome mais fácil). Sem o campo, mantém o atual.
+        $request->merge(['code' => Affiliate::normalizeCode($request->input('code', $affiliate->code))]);
         $data = $request->validate([
+            'code' => ['required', 'string', 'min:4', 'max:20', 'regex:/^[A-Z0-9]+$/', 'unique:affiliates,code,' . $affiliate->id],
             'type' => ['required', 'in:' . implode(',', array_keys(Affiliate::TYPES))],
             'commission_percent' => ['required', 'numeric', 'min:0', 'max:100'],
             'discount_percent' => ['required', 'numeric', 'min:0', 'max:100'],
             'status' => ['required', 'in:ativo,pausado'],
             'asaas_wallet_id' => ['nullable', 'string', 'max:100'],
+        ], [
+            'code.required' => 'Informe o cupom.',
+            'code.min' => 'O cupom precisa ter pelo menos 4 letras ou números.',
+            'code.max' => 'O cupom pode ter no máximo 20 letras ou números.',
+            'code.regex' => 'Use só letras e números no cupom, sem espaço nem acento.',
+            'code.unique' => 'Esse cupom já é de outro afiliado.',
         ]);
         $data['exempt_from_subscription'] = $request->boolean('exempt_from_subscription');
 

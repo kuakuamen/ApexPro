@@ -16,7 +16,14 @@
     .af-box .code { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
     .af-box .code span { flex: 1; min-width: 0; font-weight: 800; font-size: 20px; letter-spacing: .04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .af-box .code span.url { font-size: 13.5px; font-weight: 600; letter-spacing: 0; }
-    .af-copy { border: 0; border-radius: 10px; padding: 8px 14px; font-size: 13px; font-weight: 700; background: #fff; color: #4c1d95; cursor: pointer; white-space: nowrap; }
+    .af-edit { margin-top: 8px; }
+    .af-edit summary { cursor: pointer; font-size: 12.5px; color: #c7d2fe; font-weight: 600; list-style: none; display: inline-block; text-decoration: underline; text-underline-offset: 3px; }
+    .af-edit summary::-webkit-details-marker { display: none; }
+    .af-edit .row { display: flex; gap: 8px; margin-top: 8px; }
+    .af-edit input { flex: 1; min-width: 0; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.95); color: #1e1b4b; border-radius: 10px; padding: 8px 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; font-size: 15px; }
+    .af-edit .err { margin-top: 6px; font-size: 12.5px; color: #fecaca; font-weight: 700; }
+    .af-edit .hint { margin-top: 6px; font-size: 12px; color: #c7d2fe; line-height: 1.4; }
+    .af-copy {border: 0; border-radius: 10px; padding: 8px 14px; font-size: 13px; font-weight: 700; background: #fff; color: #4c1d95; cursor: pointer; white-space: nowrap; }
     .af-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid #f3f3f8; }
     .af-row > div:first-child { flex: 1; min-width: 0; }
     .af-row b { display: block; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

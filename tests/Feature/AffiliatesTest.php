@@ -353,6 +353,43 @@ class AffiliatesTest extends TestCase
         $this->actingAs($u->fresh())->get(route('personal.students.index'))->assertRedirect();
     }
 
+    public function test_admin_troca_o_cupom_do_afiliado(): void
+    {
+        config(['affiliates.enabled_for_all' => true]);
+        $a = $this->affiliate('jardel@apex.test', 'JARDEL10');
+        $outro = $this->affiliate('outro@apex.test', 'OUTRO10');
+        $admin = User::factory()->create(['role' => 'admin']);
+        $base = ['type' => 'afiliado', 'commission_percent' => 20, 'discount_percent' => 10, 'status' => 'ativo'];
+
+        $this->actingAs($admin)->patch(route('admin.affiliates.update', $a), $base + ['code' => 'gorilla 10'])->assertRedirect();
+        $this->assertSame('GORILLA10', $a->fresh()->code);
+        $this->assertSame($a->id, \App\Support\Affiliates::findByCode('gorilla10')?->id);
+        $this->assertNull(\App\Support\Affiliates::findByCode('JARDEL10'));
+
+        $this->actingAs($admin)->patch(route('admin.affiliates.update', $a), $base + ['code' => 'OUTRO10'])->assertSessionHasErrors('code');
+        $this->assertSame('GORILLA10', $a->fresh()->code);
+        $this->assertSame('OUTRO10', $outro->fresh()->code);
+    }
+
+    public function test_afiliado_troca_o_proprio_cupom(): void
+    {
+        config(['affiliates.enabled_for_all' => true]);
+        $a = $this->affiliate('jardel@apex.test', 'JARDEL10');
+        $this->affiliate('outro@apex.test', 'OUTRO10');
+        $c = $this->referred($a);
+        $u = $a->user;
+
+        $this->actingAs($u)->get(route('affiliates.index'))->assertOk()->assertSee('Trocar cupom');
+
+        $this->actingAs($u)->patch(route('affiliates.code.update'), ['code' => 'outro10'])->assertSessionHasErrors('code', null, 'code');
+        $this->assertSame('JARDEL10', $a->fresh()->code);
+
+        $this->actingAs($u)->patch(route('affiliates.code.update'), ['code' => 'Gorilla10'])->assertRedirect(route('affiliates.index'));
+        $this->assertSame('GORILLA10', $a->fresh()->code);
+        $this->assertNull(\App\Support\Affiliates::findByCode('JARDEL10'));
+        $this->assertSame($a->id, AffiliateReferral::where('referred_user_id', $c->id)->value('affiliate_id'));
+    }
+
     public function test_admin_lista_filtra_e_marca_como_pago_so_o_disponivel(): void
     {
         $a = $this->affiliate();

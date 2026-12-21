@@ -47,6 +47,10 @@
             @csrf
             @method('PATCH')
             <div>
+                <label>Cupom</label>
+                <input type="text" name="code" value="{{ $a->code }}" maxlength="20" required style="text-transform:uppercase;font-weight:700;">
+            </div>
+            <div>
                 <label>Tipo</label>
                 <select name="type">
                     @foreach(\App\Models\Affiliate::TYPES as $k => $label)

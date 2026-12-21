@@ -79,6 +79,35 @@ class AffiliateController extends Controller
         return redirect()->route('affiliates.index')->with('success', 'Pronto! Você já é afiliado do Apex. Compartilhe seu cupom e seu link.');
     }
 
+    /** O afiliado troca o próprio cupom. O cupom e o link antigos param de valer; quem já assinou continua ligado a ele. */
+    public function updateCode(Request $request)
+    {
+        $user = Auth::user();
+        abort_unless(Affiliates::enabledFor($user), 404);
+        $affiliate = $user->affiliate;
+        if (! $affiliate) {
+            return redirect()->route('affiliates.index');
+        }
+
+        $request->merge(['code' => Affiliate::normalizeCode($request->input('code'))]);
+        $data = $request->validateWithBag('code', [
+            'code' => ['required', 'string', 'min:4', 'max:20', 'regex:/^[A-Z0-9]+$/', 'unique:affiliates,code,' . $affiliate->id],
+        ], [
+            'code.required' => 'Escreva o novo cupom.',
+            'code.min' => 'O cupom precisa ter pelo menos 4 letras ou números.',
+            'code.max' => 'O cupom pode ter no máximo 20 letras ou números.',
+            'code.regex' => 'Use só letras e números, sem espaço nem acento.',
+            'code.unique' => 'Esse cupom já é de outro afiliado. Tente outro.',
+        ]);
+
+        if ($data['code'] === $affiliate->code) {
+            return redirect()->route('affiliates.index');
+        }
+        $affiliate->update(['code' => $data['code']]);
+
+        return redirect()->route('affiliates.index')->with('success', 'Cupom trocado para ' . $data['code'] . '. O cupom e o link antigos não valem mais.');
+    }
+
     /** Termos do Programa de Afiliados: dá para ler antes de aceitar e depois, pelo painel. */
     public function terms()
     {

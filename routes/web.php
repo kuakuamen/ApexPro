@@ -267,6 +267,7 @@ Route::middleware(['auth', 'role:personal,affiliate', 'subscription'])->prefix('
     Route::get('/', [\App\Http\Controllers\AffiliateController::class, 'index'])->name('index');
     Route::get('/termos', [\App\Http\Controllers\AffiliateController::class, 'terms'])->name('terms');
     Route::post('/', [\App\Http\Controllers\AffiliateController::class, 'store'])->middleware('throttle:10,1')->name('store');
+    Route::patch('/cupom', [\App\Http\Controllers\AffiliateController::class, 'updateCode'])->middleware('throttle:10,1')->name('code.update');
     Route::get('/recibos/{payout}', [\App\Http\Controllers\AffiliateReceiptController::class, 'download'])->name('receipt');
 });
 
