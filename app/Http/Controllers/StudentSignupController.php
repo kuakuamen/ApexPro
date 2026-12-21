@@ -162,7 +162,7 @@ class StudentSignupController extends Controller
                 'address_number' => $data['address_number'],
                 'birth_date' => $data['birth_date'],
                 'gender' => $data['gender'],
-                'assessment_frequency' => 30,
+                'assessment_frequency' => 90, // padrão do link; o personal muda em Editar
                 'password' => Hash::make($data['password']),
                 'role' => 'aluno',
             ]);
