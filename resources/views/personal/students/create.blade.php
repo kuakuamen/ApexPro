@@ -16,7 +16,7 @@
         </div>
         
         @php
-            $activeTab = $errors->hasAny(['plan_id', 'plan_price', 'plan_start', 'plan_next_due', 'plan_method']) ? 'plano' : old('_active_tab', 'dados');
+            $activeTab = $errors->hasAny(['plan_id', 'service_id', 'plan_price', 'plan_start', 'plan_next_due', 'plan_method', 'plan_paid']) ? 'plano' : old('_active_tab', 'dados');
         @endphp
         <div class="p-6">
             <form action="{{ route('personal.students.store') }}" method="POST" id="student-create-form">

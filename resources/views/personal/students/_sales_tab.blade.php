@@ -6,6 +6,9 @@
     $brl = fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
     $saleFields = ['sale_plan_id', 'sale_price', 'sale_start', 'sale_paid', 'sale_method', 'sale_reason'];
     $saleOpenOnLoad = $errors->hasAny($saleFields);
+    $svcFields = ['service_id', 'service_price', 'service_date', 'service_paid', 'service_method'];
+    $svcOpenOnLoad = $errors->hasAny($svcFields);
+    $svcSold = $planPayments->whereNotNull('service_id');
     $curStatus = $currentPlan ? \App\Support\StudentStatus::resolve($student, collect([$currentPlan])) : null;
     $reasonChips = ['Mudança de contrato', 'Retorno após inatividade', 'Parou de treinar'];
     $plansJs = $plans->map(fn ($p) => ['id' => $p->id, 'name' => $p->name, 'price' => (float) $p->price])->values();
@@ -70,6 +73,11 @@
 
 <div class="sv" x-data="{
         novo: @js($saleOpenOnLoad),
+        srv: @js($svcOpenOnLoad),
+        sId: @js(old('service_id') ? (int) old('service_id') : null),
+        sPrice: @js(old('service_price', '')),
+        sPaid: @js(old('service_paid') ?? ''),
+        sMethod: @js(old('service_method') ?: 'pix'),
         del: null,
         plans: @js($plansJs),
         planId: @js(old('sale_plan_id') ? (int) old('sale_plan_id') : null),
@@ -78,7 +86,7 @@
         method: @js(old('sale_method') ?: 'pix'),
         reason: @js(old('sale_reason', '')),
         pickPlan() { const p = this.plans.find(x => x.id === this.planId); if (p) this.price = p.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 }); },
-    }" @keydown.escape.window="novo = false; del = null">
+    }" @keydown.escape.window="novo = false; srv = false; del = null">
 
     <div class="sv-card">
         <div class="sv-top">
@@ -86,6 +94,7 @@
                 <h3>Vendas</h3>
                 <p>Cada contrato novo é uma venda. Para renovar um aluno bloqueado, receba a mensalidade no Financeiro.</p>
             </div>
+            <button type="button" class="sv-btn" style="margin-left:auto" @click="srv = true">Lançar serviço</button>
             <button type="button" class="sv-btn pri" @click="novo = true">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M12 5v14m-7-7h14"/></svg>
                 Nova venda
@@ -124,6 +133,72 @@
         </div>
     </div>
 
+    @if($svcSold->isNotEmpty())
+        <div class="sv-card">
+            <div class="sv-top"><div><h3>Serviços avulsos</h3><p>Pagos uma vez, fora do plano.</p></div></div>
+            <div class="sv-list">
+                @foreach($svcSold as $sp)
+                    <div class="sv-row">
+                        <div class="sv-ico"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg></div>
+                        <div class="sv-info"><b>{{ $sp->notes }} · {{ $brl($sp->amount) }}</b><small>{{ $sp->due_date->format('d/m/Y') }}</small></div>
+                        <span class="sv-chip {{ $sp->status === 'paid' ? 'on' : 'warn' }}">{{ $sp->status === 'paid' ? 'Recebido' : 'Em aberto' }}</span>
+                        @include('personal.students._pay_how', ['p' => $sp])
+                        @if($sp->status !== 'paid')
+                            <form method="POST" action="{{ route('personal.students.services.destroy', [$student, $sp]) }}" onsubmit="return confirm('Excluir este serviço lançado?')">@csrf @method('DELETE')
+                                <button type="submit" title="Excluir" aria-label="Excluir serviço lançado" style="width:34px;height:34px;font-size:20px;line-height:1;color:#be123c">×</button>
+                            </form>
+                        @else<span></span>@endif
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
+    {{-- Lançar serviço avulso --}}
+    <template x-teleport="body">
+        <div class="sv-modal" x-show="srv" x-cloak x-transition.opacity @click.self="srv = false">
+            <form class="sv-box" method="POST" action="{{ route('personal.students.services.store', $student) }}">
+                @csrf
+                <input type="hidden" name="service_id" :value="sId ?? ''">
+                <input type="hidden" name="service_paid" :value="sPaid">
+                <input type="hidden" name="service_method" :value="sPaid === '1' ? sMethod : ''">
+                <h3>Lançar serviço</h3>
+                <p class="sv-sub">{{ $student->name }}. É um pagamento só e não mexe no plano dele.</p>
+                @if($svcOpenOnLoad)
+                    <div class="sv-err">@foreach($errors->only($svcFields) as $e)<div>{{ $e }}</div>@endforeach</div>
+                @endif
+                @if($services->isEmpty())
+                    <p class="sv-empty" style="padding:0">Você ainda não criou nenhum serviço. <a href="{{ route('personal.financial.services') }}" style="color:#6d28d9;font-weight:700">Criar serviço</a></p>
+                @else
+                    <span class="sv-lbl">Qual serviço?</span>
+                    <div class="sv-chips">
+                        @foreach($services as $sv)
+                            <button type="button" :class="sId === {{ $sv->id }} && 'on'" @click="sId = {{ $sv->id }}; sPrice = @js(number_format((float) $sv->price, 2, ',', ''))">{{ $sv->name }} · {{ $brl($sv->price) }}</button>
+                        @endforeach
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div><label class="sv-lbl" for="svc-price">Valor</label><input id="svc-price" type="text" name="service_price" x-model="sPrice" inputmode="decimal" class="sv-in" placeholder="0,00"></div>
+                        <div><label class="sv-lbl">Data</label><input type="date" name="service_date" value="{{ old('service_date', now()->toDateString()) }}" class="sv-in"></div>
+                    </div>
+                    <span class="sv-lbl">Já recebeu?</span>
+                    <div class="sv-opts two">
+                        <button type="button" :class="sPaid === '1' && 'on'" @click="sPaid = '1'">Sim, recebi</button>
+                        <button type="button" :class="sPaid === '0' && 'on'" @click="sPaid = '0'">Não, vai pagar</button>
+                    </div>
+                    <div class="sv-opts" style="margin-top:8px" x-show="sPaid === '1'">
+                        @foreach($saleMethods as $k => $label)
+                            <button type="button" :class="sMethod === '{{ $k }}' && 'on'" @click="sMethod = '{{ $k }}'">{{ $label }}</button>
+                        @endforeach
+                    </div>
+                @endif
+                <div class="sv-foot">
+                    <button type="button" class="sv-btn" @click="srv = false">Voltar</button>
+                    <button type="submit" class="sv-btn pri" :disabled="!sId || sPaid === ''" :style="(!sId || sPaid === '') && 'opacity:.5'" x-text="!sId ? 'Escolha o serviço' : (sPaid === '' ? 'Diga se já recebeu' : 'Lançar serviço')">Lançar serviço</button>
+                </div>
+            </form>
+        </div>
+    </template>
+
     {{-- Nova venda --}}
     <template x-teleport="body">
         <div class="sv-modal" x-show="novo" x-cloak x-transition.opacity @click.self="novo = false">
@@ -161,7 +236,7 @@
                     <select name="sale_plan_id" class="sv-in" x-model.number="planId" @change="pickPlan()">
                         <option value="">Escolha o plano…</option>
                         @foreach($plans as $p)
-                            <option value="{{ $p->id }}" @selected((int) old('sale_plan_id') === $p->id)>{{ $p->name }} · {{ $brl($p->price) }}</option>
+                            <option value="{{ $p->id }}" @selected((int) old('sale_plan_id') === $p->id)>{{ $p->name }} · {{ $brl($p->price) }}{{ $p->duration_cycles ? ' ' . $p->periodText() : '' }}</option>
                         @endforeach
                     </select>
                 @endif
@@ -177,7 +252,7 @@
                     </div>
                 </div>
     
-                <span class="sv-lbl">Já recebeu a 1ª mensalidade?</span>
+                <span class="sv-lbl">Já recebeu o 1º pagamento?</span>
                 <div class="sv-opts two">
                     <button type="button" :class="paid === '1' && 'on'" @click="paid = '1'">Sim, recebi</button>
                     <button type="button" :class="paid === '0' && 'on'" @click="paid = '0'">Não, vai pagar</button>

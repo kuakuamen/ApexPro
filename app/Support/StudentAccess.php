@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
  * - today:  vence hoje;
  * - soon:   vence em até SOON_DAYS dias;
  * - late:   venceu, mas ainda está na tolerância do personal (ou "nunca travar").
+ * Plano que terminou (duração definida) também trava, com ended = true: não há mensalidade para pagar.
  * O "locked" é calculado pela data (StudentPlan::locksTraining), então trava no dia do bloqueio.
  * O aluno nunca vê "já paguei": ele paga e o personal libera ao dar baixa.
  */
@@ -19,7 +20,7 @@ class StudentAccess
 {
     public const SOON_DAYS = 3;
 
-    /** @return array{state:string, plan:StudentPlan, personal:?User, due:Carbon, amount:float, days:int}|null */
+    /** @return array{state:string, plan:StudentPlan, personal:?User, due:Carbon, amount:float, days:int, ended:bool}|null */
     public static function for(User $student): ?array
     {
         if ($student->role !== 'aluno') {
@@ -42,6 +43,7 @@ class StudentAccess
 
         $state = match (true) {
             $plan->locksTraining($today) => 'locked',
+            $plan->inLastCycle() => null, // não tem próxima cobrança
             $days === 0 => 'today',
             $days > 0 && $days <= self::SOON_DAYS => 'soon',
             $days < 0 => 'late', // venceu, ainda na tolerância do personal
@@ -62,6 +64,7 @@ class StudentAccess
             'due' => $due,
             'amount' => $plan->amount(),
             'days' => $days,
+            'ended' => $plan->isFinished($today),
         ];
     }
 

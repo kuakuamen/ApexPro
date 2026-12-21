@@ -19,6 +19,17 @@
         default  => ['r', 'Seu treino e sua dieta estão travados', 'Renove a mensalidade para liberar.'],
     };
 @endphp
+@if($a['ended'] ?? false)
+    {{-- O plano terminou: não existe mensalidade para pagar, só falar com o personal. --}}
+    @php $askNew = \App\Support\StudentContext::whatsappUrl($a['personal'] ?? null, 'Oi! Meu plano terminou e quero continuar. Como faço?'); @endphp
+    @if($banner)
+        <div class="st-card">
+            <div class="st-row-title">Seu plano terminou dia {{ $dueTxt }}</div>
+            <div class="st-row-sub" style="margin-top:4px;">Fale com {{ $pName }} para contratar de novo.</div>
+        </div>
+    @endif
+    @if($askNew)<a href="{{ $askNew }}" target="_blank" rel="noopener" class="st-btn" style="background:#16a34a;color:#fff;">Falar com {{ $pName }}</a>@endif
+@else
 <style>
     .pay-bn { display: flex; align-items: center; gap: 12px; border-radius: 18px; padding: 12px 12px 12px 14px; border: 1px solid; }
     .pay-bn.v { background: #f5f3ff; border-color: #ddd6fe; }
@@ -93,3 +104,4 @@
         </div>
     </div>
 </div>
+@endif

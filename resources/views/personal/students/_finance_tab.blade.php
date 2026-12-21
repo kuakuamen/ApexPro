@@ -94,7 +94,7 @@
                     [$fCls, $fLbl] = $fp->status === 'paid' ? ['paid', 'Recebido'] : ($fLate ? ['late', 'Vencido'] : ['open', 'A vencer']);
                 @endphp
                 <div class="fn-row">
-                    <div class="fn-what"><b>{{ $fWhat }}</b><small>{{ $fp->student_plan_id ? 'Mensalidade' : ($fp->notes ? 'Lançamento avulso' : 'Contrato encerrado') }}</small></div>
+                    <div class="fn-what"><b>{{ $fWhat }}</b><small>{{ $fp->student_plan_id ? 'Mensalidade' : ($fp->notes ? ($fp->service_id ? 'Serviço avulso' : 'Lançamento avulso') : 'Contrato encerrado') }}</small></div>
                     <span class="fn-col">{{ $fp->due_date->format('d/m/Y') }}</span>
                     <span class="fn-col {{ $fp->paid_at ? '' : 'fn-muted' }}">{{ $fp->paid_at?->format('d/m/Y') ?? '—' }}</span>
                     <b>{{ $brl($fp->amount) }}</b>

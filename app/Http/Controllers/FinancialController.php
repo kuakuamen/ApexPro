@@ -134,7 +134,7 @@ class FinancialController extends Controller
             ->orderByDesc('paid_at')->orderByDesc('id')->limit(6)->get();
 
         // Vencem nos próximos 7 dias (planos ativos)
-        $proximosVencimentos = StudentPlan::with('student', 'financialPlan')
+        $proximosVencimentos = StudentPlan::with('student', 'financialPlan')->charging()
             ->where('personal_id', $personalId)
             ->where('status', 'active')
             ->whereBetween('due_date', [$today, $today->copy()->addDays(7)->endOfDay()])
@@ -193,6 +193,10 @@ class FinancialController extends Controller
         return view('personal.financial.plans.create', compact('model'));
     }
 
+    private const DURATION_MESSAGES = [
+        'duration_cycles.*' => 'Informe quantas vezes o aluno paga, de 1 a 60.',
+    ];
+
     /** Aceita "1.299,90" ou "1299.90". */
     protected function normalizePrice(Request $request): void
     {
@@ -211,7 +215,9 @@ class FinancialController extends Controller
             'price'       => 'required|numeric|min:0',
             'periodicity' => 'required|in:monthly,quarterly,semiannual,annual,custom',
             'custom_days' => 'nullable|integer|min:1|required_if:periodicity,custom',
-        ]);
+            'duration_cycles' => 'nullable|integer|min:0|max:60',
+        ], self::DURATION_MESSAGES);
+        $data['duration_cycles'] = ($data['duration_cycles'] ?? null) ?: null; // vazio ou 0 = renova sozinho
 
         $data['personal_id'] = Auth::id();
         $data['active']      = true;
@@ -239,7 +245,12 @@ class FinancialController extends Controller
             'price'       => 'required|numeric|min:0',
             'periodicity' => 'required|in:monthly,quarterly,semiannual,annual,custom',
             'custom_days' => 'nullable|integer|min:1|required_if:periodicity,custom',
-        ]);
+            'duration_cycles' => 'nullable|integer|min:0|max:60',
+        ], self::DURATION_MESSAGES);
+        // Vale para os próximos alunos: quem já está no plano guarda a duração de quando entrou. Sem o campo, não muda.
+        if (array_key_exists('duration_cycles', $data)) {
+            $data['duration_cycles'] = $data['duration_cycles'] ?: null;
+        }
 
         $plan->update($data);
 
@@ -314,6 +325,11 @@ class FinancialController extends Controller
             ->where('personal_id', Auth::id())
             ->whereIn('status', ['active', 'overdue'])
             ->first();
+
+        if ($planAtivo?->isFinished()) {
+            \App\Support\StudentBilling::end($planAtivo, 'Plano terminou');
+            $planAtivo = null;
+        }
 
         if ($planAtivo) {
             return back()
@@ -471,11 +487,12 @@ class FinancialController extends Controller
         })->values();
 
         $personalName = $this->personal()->name;
+        $services = \App\Models\Service::where('personal_id', Auth::id())->where('active', true)->orderBy('name')->get(['id', 'name', 'price']);
 
         return view('personal.financial.payments.index', compact(
             'payments', 'tab', 'mes', 'paidMonths', 'listTotal', 'countPaidPeriod',
             'overdueSum', 'overdueStudents', 'countOverdue', 'weekSum', 'weekCount', 'countUpcoming',
-            'receivedMonth', 'receivedMonthCount', 'studentsJs', 'personalName'
+            'receivedMonth', 'receivedMonthCount', 'studentsJs', 'personalName', 'services'
         ));
     }
 
@@ -507,6 +524,7 @@ class FinancialController extends Controller
         }
         $data = $request->validate([
             'student_id'     => ['required', 'integer', \Illuminate\Validation\Rule::exists('professional_students', 'student_id')->where('professional_id', Auth::id())],
+            'service_id'     => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('services', 'id')->where('personal_id', Auth::id())],
             'notes'          => 'required|string|max:120',
             'amount'         => 'required|numeric|min:0.01',
             'due_date'       => 'required|date',
@@ -524,6 +542,7 @@ class FinancialController extends Controller
 
         Payment::create([
             'student_plan_id' => null,
+            'service_id'      => $data['service_id'] ?? null,
             'student_id'      => $data['student_id'],
             'personal_id'     => Auth::id(),
             'amount'          => $data['amount'],
@@ -632,7 +651,7 @@ class FinancialController extends Controller
         $today      = Carbon::today();
         $generated  = 0;
 
-        $studentPlans = StudentPlan::with('financialPlan')
+        $studentPlans = StudentPlan::with('financialPlan')->charging()
             ->where('personal_id', $personalId)
             ->where('status', 'active')
             ->get();
@@ -684,8 +703,9 @@ class FinancialController extends Controller
         $data = $this->buildReportData($request);
         $students = $this->personal()->students()->orderBy('users.name')->get(['users.id', 'users.name']);
         $plans    = FinancialPlan::where('personal_id', Auth::id())->orderBy('name')->get(['id', 'name']);
+        $services = \App\Models\Service::where('personal_id', Auth::id())->orderBy('name')->get(['id', 'name']);
 
-        return view('personal.financial.reports', array_merge($data, compact('students', 'plans')));
+        return view('personal.financial.reports', array_merge($data, compact('students', 'plans', 'services')));
     }
 
     public function exportPdf(Request $request)
@@ -717,7 +737,8 @@ class FinancialController extends Controller
         $filterMonth = (int) $request->input('month', $now->month); // 0 = ano inteiro
         $filterMonth = $filterMonth >= 1 && $filterMonth <= 12 ? $filterMonth : 0;
         $studentId   = $request->integer('student_id') ?: null;
-        $planFilter  = $request->input('plan_id'); // id, 'avulso' ou vazio
+        $planFilter  = $request->input('plan_id'); // id do plano, 'planos', 'servicos', 's' + id do serviço, 'avulso' ou vazio
+        $planFilter  = is_string($planFilter) && preg_match('/^(s?\d+|planos|servicos|avulso)$/', $planFilter) ? $planFilter : null;
         $methodFilter = in_array($request->input('method'), ['pix', 'cartao', 'dinheiro', 'outro'], true) ? $request->input('method') : null;
 
         if ($filterMonth) {
@@ -746,7 +767,10 @@ class FinancialController extends Controller
 
         $filters = function ($q) use ($studentId, $planFilter, $methodFilter) {
             if ($studentId) $q->where('student_id', $studentId);
-            if ($planFilter === 'avulso') $q->whereNull('student_plan_id');
+            if ($planFilter === 'planos') $q->whereNotNull('student_plan_id');
+            elseif ($planFilter === 'servicos') $q->whereNotNull('service_id');
+            elseif ($planFilter === 'avulso') $q->whereNull('student_plan_id')->whereNull('service_id');
+            elseif ($planFilter && $planFilter[0] === 's') $q->where('service_id', (int) substr($planFilter, 1));
             elseif ($planFilter) $q->whereHas('studentPlan', fn ($w) => $w->where('financial_plan_id', (int) $planFilter));
             if ($methodFilter) $q->where('payment_method', $methodFilter);
 
@@ -754,7 +778,7 @@ class FinancialController extends Controller
         };
         $paidIn = fn ($a, $b) => $filters(Payment::where('personal_id', $pid)->where('status', 'paid')->whereBetween('paid_at', [$a->toDateString(), $b->toDateString()]));
 
-        $recebidos = $paidIn($from, $to)->with('student:id,name', 'studentPlan.financialPlan')->orderBy('paid_at')->orderBy('id')->get();
+        $recebidos = $paidIn($from, $to)->with('student:id,name', 'studentPlan.financialPlan', 'service:id,name')->orderBy('paid_at')->orderBy('id')->get();
         $totalRecebido = (float) $recebidos->sum('amount');
         $totalAnterior = (float) $paidIn($prevFrom, $prevTo)->sum('amount');
         $variacao = $totalAnterior > 0 ? round(($totalRecebido - $totalAnterior) / $totalAnterior * 100) : null;
@@ -762,19 +786,19 @@ class FinancialController extends Controller
         $ticketMedio = $qtdPagantes ? $totalRecebido / $qtdPagantes : 0;
         $descontos = (float) $recebidos->sum(fn ($p) => $p->original_amount ? max(0, (float) $p->original_amount - (float) $p->amount) : 0);
 
-        $planName = fn ($p) => $p->studentPlan?->financialPlan?->name ?? ($p->student_plan_id ? 'Plano removido' : 'Avulso');
+        $planName = fn ($p) => $p->studentPlan?->financialPlan?->name ?? ($p->student_plan_id ? 'Plano removido' : ($p->service_id ? ($p->service?->name ?? $p->notes) : 'Outros avulsos'));
         $metodoNome = ['pix' => 'Pix', 'cartao' => 'Cartão', 'dinheiro' => 'Dinheiro', 'outro' => 'Outro'];
         $porForma = $recebidos->groupBy(fn ($p) => $metodoNome[$p->payment_method] ?? 'Não informado')
             ->map(fn ($g, $k) => ['label' => $k, 'total' => (float) $g->sum('amount'), 'qtd' => $g->count()])
             ->sortByDesc('total')->values();
-        $porPlano = $recebidos->groupBy($planName)
-            ->map(fn ($g, $k) => ['label' => $k, 'total' => (float) $g->sum('amount'), 'qtd' => $g->count(), 'alunos' => $g->pluck('student_id')->unique()->count()])
+        $porPlano = $recebidos->groupBy(fn ($p) => ($p->service_id ? 's' : 'p') . $planName($p))
+            ->map(fn ($g) => ['label' => $planName($g->first()), 'servico' => (bool) $g->first()->service_id, 'total' => (float) $g->sum('amount'), 'qtd' => $g->count(), 'alunos' => $g->pluck('student_id')->unique()->count()])
             ->sortByDesc('total')->values();
 
         // O que vencia no período e não foi pago
         $abertos = $filters(Payment::where('personal_id', $pid)->whereIn('status', ['pending', 'overdue'])
             ->whereBetween('due_date', [$from->toDateString(), $to->toDateString()]))
-            ->with('student:id,name', 'studentPlan.financialPlan')->orderBy('due_date')->get();
+            ->with('student:id,name', 'studentPlan.financialPlan', 'service:id,name')->orderBy('due_date')->get();
         $today = $now->copy()->startOfDay();
         $totalVencido = (float) $abertos->filter(fn ($p) => $p->due_date->lt($today))->sum('amount');
         $totalAVencer = (float) $abertos->filter(fn ($p) => $p->due_date->gte($today))->sum('amount');

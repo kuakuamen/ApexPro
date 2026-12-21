@@ -6,7 +6,7 @@
 </head>
 <body class="apx-page text-[#0b0b12] min-h-screen">
 @php
-    $per = fn ($p) => match ($p->periodicity) {
+    $per = fn ($p) => $p->duration_cycles ? $p->periodText() : match ($p->periodicity) {
         'monthly' => 'por mês', 'quarterly' => 'a cada 3 meses', 'semiannual' => 'a cada 6 meses',
         'annual' => 'por ano', 'custom' => 'a cada ' . ($p->custom_days ?: 30) . ' dias', default => '',
     };

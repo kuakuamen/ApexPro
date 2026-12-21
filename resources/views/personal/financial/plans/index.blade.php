@@ -5,10 +5,6 @@
 @section('content')
 @php
     $brl = fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
-    $per = fn ($p) => match ($p->periodicity) {
-        'monthly' => 'por mês', 'quarterly' => 'por trimestre', 'semiannual' => 'por semestre',
-        'annual' => 'por ano', 'custom' => 'a cada ' . ($p->custom_days ?? 30) . ' dias', default => '',
-    };
     $inicial = fn ($n) => mb_strtoupper(mb_substr(trim($n ?? '?'), 0, 1));
     $ativos = $plans->where('active', true);
     $inativos = $plans->where('active', false);
@@ -74,7 +70,7 @@
         <div>
             <div class="pl-eyebrow">Financeiro</div>
             <h1 class="pl-title">Seus planos</h1>
-            <p class="pl-sub">Os serviços que você vende e quanto cobra por cada um.</p>
+            <p class="pl-sub">As mensalidades e pacotes que você vende e quanto cobra por cada um.</p>
         </div>
         <a href="{{ route('personal.financial.plans.create') }}" class="pl-new">
             <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
@@ -102,11 +98,11 @@
             @foreach($lista as $plan)
                 @php $alunos = $plan->active_students; @endphp
                 <div class="pl-card {{ $off ? 'off' : '' }}">
-                    <span class="pl-tag">{{ $off ? 'Desativado' : $plan->periodicityLabel() }}</span>
+                    <span class="pl-tag">{{ $off ? 'Desativado' : match (true) { $plan->duration_cycles === 1 => 'Uma vez só', $plan->duration_cycles > 1 => 'Prazo definido', default => $plan->periodicityLabel() } }}</span>
                     <h3>{{ $plan->name }}</h3>
                     @if($plan->description)<p class="desc">{{ $plan->description }}</p>@endif
 
-                    <div class="pl-price"><b>{{ $brl($plan->price) }}</b><span>{{ $per($plan) }}</span></div>
+                    <div class="pl-price"><b>{{ $brl($plan->price) }}</b><span>{{ $plan->periodText() }}</span></div>
 
                     <div class="pl-who">
                         @if($alunos->isNotEmpty())

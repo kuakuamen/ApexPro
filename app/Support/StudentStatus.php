@@ -11,7 +11,8 @@ use Illuminate\Support\Collection;
  * Situação de cada aluno na lista do personal:
  * - ativo:     pagamento em dia (ou sem plano no financeiro);
  * - bloqueado: venceu e não pagou (bloqueado a partir do dia seguinte ao vencimento) ou acesso suspenso;
- * - inativo:   a partir do StudentPlan::INACTIVE_FROM_DAY-º dia sem pagamento, ou desativado pelo personal.
+ * - inativo:   a partir do StudentPlan::INACTIVE_FROM_DAY-º dia sem pagamento, ou desativado pelo personal,
+ *              ou com o plano de duração definida já terminado.
  *
  * Calculado pela data de vencimento, então a lista fica certa mesmo antes da rotina da meia-noite rodar.
  */
@@ -60,7 +61,10 @@ class StudentStatus
             $due = $plan->due_date;
             $daysLate = $due && $due->lt($today) ? (int) $due->diffInDays($today) : 0;
 
-            if ($daysLate >= StudentPlan::INACTIVE_FROM_DAY) {
+            if ($plan->isFinished($today)) {
+                $res = self::make(self::INACTIVE, 'Inativo', 'Plano terminou em ' . $due->format('d/m'), $due, true);
+                $rank = 2;
+            } elseif ($daysLate >= StudentPlan::INACTIVE_FROM_DAY) {
                 $res = self::make(self::INACTIVE, 'Inativo', 'Sem pagamento desde ' . $due->format('d/m'), $due, true);
                 $rank = 2;
             } elseif ($daysLate > 0 || in_array($plan->status, ['suspended', 'overdue'], true)) {
@@ -70,7 +74,7 @@ class StudentStatus
                 $res = self::make(self::BLOCKED, 'Bloqueado', $detail, $due, true);
                 $rank = 1;
             } else {
-                $res = self::make(self::ACTIVE, 'Ativo', $due ? 'Vence ' . $due->format('d/m') : 'Pagamento em dia', $due, true);
+                $res = self::make(self::ACTIVE, 'Ativo', $due ? ($plan->inLastCycle() ? 'Plano termina ' : 'Vence ') . $due->format('d/m') : 'Pagamento em dia', $due, true);
                 $rank = 0;
             }
 

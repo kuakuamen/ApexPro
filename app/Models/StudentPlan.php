@@ -15,6 +15,8 @@ class StudentPlan extends Model
         'due_date',
         'periodicity',
         'custom_days',
+        'duration_cycles',
+        'charges_left',
         'status',
         'never_block',
     ];
@@ -35,6 +37,43 @@ class StudentPlan extends Model
             }
         });
         static::deleting(fn (self $sp) => \App\Support\CardSubscriptions::stopPlan($sp, 'ended'));
+    }
+
+    /** Plano com duração definida que já não tem mais cobrança: due_date passa a ser o dia em que ele termina. */
+    public function inLastCycle(): bool
+    {
+        return $this->charges_left === 0;
+    }
+
+    /** O plano acabou (uma vez só ou prazo definido). Não é dívida: o aluno vai direto para Inativos. */
+    public function isFinished(?\Illuminate\Support\Carbon $today = null): bool
+    {
+        return $this->inLastCycle() && $this->due_date && $this->due_date->lt(($today ?? \Illuminate\Support\Carbon::today())->copy()->startOfDay());
+    }
+
+    /** Dia em que o plano termina; null = renova sozinho. */
+    public function endsOn(): ?\Illuminate\Support\Carbon
+    {
+        if ($this->charges_left === null || ! $this->due_date) {
+            return null;
+        }
+        $end = $this->due_date->copy();
+        for ($i = 0; $i < $this->charges_left; $i++) {
+            $end = \App\Support\StudentBilling::nextDue($end, (string) $this->periodicity, $this->custom_days);
+        }
+
+        return $end;
+    }
+
+    public function periodText(): string
+    {
+        return FinancialPlan::periodTextFor($this->periodicity, $this->custom_days, $this->duration_cycles);
+    }
+
+    /** Planos em que o due_date é uma cobrança de verdade, e não o fim do plano. */
+    public function scopeCharging($q)
+    {
+        return $q->where(fn ($w) => $w->whereNull('charges_left')->orWhere('charges_left', '>', 0));
     }
 
     /** Vencimento até esta data = aluno inativo (já no 5º dia sem pagamento). */
@@ -76,6 +115,9 @@ class StudentPlan extends Model
         }
         $today = ($today ?? \Illuminate\Support\Carbon::today())->copy()->startOfDay();
         $due = $this->due_date->copy()->startOfDay();
+        if ($this->inLastCycle()) {
+            return $due->lt($today); // o plano terminou: a tolerância é só para quem deve
+        }
 
         return $due->lt($today) && (int) $due->diffInDays($today) > (int) $p->block_after_days
             && ! \App\Support\CardSubscriptions::covers($this, $today);
@@ -98,6 +140,8 @@ class StudentPlan extends Model
             'due_date'   => 'date',
             'price'      => 'decimal:2',
             'never_block' => 'boolean',
+            'duration_cycles' => 'integer',
+            'charges_left' => 'integer',
         ];
     }
 
@@ -119,6 +163,7 @@ class StudentPlan extends Model
      *   sem tolerância. A partir do INACTIVE_FROM_DAY-º dia sem pagamento, o aluno aparece como inativo.
      * - plano vencido sem nenhuma cobrança daquele vencimento ganha a cobrança (já como vencida),
      *   para não sumir da lista de quem deve (antes era o botão "Gerar cobranças").
+     * - plano que terminou (sem mais cobranças) não gera dívida nem fica suspenso.
      * Ao dar baixa no pagamento, o plano volta para "active" (markPaid) e o aluno é liberado.
      *
      * @return array{payments_overdue:int, blocked:int, charges_created:int}
@@ -129,7 +174,7 @@ class StudentPlan extends Model
         $scope = fn ($q) => $personalId ? $q->where('personal_id', $personalId) : $q;
 
         $chargesCreated = 0;
-        $missing = $scope(static::query())
+        $missing = $scope(static::query())->charging()
             ->with('financialPlan')
             ->whereIn('status', ['active', 'overdue'])
             ->whereDate('due_date', '<', $today)
@@ -160,7 +205,7 @@ class StudentPlan extends Model
         // no dia seguinte ao vencimento, depois de X dias de tolerância, ou nunca. Aluno marcado
         // "nunca travar" fica de fora.
         $blocked = 0;
-        $late = $scope(static::query())
+        $late = $scope(static::query())->charging()
             ->with('personal:id,block_students,block_after_days')
             ->whereIn('status', ['active', 'overdue'])
             ->where('never_block', false)

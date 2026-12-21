@@ -73,7 +73,7 @@
 
 @php
     $planFields = ['plan_id', 'plan_price', 'plan_start', 'plan_paid', 'plan_method', 'plan_next_due', 'plan_reason'];
-    $saleFieldsTab = ['sale_plan_id', 'sale_price', 'sale_start', 'sale_paid', 'sale_method', 'sale_reason'];
+    $saleFieldsTab = ['service_id', 'service_price', 'service_date', 'service_paid', 'service_method', 'sale_plan_id', 'sale_price', 'sale_start', 'sale_paid', 'sale_method', 'sale_reason'];
     $initialTab = $errors->hasAny($planFields) ? 'plan' : ($errors->hasAny($saleFieldsTab) ? 'sales' : ($errors->hasAny(['doc_file', 'doc_kind', 'doc_title', 'doc_date', 'doc_notes']) ? 'documents' : ($errors->hasAny(['ph_photos', 'ph_photos.*', 'ph_date', 'ph_weight', 'ph_note']) ? 'photos' : (['dietas' => 'diets', 'avaliacoes' => 'measurements', 'evolucao' => 'evolution', 'plano' => 'plan', 'comparativo' => 'comparison', 'treinos' => 'workouts', 'vendas' => 'sales', 'financeiro' => 'finance', 'exames' => 'documents', 'fotos' => 'photos'][request('aba')] ?? 'overview'))));
     $photosNew = \App\Models\PhotoCheckin::where('student_id', $student->id)->where('personal_id', auth()->id())->where('sent_by', 'aluno')->whereNull('seen_at')->count();
 @endphp

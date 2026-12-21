@@ -37,7 +37,7 @@ class FinanceController extends FinancialController
         $vencido = (float) Payment::where('personal_id', $pid)->where('status', 'overdue')->whereNotIn('student_id', $out)
             ->whereYear('due_date', $now->year)->whereMonth('due_date', $now->month)->sum('amount');
 
-        $upcoming = StudentPlan::with('student:id,name', 'financialPlan:id,name,price')
+        $upcoming = StudentPlan::with('student:id,name', 'financialPlan:id,name,price')->charging()
             ->where('personal_id', $pid)->where('status', 'active')->whereNotIn('student_id', $out)
             ->whereBetween('due_date', [$now->copy()->startOfDay(), $now->copy()->addDays(7)->endOfDay()])
             ->orderBy('due_date')->get();
@@ -107,6 +107,7 @@ class FinanceController extends FinancialController
                     'price' => (float) $p->price,
                     'periodicity' => $p->periodicity,
                     'custom_days' => $p->custom_days,
+                    'duration_cycles' => $p->duration_cycles, // null = renova sozinho; 1 = uma vez só
                     'active' => (bool) $p->active,
                     'students' => $p->student_plans_count,
                 ]),
@@ -133,7 +134,7 @@ class FinanceController extends FinancialController
         ));
         $this->updatePlan($request, $p);
 
-        return $this->ok(['plan_id' => $p->id, 'plan' => $p->fresh()->only(['name', 'price', 'periodicity', 'custom_days', 'active'])]);
+        return $this->ok(['plan_id' => $p->id, 'plan' => $p->fresh()->only(['name', 'price', 'periodicity', 'custom_days', 'duration_cycles', 'active'])]);
     }
 
     // ─── Vínculos aluno ↔ plano ─────────────────────────────────────────────
@@ -178,7 +179,7 @@ class FinanceController extends FinancialController
 
         $existing = StudentPlan::with('financialPlan')->where('student_id', $student->id)
             ->where('personal_id', Auth::id())->whereIn('status', ['active', 'overdue'])->first();
-        if ($existing) {
+        if ($existing && ! $existing->isFinished()) {
             return $this->fail('already_assigned', "O aluno já tem o plano \"{$existing->financialPlan?->name}\" ativo.", 409, [
                 'student_plan' => $this->spPayload($existing),
             ]);
@@ -513,6 +514,8 @@ class FinanceController extends FinancialController
             'status' => $sp->status,
             'start_date' => $sp->start_date?->format('Y-m-d'),
             'due_date' => $sp->due_date?->format('Y-m-d'),
+            'ends_on' => $sp->endsOn()?->format('Y-m-d'), // null = renova sozinho
+            'finished' => $sp->isFinished(),
         ];
     }
 

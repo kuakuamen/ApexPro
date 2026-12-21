@@ -7,7 +7,6 @@
     $brl = fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
     $today = \Illuminate\Support\Carbon::today();
     $metodo = fn ($m) => ['pix' => 'Pix', 'cartao' => 'Cartão', 'card' => 'Cartão', 'dinheiro' => 'Dinheiro', 'cash' => 'Dinheiro'][$m] ?? null;
-    $periodo = ['monthly' => 'por mês', 'quarterly' => 'por trimestre', 'semiannual' => 'por semestre', 'annual' => 'por ano'];
 @endphp
 
 <div class="st">
@@ -29,10 +28,11 @@
 
     @forelse($plans as $sp)
         @php
-            $late = $sp->status === 'suspended' || ($sp->due_date && $sp->due_date->lt($today));
-            $dueToday = ! $late && $sp->due_date?->isSameDay($today);
-            [$tone, $label] = $late ? ['r', 'Atrasado'] : ($dueToday ? ['o', 'Vence hoje'] : ['g', 'Em dia']);
-            $cada = $sp->periodicity === 'custom' ? 'a cada ' . ($sp->custom_days ?: 30) . ' dias' : ($periodo[$sp->periodicity] ?? '');
+            $done = $sp->isFinished();
+            $late = ! $done && ($sp->status === 'suspended' || ($sp->due_date && $sp->due_date->lt($today)));
+            $dueToday = ! $late && ! $sp->inLastCycle() && $sp->due_date?->isSameDay($today);
+            [$tone, $label] = $done ? ['r', 'Terminou'] : ($late ? ['r', 'Atrasado'] : ($dueToday ? ['o', 'Vence hoje'] : ['g', 'Em dia']));
+            $cada = $sp->periodText();
         @endphp
         <div class="st-card">
             <div class="st-row" style="align-items:flex-start;">
@@ -45,7 +45,7 @@
             <div style="margin:10px 0 8px;"><b style="font-size:28px;font-weight:800;">{{ $brl($sp->amount()) }}</b> <span class="st-mut" style="font-size:14px;">{{ $cada }}</span></div>
             @foreach([
                 ['calendar', 'Início', $sp->start_date?->format('d/m/Y') ?? '—'],
-                ['clock', $late ? 'Venceu em' : 'Próximo vencimento', $sp->due_date?->format('d/m/Y') ?? '—'],
+                ['clock', $done ? 'Terminou em' : ($sp->inLastCycle() ? 'Termina em' : ($late ? 'Venceu em' : 'Próximo vencimento')), $sp->due_date?->format('d/m/Y') ?? '—'],
                 ['wallet', 'Pagamento', $app[$sp->id]['charge'] ? 'No cartão, automático' : ($app[$sp->id]['card'] || $app[$sp->id]['pix'] ? 'Pelo app ou direto com ' : 'Direto com ') . StudentContext::firstName($sp->personal)],
             ] as [$icon, $k, $v])
                 <div class="st-row" style="padding:11px 0;border-top:1px solid var(--st-line);">
@@ -76,7 +76,7 @@
                 <div class="st-row" style="padding:12px 0;{{ $loop->first ? '' : 'border-top:1px solid var(--st-line);' }}">
                     <span style="color:var(--st-g);">{!! StIcon::svg('check-circle') !!}</span>
                     <div style="flex:1;min-width:0;">
-                        <div class="st-row-title">{{ $p->studentPlan?->financialPlan?->name ?? 'Pagamento' }}</div>
+                        <div class="st-row-title">{{ $p->studentPlan?->financialPlan?->name ?? ($p->service_id ? $p->notes : 'Pagamento') }}</div>
                         <div class="st-row-sub">{{ implode(' · ', $sub) }}</div>
                     </div>
                     <b style="font-size:15px;white-space:nowrap;">{{ $brl($p->amount) }}</b>

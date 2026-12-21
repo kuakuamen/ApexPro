@@ -1,13 +1,14 @@
 {{-- Bloco "Plano e pagamento" do cadastro/edição do aluno. Espera $plans e, na edição, $currentPlan. --}}
 @php
     $currentPlan = $currentPlan ?? null;
+    $services = $planServices ?? collect(); // só no cadastro: lançar um serviço avulso em vez de um plano
     $plansJs = $plans->map(fn ($p) => [
         'id' => $p->id, 'name' => $p->name, 'price' => (float) $p->price,
-        'periodicity' => $p->periodicity, 'days' => $p->custom_days, 'active' => (bool) $p->active,
+        'periodicity' => $p->periodicity, 'days' => $p->custom_days, 'cycles' => $p->duration_cycles, 'text' => $p->periodText(), 'active' => (bool) $p->active,
     ])->values();
     $initPlan = old('plan_id', $currentPlan?->financial_plan_id);
     $initPrice = old('plan_price', $currentPlan ? number_format($currentPlan->amount(), 2, ',', '') : '');
-    $statusTxt = $currentPlan ? match ($currentPlan->status) { 'active' => 'Em dia', 'overdue' => 'Atrasado', 'suspended' => 'Bloqueado', default => $currentPlan->status } : null;
+    $statusTxt = $currentPlan ? match ($currentPlan->isFinished() ? 'finished' : $currentPlan->status) { 'finished' => 'Terminou', 'active' => 'Em dia', 'overdue' => 'Atrasado', 'suspended' => 'Bloqueado', default => $currentPlan->status } : null;
 @endphp
 <style>
     .sp-wrap { color: #14141c; }
@@ -45,15 +46,18 @@
         plans: @js($plansJs),
         hasCurrent: @js((bool) $currentPlan),
         planId: @js($initPlan ? (int) $initPlan : null),
+        serviceId: @js($services->isNotEmpty() && old('service_id') ? (int) old('service_id') : null),
         price: @js((string) $initPrice),
         start: @js(old('plan_start', now()->toDateString())),
         nextDue: @js(old('plan_next_due', $currentPlan?->due_date?->toDateString())),
         paid: @js(old('plan_paid') ?? ''),
         method: @js(old('plan_method', 'pix')),
         get plan() { return this.plans.find(p => p.id === this.planId) || null; },
-        pick(p) { this.planId = p ? p.id : null; if (p) this.price = p.price.toFixed(2).replace('.', ','); },
+        pickService(id, price) { this.planId = null; this.serviceId = id; this.price = price; },
+        pick(p) { this.serviceId = null; this.planId = p ? p.id : null; if (p) this.price = p.price.toFixed(2).replace('.', ','); },
         brl(v) { const n = parseFloat(String(v).includes(',') ? String(v).replace(/\./g, '').replace(',', '.') : v); return isNaN(n) ? 'R$ 0,00' : 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
-        per(p) { return ({ monthly: 'por mês', quarterly: 'por trimestre', semiannual: 'por semestre', annual: 'por ano' })[p.periodicity] || ('a cada ' + (p.days || 30) + ' dias'); },
+        per(p) { return p.text; },
+        get once() { return this.serviceId !== null || (!!this.plan && this.plan.cycles === 1); },
         due() {
             if (!this.plan || !this.start) return '';
             const d = new Date(this.start + 'T12:00:00'); const p = this.plan;
@@ -65,6 +69,7 @@
         fmt(iso) { return iso ? new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR') : ''; }
     }">
     <input type="hidden" name="plan_id" :value="planId ?? ''">
+    @if($services->isNotEmpty())<input type="hidden" name="service_id" :value="serviceId ?? ''">@endif
     <input type="hidden" name="plan_paid" :value="paid">
     <input type="hidden" name="plan_method" :value="paid === '1' ? method : ''">
 
@@ -72,7 +77,8 @@
         <div class="sp-cur">
             <span>Plano atual: <b>{{ $currentPlan->financialPlan?->name }}</b> · R$ {{ number_format($currentPlan->amount(), 2, ',', '.') }}</span>
             <span class="sp-pill {{ $currentPlan->status }}">{{ $statusTxt }}</span>
-            <span style="color:#6b6b80">vence {{ $currentPlan->due_date?->format('d/m/Y') }}</span>
+            <span style="color:#6b6b80">{{ $currentPlan->isFinished() ? 'terminou em' : ($currentPlan->inLastCycle() ? 'termina em' : 'vence') }} {{ $currentPlan->due_date?->format('d/m/Y') }}</span>
+            @if($currentPlan->isFinished())<span style="color:#6b6b80">Para vender o mesmo plano de novo, use a aba <b>Vendas</b>.</span>@endif
         </div>
     @else
         <p class="sp-intro">Escolha o plano do aluno. Se ele ainda não tem plano, deixe em "Sem plano" e vincule depois.</p>
@@ -82,7 +88,7 @@
         <div class="sp-empty">Você ainda não criou nenhum plano. <a href="{{ route('personal.financial.plans.create') }}" target="_blank">Criar plano</a> e depois volte aqui.</div>
     @else
         <div class="sp-plans">
-            <button type="button" class="sp-opt none" :class="planId === null && 'on'" @click="pick(null)">
+            <button type="button" class="sp-opt none" :class="planId === null && serviceId === null && 'on'" @click="pick(null)">
                 <i></i><b>Sem plano</b><span>{{ $currentPlan ? 'encerrar o plano atual' : 'vincular depois' }}</span>
             </button>
             <template x-for="p in plans" :key="p.id">
@@ -93,7 +99,18 @@
         </div>
     @endif
 
-    <div x-show="planId !== null" x-cloak>
+    @if($services->isNotEmpty())
+        <p class="sp-intro"><b>Ou lance só um serviço avulso</b>, sem plano: ele paga uma vez e pronto.</p>
+        <div class="sp-plans">
+            @foreach($services as $sv)
+                <button type="button" class="sp-opt" :class="serviceId === {{ $sv->id }} && 'on'" @click="pickService({{ $sv->id }}, @js(number_format((float) $sv->price, 2, ',', '')))">
+                    <i></i><b>{{ $sv->name }}</b><span>R$ {{ number_format((float) $sv->price, 2, ',', '.') }}</span>
+                </button>
+            @endforeach
+        </div>
+    @endif
+
+    <div x-show="planId !== null || serviceId !== null" x-cloak>
         <div class="sp-row">
             <div class="mb-4">
                 <label class="apx-label">Valor que este aluno paga</label>
@@ -104,13 +121,13 @@
 
             @if($currentPlan)
                 <div class="mb-4">
-                    <label class="apx-label">Próximo vencimento</label>
+                    <label class="apx-label">{{ $currentPlan->inLastCycle() ? 'Plano termina em' : 'Próximo vencimento' }}</label>
                     <input type="date" name="plan_next_due" x-model="nextDue" class="apx-input">
                     @error('plan_next_due') <span class="apx-err">{{ $message }}</span> @enderror
                 </div>
             @else
                 <div class="mb-4">
-                    <label class="apx-label">Começa em</label>
+                    <label class="apx-label" x-text="serviceId !== null ? 'Data' : 'Começa em'">Começa em</label>
                     <input type="date" name="plan_start" x-model="start" class="apx-input">
                     @error('plan_start') <span class="apx-err">{{ $message }}</span> @enderror
                 </div>
@@ -119,7 +136,7 @@
 
         @unless($currentPlan)
             <div class="mb-4">
-                <label class="apx-label">Primeira mensalidade</label>
+                <label class="apx-label" x-text="once ? 'Pagamento' : 'Primeira mensalidade'">Primeira mensalidade</label>
                 <div class="sp-choice">
                     <button type="button" :class="paid === '1' && 'on'" @click="paid = '1'">Já pagou</button>
                     <button type="button" :class="paid === '0' && 'on'" @click="paid = '0'">Vai pagar depois</button>
@@ -132,10 +149,13 @@
                 </div>
                 @error('plan_paid') <span class="apx-err">{{ $message }}</span> @enderror
             </div>
+            <div class="sp-sum" x-show="serviceId !== null" x-cloak>Só um pagamento de <b x-text="brl(price)"></b>, sem próxima cobrança. O aluno fica sem plano.</div>
             <div class="sp-sum" x-show="plan">
-                <b x-text="paid === '' ? 'Escolha se a primeira mensalidade já foi paga' : paid === '1' ? 'Mensalidade de hoje: paga' : 'Mensalidade de ' + fmt(start) + ': em aberto'"></b>
+                <b x-text="paid === '' ? (once ? 'Escolha se ele já pagou' : 'Escolha se a primeira mensalidade já foi paga') : (once ? 'Pagamento' : 'Mensalidade') + (paid === '1' ? ' de hoje: ' + (once ? 'pago' : 'paga') : ' de ' + fmt(start) + ': em aberto')"></b>
                 (<span x-text="brl(price)"></span>).
-                Próximo vencimento em <b x-text="due()"></b>.
+                <span x-show="!once">Próximo vencimento em <b x-text="due()"></b>.</span>
+                <span x-show="once">Sem próxima cobrança: o plano termina em <b x-text="due()"></b>.</span>
+                <span x-show="plan && plan.cycles > 1">São <b x-text="plan ? plan.cycles : ''"></b> cobranças no total e o plano termina sozinho.</span>
             </div>
         @else
             <div class="sp-sum" x-show="plan && plan.id === {{ (int) $currentPlan->financial_plan_id }}">

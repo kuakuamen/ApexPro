@@ -42,7 +42,8 @@ class StudentBilling
     /**
      * Vincula o aluno ao plano.
      * - 1ª cobrança vence no início (start_date): paga agora ou fica pendente;
-     * - a próxima fica agendada para due_date (padrão: início + periodicidade).
+     * - a próxima fica agendada para due_date (padrão: início + periodicidade);
+     * - plano de uma vez só não tem próxima: due_date é o dia em que ele termina.
      *
      * $o: start_date, due_date?, price?, paid_now (bool), payment_method?, discount_type? (none|fixed|percent), discount_value?,
      *     replaced? (snapshot() do contrato que esta venda substitui)
@@ -68,6 +69,8 @@ class StudentBilling
                 'due_date'          => $due->toDateString(),
                 'periodicity'       => $periodicity,
                 'custom_days'       => $customDays,
+                'duration_cycles'   => $plan->duration_cycles,
+                'charges_left'      => $plan->duration_cycles ? $plan->duration_cycles - 1 : null, // a 1ª é a de hoje
                 'status'            => 'active',
             ]);
             $sp->setRelation('financialPlan', $plan);
@@ -97,6 +100,10 @@ class StudentBilling
                 'payment_method'  => $paidNow ? ($o['payment_method'] ?? null) : null,
             ]);
 
+            if ($sp->inLastCycle()) {
+                return $sp;
+            }
+
             Payment::create([
                 'student_plan_id' => $sp->id,
                 'student_id'      => $studentId,
@@ -125,12 +132,19 @@ class StudentBilling
             $planChanged = $sp->financial_plan_id !== $plan->id;
             $previous = $planChanged ? self::snapshot($sp) : null;
             $oldDue = $sp->due_date?->toDateString();
+            // O plano antigo já não tinha mais cobranças: o novo começa quando ele termina (ou hoje, se já terminou).
+            $restart = $planChanged && $sp->inLastCycle();
+            if ($restart) {
+                $nextDue = Carbon::parse($nextDue ?: $oldDue)->max(Carbon::today())->toDateString();
+            }
 
             $sp->fill([
                 'financial_plan_id' => $plan->id,
                 'price'             => $price,
                 'periodicity'       => $planChanged ? $plan->periodicity : $sp->periodicity,
                 'custom_days'       => $planChanged ? $plan->custom_days : $sp->custom_days,
+                'duration_cycles'   => $planChanged ? $plan->duration_cycles : $sp->duration_cycles,
+                'charges_left'      => $planChanged ? $plan->duration_cycles : $sp->charges_left,
             ]);
             if ($nextDue && $nextDue !== $oldDue) {
                 $sp->due_date = $nextDue;
@@ -154,6 +168,12 @@ class StudentBilling
             if ($nextDue && $oldDue && $nextDue !== $oldDue) {
                 Payment::where('student_plan_id', $sp->id)->where('status', 'pending')
                     ->whereDate('due_date', $oldDue)->update(['due_date' => $nextDue]);
+            }
+            if ($restart && ! Payment::where('student_plan_id', $sp->id)->whereIn('status', ['pending', 'overdue'])->whereDate('due_date', $nextDue)->exists()) {
+                Payment::create([
+                    'student_plan_id' => $sp->id, 'student_id' => $sp->student_id, 'personal_id' => $sp->personal_id,
+                    'amount' => $sp->amount(), 'original_amount' => $sp->amount(), 'due_date' => $nextDue, 'status' => 'pending',
+                ]);
             }
 
             return $sp;
@@ -242,12 +262,12 @@ class StudentBilling
     /**
      * Depois que a cobrança do ciclo atual é paga, o plano avança: novo vencimento + próxima cobrança pendente.
      * Se o próximo vencimento já passou (aluno parado vários ciclos), o ciclo recomeça a partir de hoje e a
-     * data é devolvida; senão devolve null. Cobrança antiga (o plano já está num ciclo mais novo) não mexe no plano.
+     * data é devolvida; senão devolve null. Na última cobrança de um plano com duração, só o vencimento anda (dia em que termina). Cobrança antiga (o plano já está num ciclo mais novo) não mexe no plano.
      */
     public static function advanceAfter(Payment $p): ?Carbon
     {
         $sp = $p->studentPlan;
-        if (! $sp || ! $sp->financialPlan || ($sp->due_date && $p->due_date->lt($sp->due_date))) {
+        if (! $sp || ! $sp->financialPlan || $sp->inLastCycle() || ($sp->due_date && $p->due_date->lt($sp->due_date))) {
             return null;
         }
 
@@ -258,7 +278,11 @@ class StudentBilling
             $voltou = $nextDue;
         }
 
-        $sp->update(['due_date' => $nextDue, 'status' => 'active']);
+        $sp->update(['due_date' => $nextDue, 'status' => 'active',
+            'charges_left' => $sp->charges_left === null ? null : $sp->charges_left - 1]);
+        if ($sp->inLastCycle()) {
+            return $voltou;
+        }
 
         $exists = Payment::where('student_plan_id', $sp->id)
             ->whereDate('due_date', $nextDue)
@@ -315,7 +339,8 @@ class StudentBilling
                 ->whereIn('status', ['pending', 'overdue'])
                 ->whereDate('due_date', '>', $p->due_date)
                 ->delete();
-            $sp->update(['due_date' => $p->due_date, 'status' => $late ? 'overdue' : 'active']);
+            $sp->update(['due_date' => $p->due_date, 'status' => $late ? 'overdue' : 'active',
+                'charges_left' => $sp->charges_left !== null && $sp->due_date?->gt($p->due_date) ? $sp->charges_left + 1 : $sp->charges_left]);
         }
 
         return $late;

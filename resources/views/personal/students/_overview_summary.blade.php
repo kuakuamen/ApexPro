@@ -32,8 +32,9 @@
     $ovDietSince = $ovDiet ? ($ovDiet->start_date ?? $ovDiet->created_at) : null;
 
     // Plano
-    $ovSt = $currentPlan?->status;
-    $ovPer = $currentPlan ? match ($currentPlan->periodicity) { 'monthly' => '/mês', 'quarterly' => '/trimestre', 'semiannual' => '/semestre', 'annual' => '/ano', default => ' a cada ' . ($currentPlan->custom_days ?? 30) . ' dias' } : '';
+    $ovDone = (bool) $currentPlan?->isFinished();
+    $ovSt = $ovDone ? 'finished' : $currentPlan?->status;
+    $ovPer = $currentPlan?->duration_cycles ? ' ' . $currentPlan->periodText() : ($currentPlan ? match ($currentPlan->periodicity) { 'monthly' => '/mês', 'quarterly' => '/trimestre', 'semiannual' => '/semestre', 'annual' => '/ano', default => ' a cada ' . ($currentPlan->custom_days ?? 30) . ' dias' } : '');
 
     // Financeiro
     $ovLatePays = $planPayments->filter(fn ($p) => $p->status === 'overdue' || ($p->status === 'pending' && $p->due_date && $p->due_date->lt($ovToday)));
@@ -161,10 +162,10 @@
             <div class="ov-ey">Plano</div>
             @if($currentPlan)
                 <div class="ov-t">{{ $currentPlan->financialPlan?->name ?? 'Plano' }}</div>
-                <span class="ov-pill {{ $ovPl }}">{{ match ($ovSt) { 'active' => 'Ativo', 'overdue' => 'Atrasado', 'suspended' => 'Bloqueado', default => ucfirst((string) $ovSt) } }}</span>
+                <span class="ov-pill {{ $ovPl }}">{{ match ($ovSt) { 'finished' => 'Terminou', 'active' => 'Ativo', 'overdue' => 'Atrasado', 'suspended' => 'Bloqueado', default => ucfirst((string) $ovSt) } }}</span>
                 <div class="ov-s">
                     <b>{{ $ovBrl($currentPlan->amount()) }}</b>{{ $ovPer }}<br>
-                    @if($currentPlan->due_date)Vencimento: <b>{{ $currentPlan->due_date->format('d/m/Y') }}</b>@endif
+                    @if($currentPlan->due_date){{ $ovDone ? 'Terminou em' : ($currentPlan->inLastCycle() ? 'Termina em' : 'Vencimento') }}: <b>{{ $currentPlan->due_date->format('d/m/Y') }}</b>@endif
                     @if($currentPlan->start_date)<br>Cliente desde {{ $currentPlan->start_date->format('m/Y') }}@endif
                 </div>
             @else

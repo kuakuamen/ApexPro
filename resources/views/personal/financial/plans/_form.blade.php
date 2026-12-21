@@ -4,6 +4,7 @@
     $action = $editing ? route('personal.financial.plans.update', $plan) : route('personal.financial.plans.store');
     $val = fn ($field, $default = '') => old($field, $editing ? $plan->$field : ($model[$field] ?? $default));
     $models = \App\Http\Controllers\FinancialController::PLAN_MODELS;
+    $cycles = (int) $val('duration_cycles');
     $priceVal = $val('price');
     $priceVal = $priceVal === '' || $priceVal === null ? '' : number_format((float) $priceVal, 2, ',', '');
 @endphp
@@ -35,6 +36,7 @@
     .pf-seg button { padding: 9px 14px; border: 1px solid var(--line); border-radius: 11px; font-size: 13.5px; font-weight: 600; color: #4b4b63; background: #fff; }
     .pf-seg button:hover { border-color: #c4b5fd; }
     .pf-seg button.on { border-color: #8b5cf6; background: #f5f3ff; color: #5b21b6; box-shadow: 0 0 0 2px rgba(139, 92, 246, .15); }
+    .pf-hint { font-size: 12.5px; color: var(--mute); margin-top: 8px; line-height: 1.45; }
     .pf-days { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13.5px; color: var(--mute); }
     .pf-days input { width: 90px; }
     .pf-foot { display: flex; justify-content: flex-end; gap: 10px; padding-top: 6px; border-top: 1px solid #f3f3f8; margin-top: 6px; padding-top: 16px; }
@@ -47,7 +49,7 @@
     .pf-pc::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--grad); }
     .pf-pc h4 { font-size: 16px; font-weight: 700; word-break: break-word; }
     .pf-pc p { font-size: 12.5px; color: var(--mute); margin-top: 3px; white-space: pre-line; word-break: break-word; }
-    .pf-pc .pr { margin-top: 12px; display: flex; align-items: baseline; gap: 6px; }
+    .pf-pc .pr { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
     .pf-pc .pr b { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
     .pf-pc .pr span { font-size: 12.5px; color: var(--mute); }
     .pf-note { font-size: 12.5px; color: var(--mute); margin-top: 12px; line-height: 1.45; }
@@ -60,14 +62,28 @@
         price: @js($priceVal),
         periodicity: @js((string) $val('periodicity', 'monthly')),
         days: @js((string) $val('custom_days')),
-        opts: { monthly: 'por mês', quarterly: 'por trimestre', semiannual: 'por semestre', annual: 'por ano', custom: 'personalizado' },
+        mode: @js($cycles ? 'term' : 'renew'),
+        times: @js((string) ($cycles ?: 3)),
+        opts: { monthly: 'por mês', quarterly: 'por trimestre', semiannual: 'por semestre', annual: 'por ano' },
+        cycles() { return this.mode === 'renew' ? '' : (parseInt(this.times) || ''); },
+        lengthText() {
+            const c = this.cycles() || 0;
+            if (this.periodicity === 'custom') { const d = c * (parseInt(this.days) || 0); return d ? d + (d === 1 ? ' dia' : ' dias') : '—'; }
+            const n = c * { monthly: 1, quarterly: 3, semiannual: 6, annual: 12 }[this.periodicity];
+            if (!n) return '—';
+            return n % 12 === 0 ? (n / 12) + (n === 12 ? ' ano' : ' anos') : n + (n === 1 ? ' mês' : ' meses');
+        },
+        totalText() { const n = parseFloat(this.num()) * (this.cycles() || 0); return isNaN(n) ? '' : 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
         useModel(m) { this.name = m.name; this.description = m.description; this.periodicity = m.periodicity; this.$nextTick(() => this.$refs.price.focus()); },
         num() { const s = String(this.price).trim(); return s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s; },
         priceText() {
             const n = parseFloat(this.num());
             return isNaN(n) ? 'R$ 0,00' : 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         },
-        perText() { return this.periodicity === 'custom' ? 'a cada ' + (this.days || '—') + ' dias' : this.opts[this.periodicity]; },
+        perText() {
+            const per = this.periodicity === 'custom' ? 'a cada ' + (this.days || '—') + ' dias' : this.opts[this.periodicity];
+            return this.mode === 'term' ? per + ', durante ' + this.lengthText() : per;
+        },
         submit(e) { this.$refs.priceReal.value = this.num(); }
     }">
     @include('personal.financial._nav', ['activeTab' => 'plans', 'light' => true])
@@ -77,7 +93,7 @@
         Voltar para os planos
     </a>
     <h1 class="pf-title">{{ $editing ? 'Editar plano' : 'Novo plano' }}</h1>
-    <p class="pf-sub">{{ $editing ? 'Mudar o valor aqui vale para as próximas cobranças; as que já foram geradas continuam como estão.' : 'Dê um nome que o aluno entenda, o valor e de quanto em quanto tempo ele paga.' }}</p>
+    <p class="pf-sub">{{ $editing ? 'Mudar o valor aqui vale para as próximas cobranças; as que já foram geradas continuam como estão.' : 'Dê um nome que o aluno entenda, o valor e por quanto tempo o plano dura.' }}</p>
 
     @if($errors->any())
         <div class="pf-err">@foreach($errors->all() as $e)<div>• {{ $e }}</div>@endforeach</div>
@@ -114,6 +130,19 @@
             </div>
 
             <div class="pf-f">
+                <label>Duração do plano</label>
+                <input type="hidden" name="duration_cycles" :value="cycles()">
+                <div class="pf-seg">
+                    <button type="button" :class="mode === 'renew' && 'on'" @click="mode = 'renew'">Renova sozinho</button>
+                    <button type="button" :class="mode === 'term' && 'on'" @click="mode = 'term'">Prazo definido</button>
+                </div>
+                <p class="pf-hint" x-show="mode === 'renew'">Continua cobrando até você encerrar. É a mensalidade comum.</p>
+                <p class="pf-hint" x-show="mode === 'term'" x-cloak>Cobra o número de vezes que você escolher e termina sozinho.</p>
+                @unless($editing)<p class="pf-hint">Aula ou avaliação avulsa? Crie em <a href="{{ route('personal.financial.services') }}" style="color:#6d28d9;font-weight:700">Serviços</a>.</p>@endunless
+                @if($editing)<p class="pf-hint">Mudar a duração vale para os próximos alunos. Quem já está neste plano continua como estava.</p>@endif
+            </div>
+
+            <div class="pf-f">
                 <label>De quanto em quanto tempo ele paga</label>
                 <input type="hidden" name="periodicity" :value="periodicity">
                 <div class="pf-seg">
@@ -126,6 +155,10 @@
                 <div class="pf-days" x-show="periodicity === 'custom'" x-cloak>
                     A cada <input class="pf-in" type="number" min="1" name="custom_days" x-model="days" :required="periodicity === 'custom'"> dias
                 </div>
+                <div class="pf-days" x-show="mode === 'term'" x-cloak>
+                    O aluno paga <input class="pf-in" type="number" min="1" max="60" x-model="times" aria-label="Quantas vezes o aluno paga" :disabled="mode !== 'term'" :required="mode === 'term'"> vezes
+                </div>
+                <p class="pf-hint" x-show="mode === 'term' && cycles() > 0" x-cloak>Dura <b x-text="lengthText()"></b><span x-show="totalText()">, <span x-text="totalText()"></span> no total</span>. Depois o aluno vai para Inativos, sem ficar devendo.</p>
             </div>
 
             <div class="pf-f">

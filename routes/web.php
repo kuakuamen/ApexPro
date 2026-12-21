@@ -136,6 +136,8 @@ Route::get('/alunos/{student}', [PersonalController::class, 'showStudent'])->nam
 Route::put('/alunos/{student}/plano', [PersonalController::class, 'updateStudentPlan'])->name('students.plan.update');
 Route::patch('/alunos/{student}/nunca-travar', [PersonalController::class, 'toggleNeverBlock'])->name('students.never-block');
 Route::post('/alunos/{student}/vendas', [PersonalController::class, 'storeSale'])->name('students.sales.store');
+Route::post('/alunos/{student}/servicos', [\App\Http\Controllers\ServiceController::class, 'launch'])->name('students.services.store');
+Route::delete('/alunos/{student}/servicos/{payment}', [\App\Http\Controllers\ServiceController::class, 'cancel'])->name('students.services.destroy');
 Route::delete('/alunos/{student}/vendas/{sale}', [PersonalController::class, 'destroySale'])->name('students.sales.destroy');
 Route::post('/alunos/{student}/exames', [\App\Http\Controllers\StudentDocumentController::class, 'store'])->middleware('throttle:30,1')->name('students.documents.store');
 Route::get('/alunos/{student}/exames/{document}', [\App\Http\Controllers\StudentDocumentController::class, 'show'])->whereNumber('document')->name('students.documents.show');
@@ -246,6 +248,11 @@ Route::patch('/alunos/{student}/reset-password', [PersonalController::class, 're
         Route::patch('/vinculos/{sp}/toggle-acesso', [FinancialController::class, 'toggleStudentAccess'])   ->name('student-plans.toggle');
         Route::delete('/vinculos/{sp}',              [FinancialController::class, 'destroyAssignment'])     ->name('student-plans.destroy');
         Route::post('/verificar-inadimplencia',      [FinancialController::class, 'runSuspendCheck'])        ->name('run-suspend-check');
+        Route::get('/servicos', [\App\Http\Controllers\ServiceController::class, 'index'])->name('services');
+        Route::post('/servicos', [\App\Http\Controllers\ServiceController::class, 'store'])->name('services.store');
+        Route::put('/servicos/{service}', [\App\Http\Controllers\ServiceController::class, 'update'])->name('services.update');
+        Route::patch('/servicos/{service}/ativo', [\App\Http\Controllers\ServiceController::class, 'toggle'])->name('services.toggle');
+        Route::delete('/servicos/{service}', [\App\Http\Controllers\ServiceController::class, 'destroy'])->name('services.destroy');
         Route::get('/pagamentos',                    [FinancialController::class, 'payments'])              ->name('payments');
         Route::post('/pagamentos',                   [FinancialController::class, 'storePayment'])          ->name('payments.store');
         Route::patch('/pagamentos/{p}/pago',         [FinancialController::class, 'markPaid'])              ->name('payments.mark-paid');

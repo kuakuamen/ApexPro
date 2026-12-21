@@ -8,6 +8,7 @@ class Payment extends Model
 {
     protected $fillable = [
         'student_plan_id',
+        'service_id',
         'student_id',
         'personal_id',
         'amount',
@@ -57,6 +58,12 @@ class Payment extends Model
     public function studentPlan()
     {
         return $this->belongsTo(StudentPlan::class);
+    }
+
+    /** Serviço avulso (aula avulsa, avaliação...); vazio em mensalidade e em lançamento livre. */
+    public function service()
+    {
+        return $this->belongsTo(Service::class);
     }
 
     public function student()

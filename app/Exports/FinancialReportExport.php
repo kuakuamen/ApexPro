@@ -24,7 +24,7 @@ class FinancialReportExport implements FromCollection, WithHeadings, WithTitle, 
 
             return [
                 $p->student->name ?? '—',
-                $p->studentPlan?->financialPlan?->name ?? ($p->student_plan_id ? '—' : 'Avulso' . ($p->notes ? ' · ' . $p->notes : '')),
+                $p->studentPlan?->financialPlan?->name ?? ($p->student_plan_id ? '—' : ($p->service_id ? 'Serviço' : 'Avulso') . ($p->notes ? ' · ' . $p->notes : '')),
                 $p->due_date?->format('d/m/Y') ?? '—',
                 $p->paid_at?->format('d/m/Y') ?? '—',
                 round($orig, 2),
@@ -38,7 +38,7 @@ class FinancialReportExport implements FromCollection, WithHeadings, WithTitle, 
 
     public function headings(): array
     {
-        return ['Aluno', 'Plano', 'Vencimento', 'Pago em', 'Valor (R$)', 'Desconto (R$)', 'Valor final (R$)', 'Situação', 'Forma'];
+        return ['Aluno', 'Plano ou serviço', 'Vencimento', 'Pago em', 'Valor (R$)', 'Desconto (R$)', 'Valor final (R$)', 'Situação', 'Forma'];
     }
 
     public function title(): string

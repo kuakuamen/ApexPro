@@ -64,7 +64,7 @@ class BillingDigest
         $items = collect();
 
         // Vence hoje (planos ativos)
-        $plans = StudentPlan::with('student', 'financialPlan')
+        $plans = StudentPlan::with('student', 'financialPlan')->charging()
             ->where('personal_id', $personal->id)
             ->where('status', 'active')
             ->whereHas('student', fn ($q) => $q->where('is_active', true)) // aluno desativado não entra

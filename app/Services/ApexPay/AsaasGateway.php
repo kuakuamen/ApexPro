@@ -217,10 +217,10 @@ class AsaasGateway implements PaymentGateway
         return $date && $date->gt(Carbon::today()) ? $date->copy()->startOfDay() : Carbon::today();
     }
 
-    /** Planos por número de dias e com valor abaixo do mínimo ficam no pagamento direto ao personal. */
+    /** Planos por número de dias, com duração definida (o cartão não pararia sozinho) e com valor abaixo do mínimo ficam no pagamento direto ao personal. */
     public static function supports(StudentPlan $plan): bool
     {
-        return isset(self::CYCLES[$plan->periodicity]) && $plan->financialPlan
+        return isset(self::CYCLES[$plan->periodicity]) && $plan->financialPlan && $plan->charges_left === null
             && $plan->financialPlan->periodicity === $plan->periodicity
             && $plan->amount() >= config('apexpay.min_charge');
     }

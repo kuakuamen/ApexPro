@@ -119,11 +119,18 @@
                 @foreach($students as $s)<option value="{{ $s->id }}" @selected((int) $studentId === $s->id)>{{ $s->name }}</option>@endforeach
             </select>
         </label>
-        <label>Plano
+        <label>Plano ou serviço
             <select name="plan_id">
                 <option value="">Todos</option>
-                @foreach($plans as $pl)<option value="{{ $pl->id }}" @selected((string) $planFilter === (string) $pl->id)>{{ $pl->name }}</option>@endforeach
-                <option value="avulso" @selected($planFilter === 'avulso')>Avulsos</option>
+                <optgroup label="Planos">
+                    <option value="planos" @selected($planFilter === 'planos')>Todos os planos</option>
+                    @foreach($plans as $pl)<option value="{{ $pl->id }}" @selected((string) $planFilter === (string) $pl->id)>{{ $pl->name }}</option>@endforeach
+                </optgroup>
+                <optgroup label="Serviços">
+                    <option value="servicos" @selected($planFilter === 'servicos')>Todos os serviços</option>
+                    @foreach($services as $sv)<option value="s{{ $sv->id }}" @selected($planFilter === 's' . $sv->id)>{{ $sv->name }}</option>@endforeach
+                </optgroup>
+                <option value="avulso" @selected($planFilter === 'avulso')>Outros avulsos</option>
             </select>
         </label>
         <label>Forma
@@ -202,7 +209,7 @@
 
         {{-- Por plano --}}
         <div class="rp-card">
-            <div class="rp-h"><h2>Por plano</h2></div>
+            <div class="rp-h"><h2>Por plano e serviço</h2></div>
             @if($porPlano->isEmpty())
                 <p class="rp-empty">Nenhum pagamento no período.</p>
             @else
@@ -210,7 +217,7 @@
                 @foreach($porPlano as $i => $f)
                     <div class="rp-li">
                         <i class="dot" style="background:{{ $planCores[$i % 6] }}"></i>
-                        <span>{{ $f['label'] }} <span class="n">· {{ $f['alunos'] }} {{ $f['alunos'] === 1 ? 'aluno' : 'alunos' }}</span></span>
+                        <span>{{ $f['label'] }} <span class="n">· {{ $f['servico'] ? 'serviço · ' : '' }}{{ $f['alunos'] }} {{ $f['alunos'] === 1 ? 'aluno' : 'alunos' }}</span></span>
                         <span class="pct">{{ $totalRecebido > 0 ? round($f['total'] / $totalRecebido * 100) : 0 }}%</span>
                         <b>{{ $brl($f['total']) }}</b>
                     </div>
@@ -227,13 +234,13 @@
         @else
             <div class="rp-scroll">
                 <table class="rp-tbl">
-                    <thead><tr><th>Pago em</th><th>Aluno</th><th>Plano</th><th>Forma</th><th class="num">Valor</th></tr></thead>
+                    <thead><tr><th>Pago em</th><th>Aluno</th><th>Plano ou serviço</th><th>Forma</th><th class="num">Valor</th></tr></thead>
                     <tbody>
                         @foreach($recebidos as $p)
                             <tr>
                                 <td>{{ $p->paid_at?->format('d/m/Y') }}</td>
                                 <td class="name">@if($p->student)<a href="{{ route('personal.students.show', ['student' => $p->student_id, 'aba' => 'plano']) }}">{{ $p->student->name }}</a>@else — @endif</td>
-                                <td>{{ $p->studentPlan?->financialPlan?->name ?? ($p->student_plan_id ? '—' : 'Avulso' . ($p->notes ? ' · ' . $p->notes : '')) }}</td>
+                                <td>{{ $p->studentPlan?->financialPlan?->name ?? ($p->student_plan_id ? '—' : ($p->service_id ? 'Serviço' : 'Avulso') . ($p->notes ? ' · ' . $p->notes : '')) }}</td>
                                 <td>@if($p->payment_method)<span class="rp-pill {{ $p->payment_method }}">{{ $metodo[$p->payment_method] ?? $p->payment_method }}</span>@else — @endif</td>
                                 <td class="num">@if($p->original_amount && (float) $p->original_amount > (float) $p->amount)<s>{{ $brl($p->original_amount) }}</s>@endif{{ $brl($p->amount) }}</td>
                             </tr>
@@ -256,14 +263,14 @@
         @else
             <div class="rp-scroll">
                 <table class="rp-tbl">
-                    <thead><tr><th>Vencimento</th><th>Aluno</th><th>Plano</th><th>Situação</th><th class="num">Valor</th></tr></thead>
+                    <thead><tr><th>Vencimento</th><th>Aluno</th><th>Plano ou serviço</th><th>Situação</th><th class="num">Valor</th></tr></thead>
                     <tbody>
                         @foreach($abertos as $p)
                             @php $late = $p->due_date->lt($today); @endphp
                             <tr>
                                 <td>{{ $p->due_date->format('d/m/Y') }}</td>
                                 <td class="name">@if($p->student)<a href="{{ route('personal.students.show', ['student' => $p->student_id, 'aba' => 'plano']) }}">{{ $p->student->name }}</a>@else — @endif</td>
-                                <td>{{ $p->studentPlan?->financialPlan?->name ?? ($p->student_plan_id ? '—' : 'Avulso' . ($p->notes ? ' · ' . $p->notes : '')) }}</td>
+                                <td>{{ $p->studentPlan?->financialPlan?->name ?? ($p->student_plan_id ? '—' : ($p->service_id ? 'Serviço' : 'Avulso') . ($p->notes ? ' · ' . $p->notes : '')) }}</td>
                                 <td><span class="rp-pill {{ $late ? 'late' : 'soon' }}">{{ $late ? 'Vencido' : 'A vencer' }}</span></td>
                                 <td class="num">{{ $brl($p->amount) }}</td>
                             </tr>

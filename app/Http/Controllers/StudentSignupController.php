@@ -289,7 +289,7 @@ class StudentSignupController extends Controller
 
     private function cardFits(FinancialPlan $plan): bool
     {
-        $sp = new StudentPlan(['periodicity' => $plan->periodicity, 'financial_plan_id' => $plan->id]);
+        $sp = new StudentPlan(['periodicity' => $plan->periodicity, 'financial_plan_id' => $plan->id, 'charges_left' => $plan->duration_cycles]);
         $sp->setRelation('financialPlan', $plan);
 
         return AsaasGateway::supports($sp);

@@ -2,8 +2,9 @@
 @php
     $brl = fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
     $st = $currentPlan?->status;
-    $stTxt = match ($st) { 'active' => 'Em dia', 'overdue' => 'Atrasado', 'suspended' => 'Bloqueado', default => null };
-    $per = $currentPlan ? match ($currentPlan->periodicity) { 'monthly' => 'por mês', 'quarterly' => 'por trimestre', 'semiannual' => 'por semestre', 'annual' => 'por ano', default => 'a cada ' . ($currentPlan->custom_days ?? 30) . ' dias' } : '';
+    $done = (bool) $currentPlan?->isFinished();
+    $stTxt = $done ? 'Terminou' : match ($st) { 'active' => 'Em dia', 'overdue' => 'Atrasado', 'suspended' => 'Bloqueado', default => null };
+    $per = $currentPlan ? $currentPlan->periodText() : '';
 @endphp
 <style>
     .pc { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; background: #fff; border: 1px solid #ececf3; border-radius: 20px; padding: 18px 20px; margin-bottom: 24px; color: #14141c; box-shadow: 0 1px 2px rgba(20,20,40,.04), 0 10px 30px -18px rgba(20,20,40,.18); }
@@ -46,7 +47,10 @@
         <span class="pc-pill {{ $st }}">{{ $stTxt }}</span>
 
         <div class="pc-facts">
-            <div><span>Vencimento:</span> <b>{{ $currentPlan->due_date?->format('d/m/Y') }}</b></div>
+            <div><span>{{ $done ? 'Terminou em:' : ($currentPlan->inLastCycle() ? 'Termina em:' : 'Vencimento:') }}</span> <b>{{ $currentPlan->due_date?->format('d/m/Y') }}</b></div>
+            @if($currentPlan->charges_left > 0)
+                <div><span>Último dia do plano:</span> <b>{{ $currentPlan->endsOn()->format('d/m/Y') }}</b></div>
+            @endif
             @if($planLastPaid)
                 <div><span>Último pagamento:</span> <b>{{ $planLastPaid->paid_at?->format('d/m/Y') }} · {{ $brl($planLastPaid->amount) }}</b></div>
             @endif

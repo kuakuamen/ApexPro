@@ -130,6 +130,7 @@
         paid: @js(old('paid', '1')),
         fMethod: @js(old('payment_method') ?: 'pix'),
         notes: @js(old('notes', '')),
+        svc: @js(old('service_id', '')),
         brl(v) { return 'R$ ' + (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
         get disc() { const d = parseFloat(String(this.dVal).replace(',', '.')) || 0; if (!this.pay) return 0; return this.dType === 'percent' ? Math.min(d, 100) / 100 * this.pay.amount : Math.min(d, this.pay.amount); },
         get student() { return this.students.find(s => s.id === this.st) || null; },
@@ -207,7 +208,7 @@
         @forelse($payments as $p)
             @php
                 $late = $p->status === 'overdue' || ($p->status === 'pending' && $p->due_date->lt($today));
-                $what = $p->studentPlan?->financialPlan?->name ?? ($p->student_plan_id === null ? 'Avulso' . ($p->notes ? ' · ' . $p->notes : '') : '—');
+                $what = $p->studentPlan?->financialPlan?->name ?? ($p->student_plan_id === null ? ($p->service_id ? 'Serviço' : 'Avulso') . ($p->notes ? ' · ' . $p->notes : '') : '—');
                 $link = $wa($p);
                 $photo = $p->student?->profile_photo_url;
             @endphp
@@ -343,7 +344,16 @@
             </div>
 
             <label class="pg-lbl">O que é?</label>
-            <input type="text" name="notes" x-model="notes" maxlength="120" class="pg-in" placeholder="Ex.: aula avulsa, avaliação física, elástico">
+            <input type="hidden" name="service_id" :value="svc">
+            @if($services->isNotEmpty())
+                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
+                    @foreach($services as $sv)
+                        <button type="button" class="pg-btn" style="padding:7px 12px;font-size:13px" :style="svc == {{ $sv->id }} && 'border-color:#8b5cf6;background:#f5f3ff;color:#5b21b6'"
+                                @click="svc = {{ $sv->id }}; notes = @js($sv->name); amount = @js(number_format((float) $sv->price, 2, ',', ''))">{{ $sv->name }}</button>
+                    @endforeach
+                </div>
+            @endif
+            <input type="text" name="notes" x-model="notes" @input="svc = ''" maxlength="120" class="pg-in" placeholder="Ex.: aula avulsa, avaliação física, elástico">
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
                 <div>

@@ -2,7 +2,7 @@
     $brl = fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
     $metodo = ['pix' => 'Pix', 'cartao' => 'Cartão', 'dinheiro' => 'Dinheiro', 'outro' => 'Outro'];
     $today = now()->startOfDay();
-    $plano = fn ($p) => $p->studentPlan?->financialPlan?->name ?? ($p->student_plan_id ? '—' : 'Avulso' . ($p->notes ? ' · ' . $p->notes : ''));
+    $plano = fn ($p) => $p->studentPlan?->financialPlan?->name ?? ($p->student_plan_id ? '—' : ($p->service_id ? 'Serviço' : 'Avulso') . ($p->notes ? ' · ' . $p->notes : ''));
 @endphp
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -59,7 +59,7 @@
         </tbody></table>
     </td>
     <td>
-        <h2>Por plano</h2>
+        <h2>Por plano e serviço</h2>
         <table class="t"><tbody>
             @forelse($porPlano as $f)
                 <tr><td>{{ $f['label'] }} <span class="muted">· {{ $f['alunos'] }} {{ $f['alunos'] === 1 ? 'aluno' : 'alunos' }}</span></td><td class="num">{{ $totalRecebido > 0 ? round($f['total'] / $totalRecebido * 100) : 0 }}%</td><td class="num"><b>{{ $brl($f['total']) }}</b></td></tr>
@@ -70,7 +70,7 @@
 
 <h2>Extrato do que foi recebido</h2>
 <table class="t">
-    <thead><tr><th>Pago em</th><th>Aluno</th><th>Plano</th><th>Forma</th><th class="num">Valor</th></tr></thead>
+    <thead><tr><th>Pago em</th><th>Aluno</th><th>Plano ou serviço</th><th>Forma</th><th class="num">Valor</th></tr></thead>
     <tbody>
         @forelse($recebidos as $p)
             <tr><td>{{ $p->paid_at?->format('d/m/Y') }}</td><td>{{ $p->student->name ?? '—' }}</td><td>{{ $plano($p) }}</td><td>{{ $metodo[$p->payment_method] ?? '—' }}</td><td class="num">{{ $brl($p->amount) }}</td></tr>
@@ -82,7 +82,7 @@
 @if($abertos->isNotEmpty())
 <h2>Ficou em aberto</h2>
 <table class="t">
-    <thead><tr><th>Vencimento</th><th>Aluno</th><th>Plano</th><th>Situação</th><th class="num">Valor</th></tr></thead>
+    <thead><tr><th>Vencimento</th><th>Aluno</th><th>Plano ou serviço</th><th>Situação</th><th class="num">Valor</th></tr></thead>
     <tbody>
         @foreach($abertos as $p)
             <tr><td>{{ $p->due_date->format('d/m/Y') }}</td><td>{{ $p->student->name ?? '—' }}</td><td>{{ $plano($p) }}</td><td class="{{ $p->due_date->lt($today) ? 'red' : '' }}">{{ $p->due_date->lt($today) ? 'Vencido' : 'A vencer' }}</td><td class="num">{{ $brl($p->amount) }}</td></tr>

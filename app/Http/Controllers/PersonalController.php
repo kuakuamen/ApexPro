@@ -329,7 +329,9 @@ class PersonalController extends Controller
     {
         $plans = \App\Models\FinancialPlan::where('personal_id', Auth::id())->where('active', true)->orderBy('price')->get();
 
-        return view('personal.students.create', compact('plans'));
+        $planServices = \App\Models\Service::where('personal_id', Auth::id())->where('active', true)->orderBy('name')->get();
+
+        return view('personal.students.create', compact('plans', 'planServices'));
     }
 
     /** Campos do bloco "Plano e pagamento" do cadastro/edição do aluno. */
@@ -349,16 +351,17 @@ class PersonalController extends Controller
 
         return $request->validate([
             'plan_id'       => $planRule,
+            'service_id'    => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('services', 'id')->where('personal_id', Auth::id())],
             'plan_price'    => 'nullable|numeric|min:0',
             'plan_start'    => 'nullable|date',
             // O formulário manda vazio quando o personal não escolheu: nunca presumir que já pagou
-            'plan_paid'     => [\Illuminate\Validation\Rule::requiredIf($request->filled('plan_id') && $request->has('plan_paid') && ! $this->hasPlan($student)), 'nullable', 'in:0,1'],
+            'plan_paid'     => [\Illuminate\Validation\Rule::requiredIf(($request->filled('plan_id') || $request->filled('service_id')) && $request->has('plan_paid') && ! $this->hasPlan($student)), 'nullable', 'in:0,1'],
             'plan_method'   => 'nullable|in:pix,cartao,dinheiro,outro',
             'plan_next_due' => 'nullable|date',
         ], [
             'plan_id.exists' => 'Escolha um dos seus planos.',
             'plan_price.numeric' => 'Valor do plano inválido.',
-            'plan_paid.required' => 'Escolha se a primeira mensalidade já foi paga ou se ele vai pagar depois.',
+            'plan_paid.required' => 'Escolha se ele já pagou ou se vai pagar depois.',
         ]);
     }
 
@@ -490,6 +493,15 @@ class PersonalController extends Controller
 
             // 3. Plano e pagamento (opcional)
             $planMsg = $this->applyStudentPlan($student, $planInput);
+
+            // Sem plano, só um serviço avulso
+            if (empty($planInput['plan_id']) && ! empty($planInput['service_id'])) {
+                $service = \App\Models\Service::where('personal_id', Auth::id())->findOrFail($planInput['service_id']);
+                $paid = ($planInput['plan_paid'] ?? '0') === '1';
+                $service->charge($student->id, (float) ($planInput['plan_price'] ?? $service->price),
+                    $planInput['plan_start'] ?? now()->toDateString(), $paid, $planInput['plan_method'] ?? null);
+                $planMsg = 'Serviço lançado: ' . $service->name . ($paid ? ', já pago.' : ', em aberto.');
+            }
         });
 
         return redirect()->route('personal.dashboard')->with('success', 'Aluno cadastrado com sucesso!' . ($planMsg ? ' ' . $planMsg : ''));
@@ -720,8 +732,10 @@ class PersonalController extends Controller
             ->orderBy('price')->get();
         $planChanges = \App\Models\StudentPlanChange::where('personal_id', Auth::id())->where('student_id', $student->id)->latest('id')->limit(30)->get();
 
+        $services = \App\Models\Service::where('personal_id', Auth::id())->where('active', true)->orderBy('name')->get();
+
         return view('personal.students.show', compact(
-            'student', 'evo', 'plans', 'planChanges', 'currentPlan', 'planOverdue', 'planLastPaid', 'planPayments', 'studentSales', 'measurements', 'workouts', 'workoutLastDone', 'diets',
+            'student', 'evo', 'services', 'plans', 'planChanges', 'currentPlan', 'planOverdue', 'planLastPaid', 'planPayments', 'studentSales', 'measurements', 'workouts', 'workoutLastDone', 'diets',
             'measurementsChronological', 'evolutionDates', 'evolutionWeights', 'evolutionMuscleMasses', 'evolutionBodyFats',
             'aiAssessments'
         ));

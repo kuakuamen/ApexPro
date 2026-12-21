@@ -20,7 +20,11 @@
     <div class="lk-in">
         <div class="lk-ic">🔒</div>
         <b>Seu treino está esperando por você</b>
-        <span>A mensalidade com {{ $pName }} venceu dia {{ $access['due']->format('d/m') }}. Renove para liberar o treino e a dieta.</span>
+        @if($access['ended'])
+            <span>Seu plano com {{ $pName }} terminou dia {{ $access['due']->format('d/m') }}. Contrate de novo para liberar o treino e a dieta.</span>
+        @else
+            <span>A mensalidade com {{ $pName }} venceu dia {{ $access['due']->format('d/m') }}. Renove para liberar o treino e a dieta.</span>
+        @endif
         @include('student._pay', ['access' => $access, 'banner' => false])
     </div>
 </div>
