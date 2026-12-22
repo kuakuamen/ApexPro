@@ -64,9 +64,9 @@ class ScheduledMessageController extends Controller
         $this->own($message);
         $on = ! $message->is_active;
         $data = ['is_active' => $on];
-        if ($on && $message->next_run_on->lt(now()->startOfDay())) {
-            // Ficou pausada e a data passou: volta a partir de hoje, sem disparar o atrasado
-            $data['next_run_on'] = now()->toDateString();
+        if ($on) {
+            // Ficou pausada e a data ou a hora passou: volta no próximo horário, sem disparar o atrasado
+            $data['next_run_on'] = ScheduledMessages::firstRun($message->next_run_on->toDateString(), $message->send_time);
         }
         $message->update($data);
 
@@ -117,7 +117,7 @@ class ScheduledMessageController extends Controller
             'student_ids' => $v['audience'] === 'selected' ? $ids : null,
             'every_days' => $v['frequency'] === 'custom' ? (int) $v['every_days'] : (int) $v['frequency'],
             'send_time' => $v['send_time'],
-            'next_run_on' => ScheduledMessages::firstRun($v['start_on']),
+            'next_run_on' => ScheduledMessages::firstRun($v['start_on'], $v['send_time']),
         ];
     }
 

@@ -201,4 +201,26 @@ class ScheduledMessagesTest extends TestCase
         $this->assertStringContainsString('Dieta de hoje', $msg);
         $this->assertStringContainsString('*Ana Paula*: ✅ seguiu toda a dieta', $msg);
     }
+
+    public function test_hora_que_ja_passou_hoje_sai_no_dia_seguinte(): void
+    {
+        $this->student('Ana Paula');
+        Carbon::setTestNow('2026-12-21 20:02:00');
+        $form = ['body' => 'Oi, {nome}!', 'audience' => 'all', 'frequency' => '15', 'start_on' => '2026-12-21'];
+
+        // Programada às 20:02 para as 07:00: não pode sair às 20:05
+        $this->actingAs($this->p)->post(route('personal.messages.store'), $form + ['send_time' => '07:00'])->assertSessionHasNoErrors();
+        $m = ScheduledMessage::sole();
+        $this->assertSame('2026-12-22', $m->next_run_on->toDateString());
+        $this->assertCount(0, ScheduledMessages::due());
+
+        // Hora que ainda vai chegar: sai hoje mesmo
+        $this->post(route('personal.messages.store'), $form + ['send_time' => '21:00'])->assertSessionHasNoErrors();
+        $this->assertSame('2026-12-21', ScheduledMessage::latest('id')->first()->next_run_on->toDateString());
+
+        // Pausada e religada depois da hora: também espera o próximo horário
+        $m->update(['is_active' => false, 'next_run_on' => '2026-12-21']);
+        $this->patch(route('personal.messages.toggle', $m));
+        $this->assertSame(['2026-12-22', true], [$m->fresh()->next_run_on->toDateString(), $m->fresh()->is_active]);
+    }
 }

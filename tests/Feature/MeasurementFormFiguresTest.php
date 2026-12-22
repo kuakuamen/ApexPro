@@ -115,4 +115,17 @@ class MeasurementFormFiguresTest extends TestCase
         $this->assertEquals(58, (float) $m->right_thigh_medial);
         $this->assertEquals(38.5, (float) $m->left_calf);
     }
+
+    public function test_altura_digitada_em_metros_vira_centimetros(): void
+    {
+        $p = \App\Models\User::factory()->create(['role' => 'personal', 'is_active' => true, 'max_students' => 0]);
+        \App\Models\ProfessionalSubscription::create(['user_id' => $p->id, 'plan_id' => 'plan_mensal', 'plan_name' => 'Mensal', 'max_students' => 0,
+            'price' => 97, 'status' => 'active', 'starts_at' => now()->subMonth(), 'expires_at' => now()->addMonth()]);
+        $s = \App\Models\User::factory()->create(['role' => 'aluno', 'is_active' => true]);
+        \App\Models\ProfessionalStudent::create(['professional_id' => $p->id, 'student_id' => $s->id, 'type' => 'personal']);
+        foreach (['1,78', '178'] as $h) {
+            $this->actingAs($p)->post(route('personal.measurements.store', $s), ['date' => now()->toDateString(), 'weight' => '80,5', 'height' => $h, 'skip_skinfold_protocol' => '1'])->assertSessionHasNoErrors();
+            $this->assertSame(178.0, (float) \App\Models\BodyMeasurement::latest('id')->first()->height);
+        }
+    }
 }

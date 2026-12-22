@@ -42,8 +42,7 @@ Route::get('/planos/{plan}/checkout', [SubscriptionController::class, 'checkout'
 Route::post('/planos/{plan}/process', [SubscriptionController::class, 'processPayment'])->name('plans.process');
 Route::get('/cupom/{code}', [SubscriptionController::class, 'checkCoupon'])->where('code', '[A-Za-z0-9]{1,30}')->middleware('throttle:30,1')->name('coupon.check');
 Route::post('/planos/{plan}/card-test', [SubscriptionController::class, 'processCardTest'])->name('plans.card-test');
-Route::get('/assinatura/cadastro', [SubscriptionController::class, 'showRegisterForm'])->name('subscription.register');
-Route::post('/assinatura/cadastro', [SubscriptionController::class, 'storePersonal'])->name('subscription.store');
+Route::redirect('/assinatura/cadastro', '/planos')->name('subscription.register'); // endereço antigo: o cadastro é na página de planos
 Route::get('/assinatura/status/{ref}', [SubscriptionController::class, 'checkStatus'])->name('subscription.status');
 Route::get('/assinatura/pix/{ref}', [SubscriptionController::class, 'pixWaiting'])->name('subscription.pix-waiting');
 Route::get('/assinatura/resultado/{ref}', [SubscriptionController::class, 'paymentResult'])->name('subscription.payment-result');
@@ -262,21 +261,6 @@ Route::patch('/alunos/{student}/reset-password', [PersonalController::class, 're
         Route::get('/relatorios/exportar-pdf',       [FinancialController::class, 'exportPdf'])            ->name('reports.export-pdf');
         Route::get('/relatorios/exportar-excel',     [FinancialController::class, 'exportExcel'])          ->name('reports.export-excel');
     });
-
-    // Rota de Teste Gemini (CURL DIRETO)
-    Route::get('/test-gemini', function() {
-        $apiKey = env('GEMINI_API_KEY');
-        $url = "https://generativelanguage.googleapis.com/v1beta/models?key={$apiKey}";
-        
-        $ch = curl_init();
-        curl_setopt($ch, CURLOPT_URL, $url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        $response = curl_exec($ch);
-        curl_close($ch);
-        
-        $data = json_decode($response, true);
-        dd($data);
-    });
 });
 
 // Programa de afiliados: aba do personal (no piloto, só para quem está na lista) e área do afiliado que não é personal
@@ -370,21 +354,6 @@ Route::middleware(['auth', 'subscription'])->group(function () {
     // Rota de Toggle de ExercÃƒÂ­cio (Aluno)
     Route::post('/aluno/exercicio/{exerciseId}/toggle', [WorkoutPlanController::class, 'toggleExercise'])->where('exerciseId', '[0-9]+')->name('student.exercise.toggle');
     Route::get('/aluno/exercicio/youtube', [WorkoutPlanController::class, 'exerciseYoutubeVideo'])->name('student.exercise.youtube');
-    
-    // Debug: Verificar se rota estÃƒÂ¡ acessÃƒÂ­vel
-    Route::get('/debug/toggle-route', function () {
-        return response()->json([
-            'message' => 'Rota de toggle estÃƒÂ¡ acessÃƒÂ­vel',
-            'user_id' => Auth::user()?->id,
-            'user_role' => Auth::user()?->role,
-            'csrf_token' => csrf_token()
-        ]);
-    });
-    
-    // Rota de teste
-    Route::get('/test-route', function () {
-        return response()->json(['message' => 'Rota de teste funcionando!', 'user' => Auth::user()?->id]);
-    });
     
     // Rotas do Aluno
     Route::middleware('role:aluno')->group(function () {

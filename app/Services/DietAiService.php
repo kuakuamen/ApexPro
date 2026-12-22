@@ -92,7 +92,7 @@ class DietAiService
             "- Idade: " . ($age ?: 'Nao informada') . "\n" .
             "- Genero: {$gender}\n" .
             "- Peso (kg): " . ($weight ?: 'Nao informado') . "\n" .
-            "- Altura (m): " . ($height ?: 'Nao informada') . "\n" .
+            "- Altura (cm): " . ($height ? ($height < 3 ? $height * 100 : $height) : 'Nao informada') . "\n" .
             "- Percentual de gordura: " . ($bodyFat ?: 'Nao informado') . "\n" .
             "- Objetivo: " . ($goal !== '' ? $goal : 'Plano alimentar geral') . "\n" .
             "- Kcal dia informada pelo personal: " . ($initialKcal ?: 'Nao informado') . "\n" .

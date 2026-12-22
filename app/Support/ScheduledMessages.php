@@ -153,12 +153,14 @@ class ScheduledMessages
         return 'https://wa.me/' . (BrazilPhone::whatsapp($student->phone) ?? '') . '?text=' . rawurlencode(self::text($m, $student));
     }
 
-    /** Primeira data de envio a partir de um dia e hora escolhidos (se já passou hoje, fica para hoje mesmo e sai na próxima rodada). */
-    public static function firstRun(string $date, ?Carbon $now = null): string
+    /** Primeira data de envio a partir do dia e da hora escolhidos. Se a hora de hoje já passou, fica para amanhã: não dispara fora do horário. */
+    public static function firstRun(string $date, string $time, ?Carbon $now = null): string
     {
         $now = $now ?? now();
         $d = Carbon::parse($date)->startOfDay();
 
-        return $d->lt($now->copy()->startOfDay()) ? $now->toDateString() : $d->toDateString();
+        $first = $now->format('H:i') >= $time ? $now->copy()->addDay() : $now;
+
+        return $d->lt($first->copy()->startOfDay()) ? $first->toDateString() : $d->toDateString();
     }
 }

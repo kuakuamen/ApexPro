@@ -765,6 +765,10 @@ class PersonalController extends Controller
                 $input[$key] = str_replace(',', '.', $value);
             }
         }
+        // Altura sempre em cm: quem digita 1,75 quer dizer 175
+        if (is_numeric($input['height'] ?? null) && $input['height'] > 0 && $input['height'] < 3) {
+            $input['height'] = round($input['height'] * 100, 1);
+        }
         $request->replace($input);
 
         $validated = $request->validate([
@@ -987,6 +991,10 @@ class PersonalController extends Controller
             if (is_string($value) && is_numeric(str_replace(',', '.', $value))) {
                 $input[$key] = str_replace(',', '.', $value);
             }
+        }
+        // Altura sempre em cm: quem digita 1,75 quer dizer 175
+        if (is_numeric($input['height'] ?? null) && $input['height'] > 0 && $input['height'] < 3) {
+            $input['height'] = round($input['height'] * 100, 1);
         }
         $request->replace($input);
 

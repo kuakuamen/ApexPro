@@ -198,7 +198,7 @@
                     <input type="number" step="0.01" name="weight" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:ring-indigo-500 focus:border-indigo-500">
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-gray-400">Altura (m)</label>
+                    <label class="block text-xs font-medium text-gray-400">Altura (cm)</label>
                     <input type="number" step="0.01" name="height" class="mt-1 block w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-3 text-white focus:ring-indigo-500 focus:border-indigo-500">
                 </div>
                 <div>
@@ -491,6 +491,8 @@
             
             <!-- Botão submit escondido para submeter via JS -->
             <button type="submit" id="hiddenSubmit" class="hidden">Submit</button>
+            {{-- Enter num campo não salva: pularia a escolha do protocolo e a avaliação ficaria sem gordura --}}
+            <script>document.getElementById('hiddenSubmit').form.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); });</script>
 
             <div class="flex justify-end">
                 <a href="{{ route('personal.students.show', $student) }}" class="mr-3 inline-flex items-center px-4 py-2 border border-gray-600 shadow-sm text-sm font-medium rounded-lg text-gray-300 bg-gray-800 hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-900 focus:ring-indigo-500 transition-all">
