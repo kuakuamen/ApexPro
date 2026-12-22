@@ -19,7 +19,6 @@ class ServiceController extends Controller
     {
         $services = Service::where('personal_id', Auth::id())
             ->withCount('payments')
-            ->withSum(['payments as received' => fn ($q) => $q->where('status', 'paid')], 'amount')
             ->orderByDesc('active')->orderBy('name')->get();
 
         return view('personal.financial.services.index', compact('services'));

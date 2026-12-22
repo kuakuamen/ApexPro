@@ -86,11 +86,7 @@
                     <h2>{{ $s->name }}</h2>
                     @if($s->description)<p>{{ $s->description }}</p>@endif
                     <div class="sr-price">{{ $brl($s->price) }}</div>
-                    <div class="sr-use">
-                        @if(! $s->active)<b>Desativado</b> · @endif
-                        @if($s->payments_count)<b>{{ $s->payments_count }} {{ $s->payments_count === 1 ? 'lançamento' : 'lançamentos' }}</b> · {{ $brl($s->received) }} recebidos
-                        @else Nenhum lançamento ainda @endif
-                    </div>
+                    @unless($s->active)<div class="sr-use"><b>Desativado</b></div>@endunless
                     <div class="sr-acts">
                         <button type="button" class="sr-btn" @click="open(@js($row($s)))">Editar</button>
                         <form method="POST" action="{{ route('personal.financial.services.toggle', $s) }}">@csrf @method('PATCH')

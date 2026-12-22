@@ -76,6 +76,8 @@
         srv: @js($svcOpenOnLoad),
         sId: @js(old('service_id') ? (int) old('service_id') : null),
         sPrice: @js(old('service_price', '')),
+        svcPrices: @js($services->mapWithKeys(fn ($sv) => [$sv->id => number_format((float) $sv->price, 2, ',', '')])->all() ?: (object) []),
+        pickService() { this.sPrice = this.svcPrices[this.sId] ?? ''; },
         sPaid: @js(old('service_paid') ?? ''),
         sMethod: @js(old('service_method') ?: 'pix'),
         del: null,
@@ -159,7 +161,6 @@
         <div class="sv-modal" x-show="srv" x-cloak x-transition.opacity @click.self="srv = false">
             <form class="sv-box" method="POST" action="{{ route('personal.students.services.store', $student) }}">
                 @csrf
-                <input type="hidden" name="service_id" :value="sId ?? ''">
                 <input type="hidden" name="service_paid" :value="sPaid">
                 <input type="hidden" name="service_method" :value="sPaid === '1' ? sMethod : ''">
                 <h3>Lançar serviço</h3>
@@ -170,12 +171,13 @@
                 @if($services->isEmpty())
                     <p class="sv-empty" style="padding:0">Você ainda não criou nenhum serviço. <a href="{{ route('personal.financial.services') }}" style="color:#6d28d9;font-weight:700">Criar serviço</a></p>
                 @else
-                    <span class="sv-lbl">Qual serviço?</span>
-                    <div class="sv-chips">
+                    <label class="sv-lbl" for="svc-id">Qual serviço?</label>
+                    <select id="svc-id" name="service_id" class="sv-in" x-model.number="sId" @change="pickService()">
+                        <option value="">Escolha o serviço…</option>
                         @foreach($services as $sv)
-                            <button type="button" :class="sId === {{ $sv->id }} && 'on'" @click="sId = {{ $sv->id }}; sPrice = @js(number_format((float) $sv->price, 2, ',', ''))">{{ $sv->name }} · {{ $brl($sv->price) }}</button>
+                            <option value="{{ $sv->id }}" @selected((int) old('service_id') === $sv->id)>{{ $sv->name }} · {{ $brl($sv->price) }}</option>
                         @endforeach
-                    </div>
+                    </select>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
                         <div><label class="sv-lbl" for="svc-price">Valor</label><input id="svc-price" type="text" name="service_price" x-model="sPrice" inputmode="decimal" class="sv-in" placeholder="0,00"></div>
                         <div><label class="sv-lbl">Data</label><input type="date" name="service_date" value="{{ old('service_date', now()->toDateString()) }}" class="sv-in"></div>
