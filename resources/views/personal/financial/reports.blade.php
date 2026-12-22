@@ -9,6 +9,15 @@
     $q = array_filter(['month' => $filterMonth, 'year' => $filterYear, 'student_id' => $studentId, 'plan_id' => $planFilter, 'method' => $methodFilter], fn ($v) => $v !== null && $v !== '');
     $q['month'] = $filterMonth; // 0 = ano inteiro
     $hasFilter = $studentId || $planFilter || $methodFilter;
+    $planFilterName = match (true) {
+        ! $planFilter => null,
+        $planFilter === 'planos' => 'Todos os planos',
+        $planFilter === 'servicos' => 'Todos os serviços',
+        $planFilter === 'avulso' => 'Outros avulsos',
+        $planFilter[0] === 's' => $services->firstWhere('id', (int) substr($planFilter, 1))?->name,
+        default => $plans->firstWhere('id', (int) $planFilter)?->name,
+    };
+    $filterNames = implode(', ', array_filter([$studentId ? $students->firstWhere('id', $studentId)?->name : null, $planFilterName, $metodo[$methodFilter] ?? null]));
     $maxMes = max(1, collect($receitaMensal)->max('valor'));
     $formaCor = ['Pix' => '#06b6d4', 'Cartão' => '#8b5cf6', 'Dinheiro' => '#10b981', 'Outro' => '#f59e0b', 'Não informado' => '#c4c4d4'];
     $planCores = ['#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#f43f5e', '#64748b'];
@@ -29,6 +38,9 @@
     .rp-filters label { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #6b6b80; }
     .rp-filters select { border: 1px solid #ececf3; background: #f7f7fb; border-radius: 11px; padding: 9px 32px 9px 11px; font-size: 13.5px; font-weight: 600; color: #14141c; min-width: 120px; text-transform: none; letter-spacing: 0; }
     .rp-filters select:focus { outline: none; border-color: #c4b5fd; box-shadow: 0 0 0 3px rgba(139,92,246,.12); }
+    .rp-go { padding: 10px 22px; border: 0; border-radius: 11px; font-size: 13.5px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #0e7490, #6d28d9); cursor: pointer; transition: .12s; }
+    .rp-go:hover { filter: brightness(1.1); }
+    .rp-go:focus-visible { outline: 3px solid #c4b5fd; outline-offset: 2px; }
     .rp-clear { font-size: 13px; font-weight: 700; color: #6d28d9; padding: 10px 4px; }
     .rp-kpis { display: grid; grid-template-columns: 1.4fr repeat(3, minmax(0, 1fr)); gap: 14px; }
     .rp-kpi small { display: block; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #6b6b80; }
@@ -90,7 +102,7 @@
     <div class="rp-top">
         <div>
             <h1>Relatórios</h1>
-            <p>{{ $periodLabel }}{{ $hasFilter ? ' · com filtro' : '' }} — o que entrou, como entrou e o que ficou em aberto.</p>
+            <p>{{ $periodLabel }}{{ $hasFilter ? ' · ' . ($filterNames ?: 'com filtro') : '' }} — o que entrou, como entrou e o que ficou em aberto.</p>
         </div>
         <div class="rp-exp">
             <a class="rp-btn" href="{{ route('personal.financial.reports.export-pdf', $q) }}">
@@ -102,8 +114,8 @@
         </div>
     </div>
 
-    {{-- Filtros: mudam na hora --}}
-    <form method="GET" action="{{ route('personal.financial.reports') }}" class="rp-card rp-filters" x-data @change="$el.submit()">
+    {{-- Filtros: valem ao clicar em Filtrar --}}
+    <form method="GET" action="{{ route('personal.financial.reports') }}" class="rp-card rp-filters">
         <label>Período
             <select name="month">
                 <option value="0" @selected($filterMonth === 0)>Ano inteiro</option>
@@ -139,8 +151,8 @@
                 @foreach($metodo as $k => $v)<option value="{{ $k }}" @selected($methodFilter === $k)>{{ $v }}</option>@endforeach
             </select>
         </label>
+        <button type="submit" class="rp-go">Filtrar</button>
         @if($hasFilter)<a class="rp-clear" href="{{ route('personal.financial.reports', ['month' => $filterMonth, 'year' => $filterYear]) }}">Limpar filtros</a>@endif
-        <noscript><button type="submit" class="rp-btn">Ver</button></noscript>
     </form>
 
     {{-- Números do período --}}
