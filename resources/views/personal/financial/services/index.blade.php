@@ -12,7 +12,9 @@
 @endphp
 <style>
     [x-cloak] { display: none !important; }
-    .sr { --line: #ececf3; --mute: #6b6b80; --grad: linear-gradient(135deg, #22d3ee, #a855f7); padding: 14px 0 30px; color: #14141c; }
+    /* A janela vai para o fim do body (x-teleport), fora de .sr, e também usa estas cores. */
+    .sr, .sr-modal { --line: #ececf3; --mute: #6b6b80; --grad: linear-gradient(135deg, #22d3ee, #a855f7); }
+    .sr { padding: 14px 0 30px; color: #14141c; }
     .sr-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
     .sr-eyebrow { font-size: 11px; letter-spacing: .14em; color: #8b5cf6; font-weight: 700; text-transform: uppercase; }
     .sr-title { font-size: 28px; font-weight: 800; margin: 4px 0; }
@@ -122,7 +124,7 @@
                     <input id="sr-desc" class="sr-in" type="text" name="description" x-model="f.description" maxlength="255" placeholder="Ex.: 1 hora na academia">
                     <div class="sr-foot">
                         <button type="button" class="sr-btn" @click="f = null">Cancelar</button>
-                        <button type="submit" class="main" x-text="f.id ? 'Salvar' : 'Criar serviço'"></button>
+                        <button type="submit" class="main">Salvar</button>
                     </div>
                 </form>
             </template>
