@@ -80,19 +80,19 @@ class ServiceController extends Controller
             ->with('success', 'Serviço lançado: ' . $service->name . '.' . ($paid ? ' O recebimento já está no Financeiro.' : ' A cobrança ficou em aberto no Financeiro.'));
     }
 
-    /** Lançado errado e ainda não recebido: some. Se já foi recebido, primeiro precisa estornar. */
+    /** Lançado errado: some do perfil do aluno e do Financeiro, mesmo já recebido. Pago pelo app não, porque o dinheiro entrou de verdade. */
     public function cancel(User $student, Payment $payment)
     {
         $this->ownStudent($student);
         abort_unless((int) $payment->personal_id === (int) Auth::id() && (int) $payment->student_id === (int) $student->id
             && $payment->student_plan_id === null && $payment->service_id !== null, 404);
         $back = redirect()->route('personal.students.show', ['student' => $student, 'aba' => 'vendas']);
-        if ($payment->status === 'paid') {
-            return $back->with('error', 'Esse serviço já foi recebido. Estorne na aba Financeiro antes de excluir.');
+        if ($payment->gateway_payment_id) {
+            return $back->with('error', 'Este serviço foi pago pelo app. Devolva o dinheiro na sua conta Asaas e o estorno entra aqui sozinho.');
         }
         $payment->delete();
 
-        return $back->with('success', 'Serviço excluído.');
+        return $back->with('success', 'Serviço excluído. Ele também saiu do Financeiro.');
     }
 
     private function data(Request $request): array

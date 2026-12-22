@@ -42,6 +42,8 @@
     .sv-menu { position: absolute; right: 0; top: 38px; z-index: 20; min-width: 170px; background: #fff; border: 1px solid #ececf3; border-radius: 12px; padding: 6px; box-shadow: 0 16px 40px -12px rgba(20,20,40,.3); }
     .sv-menu button { display: block; width: 100%; text-align: left; padding: 9px 12px; border-radius: 8px; font-size: 13.5px; font-weight: 700; color: #be123c; }
     .sv-menu button:hover { background: #fff1f2; }
+    .sv-menu button.rev { color: #9a3412; }
+    .sv-menu button.rev:hover { background: #fff7ed; }
     .sv-empty { font-size: 13.5px; color: #6b6b80; padding: 18px 0 4px; }
     .sv-modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(20,20,40,.45); }
     .sv-box { width: 100%; max-width: 500px; background: #fff; border-radius: 22px; padding: 22px; box-shadow: 0 30px 80px -20px rgba(20,20,40,.45); max-height: 92vh; overflow-y: auto; color: #14141c; }
@@ -81,6 +83,7 @@
         sPaid: @js(old('service_paid') ?? ''),
         sMethod: @js(old('service_method') ?: 'pix'),
         del: null,
+        act: null,
         plans: @js($plansJs),
         planId: @js(old('sale_plan_id') ? (int) old('sale_plan_id') : null),
         price: @js(old('sale_price', '')),
@@ -88,7 +91,7 @@
         method: @js(old('sale_method') ?: 'pix'),
         reason: @js(old('sale_reason', '')),
         pickPlan() { const p = this.plans.find(x => x.id === this.planId); if (p) this.price = p.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 }); },
-    }" @keydown.escape.window="novo = false; srv = false; del = null">
+    }" @keydown.escape.window="novo = false; srv = false; del = null; act = null">
 
     <div class="sv-card">
         <div class="sv-top">
@@ -145,11 +148,18 @@
                         <div class="sv-info"><b>{{ $sp->notes }} · {{ $brl($sp->amount) }}</b><small>{{ $sp->due_date->format('d/m/Y') }}</small></div>
                         <span class="sv-chip {{ $sp->status === 'paid' ? 'on' : 'warn' }}">{{ $sp->status === 'paid' ? 'Recebido' : 'Em aberto' }}</span>
                         @include('personal.students._pay_how', ['p' => $sp])
-                        @if($sp->status !== 'paid')
-                            <form method="POST" action="{{ route('personal.students.services.destroy', [$student, $sp]) }}" onsubmit="return confirm('Excluir este serviço lançado?')">@csrf @method('DELETE')
-                                <button type="submit" title="Excluir" aria-label="Excluir serviço lançado" style="width:34px;height:34px;font-size:20px;line-height:1;color:#be123c">×</button>
-                            </form>
-                        @else<span></span>@endif
+                        @php $svcAct = ['name' => $sp->notes . ' · ' . $brl($sp->amount) . ' · ' . $sp->due_date->format('d/m/Y'), 'paid' => $sp->status === 'paid', 'app' => $sp->viaApexPay()]; @endphp
+                        <div class="sv-dots" x-data="{ open: false }" @click.outside="open = false">
+                            <button type="button" @click="open = !open" aria-label="Mais opções">
+                                <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+                            </button>
+                            <div class="sv-menu" x-show="open" x-cloak x-transition.opacity>
+                                @if($sp->status === 'paid')
+                                    <button type="button" class="rev" @click="open = false; act = @js($svcAct + ['kind' => 'rev', 'url' => route('personal.financial.payments.reverse', $sp)])">Estornar</button>
+                                @endif
+                                <button type="button" @click="open = false; act = @js($svcAct + ['kind' => 'del', 'url' => route('personal.students.services.destroy', [$student, $sp])])">Excluir serviço</button>
+                            </div>
+                        </div>
                     </div>
                 @endforeach
             </div>
@@ -268,6 +278,25 @@
                 <div class="sv-foot">
                     <button type="button" class="sv-btn" @click="novo = false">Voltar</button>
                     <button type="submit" class="sv-btn pri" :disabled="paid === '' || !plans.length" :style="paid === '' && 'opacity:.5'" x-text="paid === '' ? 'Diga se já recebeu' : 'Lançar venda'">Lançar venda</button>
+                </div>
+            </form>
+        </div>
+    </template>
+
+    {{-- Estornar ou excluir serviço avulso --}}
+    <template x-teleport="body">
+        <div class="sv-modal" x-show="act" x-cloak x-transition.opacity @click.self="act = null">
+            <form class="sv-box" method="POST" :action="act ? act.url : '#'">
+                @csrf
+                <input type="hidden" name="_method" :value="act && act.kind === 'rev' ? 'PATCH' : 'DELETE'">
+                <h3 x-text="act && act.kind === 'rev' ? 'Estornar serviço?' : 'Excluir serviço?'"></h3>
+                <p class="sv-sub" x-text="act && act.name"></p>
+                <p style="font-size:13.5px;color:#3b3b4f;line-height:1.5" x-show="act && act.app">Este serviço foi <b>pago pelo app</b>. Devolva o dinheiro na sua conta Asaas e o estorno entra aqui sozinho.</p>
+                <p style="font-size:13.5px;color:#3b3b4f;line-height:1.5" x-show="act && !act.app && act.kind === 'rev'">O valor <b>sai do caixa</b> e o serviço volta a ficar em aberto, para o aluno pagar. Se foi lançado errado, use Excluir.</p>
+                <p style="font-size:13.5px;color:#3b3b4f;line-height:1.5" x-show="act && !act.app && act.kind === 'del'">O serviço some do perfil do aluno <b>e do Financeiro</b><span x-show="act && act.paid">, e o valor recebido sai do caixa</span>. Não dá para desfazer.</p>
+                <div class="sv-foot">
+                    <button type="button" class="sv-btn" @click="act = null">Voltar</button>
+                    <button type="submit" class="sv-btn danger" x-show="act && !act.app" x-text="act && act.kind === 'rev' ? 'Estornar' : 'Excluir serviço'"></button>
                 </div>
             </form>
         </div>
