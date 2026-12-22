@@ -28,9 +28,8 @@ class MonthRevenue
         // Ainda vai entrar neste mês (vence de hoje até o fim do mês)
         $toReceive = (float) $base()->where('status', 'pending')
             ->whereDate('due_date', '>=', $today->toDateString())->whereDate('due_date', '<=', $end->toDateString())->sum('amount');
-        // Venceu neste mês e não foi pago
-        $late = (float) $base()->where(fn ($q) => $q->where('status', 'overdue')
-                ->orWhere(fn ($q2) => $q2->where('status', 'pending')->whereDate('due_date', '<', $today)))
+        // Venceu neste mês e não foi pago. Mesma regra do cartão Pagamentos atrasados: quem não está ativo não conta
+        $late = (float) $base()->recentlyLate()
             ->whereDate('due_date', '>=', $start->toDateString())->whereDate('due_date', '<=', $end->toDateString())->sum('amount');
 
         // Mês passado até o mesmo dia, para comparar de forma justa
