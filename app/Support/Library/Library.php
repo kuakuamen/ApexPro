@@ -101,7 +101,7 @@ class Library
         $diet->loadMissing('meals.foods');
         $meals = $diet->meals->sortBy('order')->values()->map(fn ($m) => [
             'name' => $m->name,
-            'time' => $m->time ? substr((string) $m->time, 0, 5) : null,
+            'time' => $m->time?->format('H:i'),
             'foods' => $m->foods->values()->map(fn ($f) => [
                 'name' => $f->name, 'quantity' => $f->quantity, 'calories' => $f->calories,
                 'protein' => $f->protein, 'carbs' => $f->carbs, 'fat' => $f->fat, 'observation' => $f->observation,
@@ -115,6 +115,12 @@ class Library
             'categories' => self::cleanCategories($categories, DietLibrary::CATEGORIES),
             'data' => ['meals' => $meals],
         ]);
+    }
+
+    /** "07:30" ou null. Modelos salvos até 23/12/2026 guardaram "2026-" no lugar da hora, e o MySQL recusa. */
+    public static function cleanTime(mixed $time): ?string
+    {
+        return preg_match('/^([01]?\d|2[0-3]):[0-5]\d/', trim((string) $time), $m) ? str_pad($m[0], 5, '0', STR_PAD_LEFT) : null;
     }
 
     private static function cleanCategories(array $cats, array $allowed): array
@@ -266,7 +272,7 @@ class Library
                 'is_active' => true,
             ]);
             foreach (array_values($tpl['meals']) as $i => $m) {
-                $meal = $diet->meals()->create(['name' => $m['name'], 'time' => $m['time'] ?? null, 'order' => $i]);
+                $meal = $diet->meals()->create(['name' => $m['name'], 'time' => self::cleanTime($m['time'] ?? null), 'order' => $i]);
                 foreach ($m['foods'] as $f) {
                     $meal->foods()->create(array_merge([
                         'name' => $f['name'],

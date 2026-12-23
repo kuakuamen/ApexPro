@@ -37,7 +37,7 @@ class LibraryTemplate extends Model
         ];
 
         if ($this->type === 'dieta') {
-            $item['meals'] = $this->data['meals'] ?? [];
+            $item['meals'] = array_map(fn ($m) => ['time' => Library::cleanTime($m['time'] ?? null)] + $m, $this->data['meals'] ?? []);
 
             return $item + Library::dietTotals($item['meals']);
         }

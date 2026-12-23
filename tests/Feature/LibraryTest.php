@@ -159,6 +159,29 @@ class LibraryTest extends TestCase
         $this->assertSame(1, WorkoutPlan::where('student_id', $lorena->id)->count());
     }
 
+    public function test_modelo_de_dieta_guarda_o_horario_e_modelo_antigo_com_hora_errada_nao_quebra(): void
+    {
+        $diet = DietPlan::create(['student_id' => $this->marcos->id, 'nutritionist_id' => $this->p->id, 'name' => 'Cutting', 'start_date' => now(), 'is_active' => true]);
+        $diet->meals()->create(['name' => 'Café', 'time' => '07:30', 'order' => 0])->foods()->create(['name' => 'Ovo', 'quantity' => '2 un']);
+        $diet->meals()->create(['name' => 'Ceia', 'time' => null, 'order' => 1])->foods()->create(['name' => 'Iogurte', 'quantity' => '1 un']);
+
+        $t = Library::saveDiet($diet->fresh(), $this->p);
+        $this->assertSame(['07:30', null], array_column($t->data['meals'], 'time'));
+
+        $apply = fn () => $this->actingAs($this->p)->post(route('personal.library.apply', ['dietas', 'meu-' . $t->id]), ['student_id' => $this->marcos->id])->assertRedirect();
+        $apply();
+        $this->assertSame('07:30', DietPlan::latest('id')->first()->meals[0]->time->format('H:i'));
+
+        // modelo salvo antes da correção: entra sem horário, em vez de dar erro 500
+        $data = $t->data;
+        $data['meals'][0]['time'] = '2026-';
+        $t->update(['data' => $data]);
+        $apply();
+        $this->assertNull(DietPlan::latest('id')->first()->meals[0]->time);
+        $this->actingAs($this->p)->get(route('personal.library.show', ['dietas', 'meu-' . $t->id]))->assertOk()->assertDontSee('2026- ·');
+    }
+
+
     public function test_salvar_dieta_e_salvar_pelo_assistente(): void
     {
         $diet = DietPlan::create(['student_id' => $this->marcos->id, 'nutritionist_id' => $this->p->id, 'name' => 'Cutting do Marcos', 'is_active' => true]);
