@@ -25,7 +25,7 @@
                             Dados
                         </button>
                         <button type="button" id="tab-endereco" class="apx-seg-btn {{ $activeTab === 'endereco' ? 'is-on' : '' }}">
-                            Endereço
+                            Endereço (opcional)
                         </button>
                         <button type="button" id="tab-plano" class="apx-seg-btn {{ $activeTab === 'plano' ? 'is-on' : '' }}">
                             Plano e pagamento
@@ -118,9 +118,9 @@
                 <div id="tab-panel-endereco" class="{{ $activeTab === 'endereco' ? '' : 'hidden' }}">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="mb-4">
-                            <label class="apx-label">CEP <span class="req">*</span></label>
+                            <label class="apx-label">CEP</label>
                             <div class="relative">
-                                <input type="text" name="address_cep" id="address_cep" value="{{ old('address_cep', $student->address_cep) }}" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" class="apx-input pr-10" required pattern="\d{5}-\d{3}">
+                                <input type="text" name="address_cep" id="address_cep" value="{{ old('address_cep', $student->address_cep) }}" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" class="apx-input pr-10" pattern="\d{5}-\d{3}">
                                 <div class="absolute inset-y-0 right-0 pr-3 flex items-center">
                                     <div id="cep_loading" class="hidden h-4 w-4 border-2 border-violet-200 border-t-violet-500 rounded-full animate-spin"></div>
                                 </div>
@@ -130,38 +130,38 @@
                         </div>
 
                         <div class="mb-4">
-                            <label class="apx-label">Estado <span class="req">*</span></label>
-                            <input type="text" name="address_state" id="address_state" value="{{ old('address_state', $student->address_state) }}" maxlength="2" autocomplete="address-level1" placeholder="UF" class="apx-input uppercase" required>
+                            <label class="apx-label">Estado</label>
+                            <input type="text" name="address_state" id="address_state" value="{{ old('address_state', $student->address_state) }}" maxlength="2" autocomplete="address-level1" placeholder="UF" class="apx-input uppercase">
                             @error('address_state') <span class="apx-err">{{ $message }}</span> @enderror
                         </div>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="mb-4">
-                            <label class="apx-label">Cidade <span class="req">*</span></label>
-                            <input type="text" name="address_city" id="address_city" value="{{ old('address_city', $student->address_city) }}" autocomplete="address-level2" placeholder="Cidade" class="apx-input" required>
+                            <label class="apx-label">Cidade</label>
+                            <input type="text" name="address_city" id="address_city" value="{{ old('address_city', $student->address_city) }}" autocomplete="address-level2" placeholder="Cidade" class="apx-input">
                             @error('address_city') <span class="apx-err">{{ $message }}</span> @enderror
                         </div>
 
                         <div class="mb-4">
-                            <label class="apx-label">Bairro <span class="req">*</span></label>
-                            <input type="text" name="address_neighborhood" id="address_neighborhood" value="{{ old('address_neighborhood', $student->address_neighborhood) }}" autocomplete="address-level3" placeholder="Bairro" class="apx-input" required>
+                            <label class="apx-label">Bairro</label>
+                            <input type="text" name="address_neighborhood" id="address_neighborhood" value="{{ old('address_neighborhood', $student->address_neighborhood) }}" autocomplete="address-level3" placeholder="Bairro" class="apx-input">
                             @error('address_neighborhood') <span class="apx-err">{{ $message }}</span> @enderror
                         </div>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="mb-4 md:col-span-2">
-                            <label class="apx-label">Rua <span class="req">*</span></label>
-                            <input type="text" name="address_street" id="address_street" value="{{ old('address_street', $student->address_street) }}" autocomplete="address-line1" placeholder="Rua" class="apx-input" required>
+                            <label class="apx-label">Rua</label>
+                            <input type="text" name="address_street" id="address_street" value="{{ old('address_street', $student->address_street) }}" autocomplete="address-line1" placeholder="Rua" class="apx-input">
                             @error('address_street') <span class="apx-err">{{ $message }}</span> @enderror
                         </div>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="mb-4">
-                            <label class="apx-label">Número <span class="req">*</span></label>
-                            <input type="text" name="address_number" id="address_number" value="{{ old('address_number', $student->address_number) }}" autocomplete="address-line2" placeholder="Número" class="apx-input" required>
+                            <label class="apx-label">Número</label>
+                            <input type="text" name="address_number" id="address_number" value="{{ old('address_number', $student->address_number) }}" autocomplete="address-line2" placeholder="Número" class="apx-input">
                             @error('address_number') <span class="apx-err">{{ $message }}</span> @enderror
                         </div>
                     </div>

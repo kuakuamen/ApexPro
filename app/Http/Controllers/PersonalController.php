@@ -449,18 +449,18 @@ class PersonalController extends Controller
             'gender' => 'required|string',
             'assessment_frequency' => 'required|integer|in:15,30,60,90',
             'password' => 'required|min:6',
-            'address_cep' => ['required', 'regex:/^\d{5}-\d{3}$/'],
-            'address_state' => 'required|string|size:2',
-            'address_city' => 'required|string|max:255',
-            'address_street' => 'required|string|max:255',
-            'address_neighborhood' => 'required|string|max:255',
-            'address_number' => 'required|string|max:30',
+            'address_cep' => ['nullable', 'regex:/^\d{5}-\d{3}$/'],
+            'address_state' => 'nullable|string|size:2',
+            'address_city' => 'nullable|string|max:255',
+            'address_street' => 'nullable|string|max:255',
+            'address_neighborhood' => 'nullable|string|max:255',
+            'address_number' => 'nullable|string|max:30',
         ]);
 
         $planInput = $this->validatedPlanInput($request);
 
-        $validated['address_state'] = mb_strtoupper($validated['address_state']);
-        $validated['address'] = "{$validated['address_street']}, {$validated['address_number']} - {$validated['address_neighborhood']}, {$validated['address_city']}/{$validated['address_state']} - CEP {$validated['address_cep']}";
+        $validated['address_state'] = $validated['address_state'] ? mb_strtoupper($validated['address_state']) : null;
+        $validated['address'] = \App\Support\StudentAddress::line($validated); // endereço é opcional
 
         $planMsg = null;
         DB::transaction(function () use ($validated, $planInput, &$planMsg) {
@@ -542,16 +542,16 @@ class PersonalController extends Controller
             'birth_date' => 'required|date',
             'gender' => 'required|string',
             'assessment_frequency' => 'required|integer|in:15,30,60,90',
-            'address_cep' => ['required', 'regex:/^\d{5}-\d{3}$/'],
-            'address_state' => 'required|string|size:2',
-            'address_city' => 'required|string|max:255',
-            'address_street' => 'required|string|max:255',
-            'address_neighborhood' => 'required|string|max:255',
-            'address_number' => 'required|string|max:30',
+            'address_cep' => ['nullable', 'regex:/^\d{5}-\d{3}$/'],
+            'address_state' => 'nullable|string|size:2',
+            'address_city' => 'nullable|string|max:255',
+            'address_street' => 'nullable|string|max:255',
+            'address_neighborhood' => 'nullable|string|max:255',
+            'address_number' => 'nullable|string|max:30',
         ]);
 
-        $validated['address_state'] = mb_strtoupper($validated['address_state']);
-        $validated['address'] = "{$validated['address_street']}, {$validated['address_number']} - {$validated['address_neighborhood']}, {$validated['address_city']}/{$validated['address_state']} - CEP {$validated['address_cep']}";
+        $validated['address_state'] = $validated['address_state'] ? mb_strtoupper($validated['address_state']) : null;
+        $validated['address'] = \App\Support\StudentAddress::line($validated); // endereço é opcional
 
         $planInput = $this->validatedPlanInput($request, $student);
 

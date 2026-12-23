@@ -40,6 +40,10 @@
             <div class="st-row-sub" style="margin:4px 0 12px;">
                 No cartão, {{ $money($sp->amount()) }} {{ $cada }}, cobrados sozinhos até você cancelar. Primeira cobrança: {{ $hoje ? 'hoje' : $o['first']->format('d/m/Y') }}.
             </div>
+            @if(blank(auth()->user()->address_cep))
+                {{-- Aluno cadastrado sem endereço: a página de pagamento do cartão vai pedir --}}
+                <div class="st-row-sub" style="margin:-4px 0 12px;color:#b45309;">Para pagar no cartão, vão pedir seu endereço na página de pagamento.</div>
+            @endif
             <form method="POST" action="{{ route('student.financial.subscribe', $sp->id) }}" x-data="{ go: false }" @submit="go = true">@csrf
                 <button type="submit" class="st-btn st-btn-v" :disabled="go" x-text="go ? 'Abrindo...' : 'Assinar com cartão'">Assinar com cartão</button>
             </form>

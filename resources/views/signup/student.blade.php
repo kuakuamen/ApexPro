@@ -117,41 +117,42 @@
 
             {{-- Endereço --}}
             <section class="space-y-4">
-                <h2 class="flex items-center gap-2.5 text-lg font-bold"><span class="apx-step">{{ ++$n }}</span> Endereço</h2>
+                <h2 class="flex items-center gap-2.5 text-lg font-bold"><span class="apx-step">{{ ++$n }}</span> Endereço <span class="text-sm font-semibold text-slate-400" id="addr-optional">(opcional)</span></h2>
+                <p id="addr-card-note" class="hidden rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">Para pagar no cartão, preencha o endereço.</p>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                         <label class="apx-label">CEP</label>
-                        <input type="text" name="address_cep" id="cep" value="{{ old('address_cep') }}" class="apx-input" placeholder="00000-000" inputmode="numeric" autocomplete="postal-code" required>
+                        <input type="text" name="address_cep" id="cep" value="{{ old('address_cep') }}" class="apx-input" placeholder="00000-000" inputmode="numeric" autocomplete="postal-code">
                         <span id="cep_msg" class="apx-err hidden"></span>
                         @error('address_cep') <span class="apx-err">{{ $message }}</span> @enderror
                     </div>
                     <div class="sm:col-span-2">
                         <label class="apx-label">Rua</label>
-                        <input type="text" name="address_street" id="street" value="{{ old('address_street') }}" class="apx-input" autocomplete="address-line1" required>
+                        <input type="text" name="address_street" id="street" value="{{ old('address_street') }}" class="apx-input" autocomplete="address-line1">
                         @error('address_street') <span class="apx-err">{{ $message }}</span> @enderror
                     </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                         <label class="apx-label">Número</label>
-                        <input type="text" name="address_number" id="number" value="{{ old('address_number') }}" class="apx-input" required>
+                        <input type="text" name="address_number" id="number" value="{{ old('address_number') }}" class="apx-input">
                         @error('address_number') <span class="apx-err">{{ $message }}</span> @enderror
                     </div>
                     <div class="sm:col-span-2">
                         <label class="apx-label">Bairro</label>
-                        <input type="text" name="address_neighborhood" id="hood" value="{{ old('address_neighborhood') }}" class="apx-input" required>
+                        <input type="text" name="address_neighborhood" id="hood" value="{{ old('address_neighborhood') }}" class="apx-input">
                         @error('address_neighborhood') <span class="apx-err">{{ $message }}</span> @enderror
                     </div>
                 </div>
                 <div class="grid grid-cols-3 gap-4">
                     <div class="col-span-2">
                         <label class="apx-label">Cidade</label>
-                        <input type="text" name="address_city" id="city" value="{{ old('address_city') }}" class="apx-input" autocomplete="address-level2" required>
+                        <input type="text" name="address_city" id="city" value="{{ old('address_city') }}" class="apx-input" autocomplete="address-level2">
                         @error('address_city') <span class="apx-err">{{ $message }}</span> @enderror
                     </div>
                     <div>
                         <label class="apx-label">UF</label>
-                        <input type="text" name="address_state" id="uf" value="{{ old('address_state') }}" class="apx-input uppercase" maxlength="2" autocomplete="address-level1" required>
+                        <input type="text" name="address_state" id="uf" value="{{ old('address_state') }}" class="apx-input uppercase" maxlength="2" autocomplete="address-level1">
                         @error('address_state') <span class="apx-err">{{ $message }}</span> @enderror
                     </div>
                 </div>
@@ -168,6 +169,7 @@
                             <span class="font-bold">Cartão de crédito <span class="font-semibold apx-price">(Apex Pay)</span></span>
                             <span class="block text-sm text-slate-600 mt-0.5">Paga agora e renova sozinho no cartão. Você pode cancelar pelo app quando quiser.</span>
                             <span class="block text-xs text-amber-700 mt-1 hidden" data-off-note>Este plano não aceita cartão automático.</span>
+                            <span class="block text-xs text-amber-700 mt-1 hidden" data-addr-note>Para pagar no cartão, preencha o endereço acima.</span>
                         </span>
                     </label>
                     <label class="apx-opt" id="opt-pix">
@@ -255,6 +257,12 @@
             box.querySelector('[data-off-note]').classList.toggle('hidden', ok);
         });
         var pay = document.querySelector('input[name=pay_method]:checked');
+        // Endereço só é obrigatório para pagar no cartão
+        var card = !!(pay && pay.value === 'card');
+        ['cep', 'street', 'number', 'hood', 'city', 'uf'].forEach(function (id) { $(id).required = card; });
+        $('addr-card-note').classList.toggle('hidden', !card);
+        $('addr-optional').classList.toggle('hidden', card);
+        var an = document.querySelector('[data-addr-note]'); if (an) an.classList.toggle('hidden', !card);
         var btn = $('submit-btn');
         btn.textContent = pay && pay.value === 'card' ? 'Cadastrar e pagar no cartão'
             : pay && pay.value === 'pix' ? 'Cadastrar e pagar no Pix' : 'Concluir cadastro';

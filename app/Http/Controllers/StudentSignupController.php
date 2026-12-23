@@ -136,12 +136,13 @@ class StudentSignupController extends Controller
             'birth_date' => 'required|date|before:today',
             'gender' => 'required|in:M,F,O',
             'password' => 'required|string|min:6|confirmed',
-            'address_cep' => ['required', 'regex:/^\d{5}-\d{3}$/'],
-            'address_state' => 'required|string|size:2',
-            'address_city' => 'required|string|max:255',
-            'address_street' => 'required|string|max:255',
-            'address_neighborhood' => 'required|string|max:255',
-            'address_number' => 'required|string|max:30',
+            // Endereço é opcional, menos para pagar no cartão (a página de pagamento pede)
+            'address_cep' => ['nullable', 'required_if:pay_method,card', 'regex:/^\d{5}-\d{3}$/'],
+            'address_state' => 'nullable|required_if:pay_method,card|string|size:2',
+            'address_city' => 'nullable|required_if:pay_method,card|string|max:255',
+            'address_street' => 'nullable|required_if:pay_method,card|string|max:255',
+            'address_neighborhood' => 'nullable|required_if:pay_method,card|string|max:255',
+            'address_number' => 'nullable|required_if:pay_method,card|string|max:30',
             'plan_id' => [$plans->isNotEmpty() ? 'required' : 'nullable', 'integer', Rule::in($plans->pluck('id')->all())],
             'pay_method' => [$plans->isNotEmpty() ? 'required' : 'nullable', Rule::in($methods)],
         ], [
@@ -156,6 +157,12 @@ class StudentSignupController extends Controller
             'plan_id.in' => 'Escolha um dos planos da lista.',
             'pay_method.required' => 'Escolha como vai pagar.',
             'pay_method.in' => 'Escolha uma das formas de pagamento.',
+            'address_cep.required_if' => 'Para pagar no cartão, preencha o endereço (CEP).',
+            'address_state.required_if' => 'Para pagar no cartão, preencha o endereço (UF).',
+            'address_city.required_if' => 'Para pagar no cartão, preencha o endereço (cidade).',
+            'address_street.required_if' => 'Para pagar no cartão, preencha o endereço (rua).',
+            'address_neighborhood.required_if' => 'Para pagar no cartão, preencha o endereço (bairro).',
+            'address_number.required_if' => 'Para pagar no cartão, preencha o endereço (número).',
         ]);
 
         $plan = $data['plan_id'] ? $plans->firstWhere('id', (int) $data['plan_id']) : null;
@@ -168,8 +175,8 @@ class StudentSignupController extends Controller
             return back()->withInput()->withErrors(['pay_method' => 'O valor deste plano é menor que o mínimo para pagar pelo app. Escolha pagar direto ao personal.']);
         }
 
-        $data['address_state'] = mb_strtoupper($data['address_state']);
-        $data['address'] = "{$data['address_street']}, {$data['address_number']} - {$data['address_neighborhood']}, {$data['address_city']}/{$data['address_state']} - CEP {$data['address_cep']}";
+        $data['address_state'] = $data['address_state'] ? mb_strtoupper($data['address_state']) : null;
+        $data['address'] = \App\Support\StudentAddress::line($data); // endereço é opcional
 
         [$student, $sp] = DB::transaction(function () use ($data, $personal, $plan) {
             $student = User::create([
