@@ -17,7 +17,7 @@
     @endif
 
     {{-- Boas-vindas --}}
-    <div class="apx-hero">
+    <div class="apx-hero apx-hero-search">
         <div style="display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:space-between;">
             <div style="max-width:640px;">
                 <span class="apx-eyebrow">Painel do personal</span>
@@ -25,6 +25,7 @@
                 <p style="margin-top:10px;font-size:14px;color:#b9b9cc;line-height:1.6;">
                     Acompanhe os alunos que precisam de atenção e acesse as ações principais sem sair da tela inicial.
                 </p>
+                @include('personal.partials.student-quick-search')
                 @php
                     $aiQuota = app(\App\Services\AiQuotaService::class)->status(auth()->user());
                     $aiMeters = [
