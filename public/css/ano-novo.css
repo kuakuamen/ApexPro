@@ -1,0 +1,33 @@
+/* Enfeite de Ano Novo: "2027" com fogos ao lado do nome ApexPro.
+   Para tirar: apagar a linha que carrega este arquivo nos layouts (procure "ano-novo.css"). */
+.apx-logo > a::after, .auth-logo::after, .brand::after, .ck-brand::after, .rn-logo::after, .apx-brand::after {
+    content: "";
+    flex: none;
+    width: 72px;
+    aspect-ratio: 86 / 47;
+    background: url("/img/ano-novo-2027.svg?v=1") center / contain no-repeat;
+}
+
+/* fundo claro: cores mais fortes */
+.auth-mobile-logo::after, .brand::after, .ck-brand::after, .apx-brand::after {
+    background-image: url("/img/ano-novo-2027-claro.svg?v=1");
+}
+.dark .brand::after, footer .brand::after { background-image: url("/img/ano-novo-2027.svg?v=1"); }
+
+/* login no computador: a logo é grande, então diminui um pouco para o 2027 caber na mesma linha */
+.auth-brand > .auth-logo { --lg: clamp(36px, calc((50vw - 112px) / 7.7), 92px) !important; }
+.auth-brand > .auth-logo::after { width: calc(var(--lg) * 1.6); }
+
+.apx-brand::after { width: 60px; }
+
+/* topo da página de planos no celular: divide a linha com o botão */
+@media (max-width: 680px) {
+    .nav .brand { gap: 8px; }
+    .nav .brand::after { width: 52px; }
+}
+@media (max-width: 380px) {
+    .nav .brand::after { width: 44px; }
+}
+@media (max-width: 350px) {
+    .nav .brand::after { display: none; }
+}

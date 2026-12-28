@@ -497,7 +497,7 @@ src="https://www.facebook.com/tr?id=1464277952144097&ev=PageView&noscript=1"
 /></noscript>
 <!-- End Meta Pixel -->
 <script>document.documentElement.classList.add('js');</script>
-    <link rel="stylesheet" href="{{ asset('css/natal.css') }}?v=7">{{-- enfeite de Natal na logo --}}
+    <link rel="stylesheet" href="{{ asset('css/ano-novo.css') }}?v=1">{{-- enfeite de Ano Novo na logo --}}
 </head>
 <body>
 
