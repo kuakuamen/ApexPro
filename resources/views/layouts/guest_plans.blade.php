@@ -7,9 +7,9 @@
 
     <title>ApexPro - Planos</title>
     <link rel="icon" href="{{ asset('favicon.ico') }}?v=3">
-    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('img/favicons/apple-touch-icon.png') }}?v=5">
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('img/favicons/favicon-32x32.png') }}?v=5">
-    <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('img/favicons/favicon-16x16.png') }}?v=5">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('img/favicons/icone-celular-2027-180.png') }}?v=5">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('img/favicons/favicon-32x32.png') }}?v=4">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('img/favicons/favicon-16x16.png') }}?v=4">
     <link rel="manifest" href="{{ asset('site.webmanifest') }}">
     <meta name="theme-color" content="#ffffff">
 
