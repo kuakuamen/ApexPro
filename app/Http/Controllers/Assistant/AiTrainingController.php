@@ -229,6 +229,7 @@ class AiTrainingController extends Controller
         return $this->ok([
             'workout_id' => $plan->id,
             'custom_exercises_without_video' => $custom,
+            'warnings' => $v['adjusted'],
             'workout' => $this->workoutPayload($plan->fresh('days.exercises')),
         ], 201);
     }
@@ -260,7 +261,7 @@ class AiTrainingController extends Controller
             'goal' => $v['goal'] ?? null,
             'days' => $days,
             'notes' => $v['notes'] ?? null,
-            'warnings' => $notes,
+            'warnings' => [...$v['adjusted'], ...$notes],
             'custom_exercises_without_video' => $custom,
         ]);
     }
@@ -277,7 +278,9 @@ class AiTrainingController extends Controller
             }
         });
 
-        return validator($data, [
+        [$data, $adjusted] = WorkoutText::tidy($data);
+
+        return ['adjusted' => $adjusted] + validator($data, [
             'name' => 'required|string|max:255',
             'goal' => 'nullable|string|max:255',
             'notes' => 'nullable|string|max:3000',

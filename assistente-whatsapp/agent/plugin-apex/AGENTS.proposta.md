@@ -219,8 +219,10 @@ POST students/<id>/workouts --json '{"name":"...","goal":"...","notes":"observa�
   exercícios em um nome só.
 - Drop-set, rest-pause, pirâmide, "até a falha", "sem usar escápulas": vão em observation daquele exercício. Os números de um drop-set
   ("10-8-6-4 kg") são cargas: escreva-os em observation, nunca em reps.
-- Exercício em segundos (prancha 30 s): "reps":"30","exercise_type":"seconds". Sem o tempo no pedido, deixe reps de fora.
-- Orientação que vale para o treino todo, aquecimento e dia de descanso ("DIA OFF"): vão em notes. Não crie dia sem exercício.
+- Exercício em segundos (prancha 30 s): "reps":"30","exercise_type":"seconds". Sem o tempo no pedido, deixe reps de fora:
+  regra geral de repetições nunca vira segundos.
+- Orientação que vale para o treino todo, aquecimento e dia de descanso ("DIA OFF"): vão em notes. Descanso não é
+  exercício nem dia: nunca crie um dia só com "Descanso".
 - O sistema põe o vídeo só quando o exercício é com certeza o mesmo do catálogo. Mande o nome que o personal usou; não troque por parecido.
 Antes do "Confirma?", mostre o treino INTEIRO de summary.workout, dia por dia, com as observações, os que ficam sem vídeo e os avisos.
 Se voltar custom_exercises_without_video, avise que esses ficaram sem vídeo de execução.

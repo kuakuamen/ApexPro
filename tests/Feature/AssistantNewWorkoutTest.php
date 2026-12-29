@@ -137,6 +137,44 @@ class AssistantNewWorkoutTest extends TestCase
         $this->assertTrue((bool) $old->fresh()->is_active);
     }
 
+    public function test_dia_de_descanso_vai_para_as_observacoes(): void
+    {
+        $x = $this->sheet();
+        $x['notes'] = 'Beber água.';
+        array_splice($x['days'], 1, 0, [['name' => 'Dia Off', 'exercises' => [['name' => 'Descanso', 'sets' => 1, 'observation' => 'Dia off']]], ['name' => 'FOLGA', 'exercises' => []]]);
+        $p = $this->send($x, '/preview')->assertOk()->assertJsonCount(2, 'days');
+        $this->assertStringContainsString('dia de descanso', $p->json('warnings.0'));
+        $this->send($x)->assertStatus(201);
+        $w = WorkoutPlan::sole();
+        $this->assertSame(['Treino A', 'Treino B'], $w->days()->pluck('name')->all());
+        $this->assertStringStartsWith("Beber água.\nDia de descanso depois de Treino A.", $w->notes);
+        $this->send(['name' => 'X', 'days' => [['name' => 'Off', 'exercises' => [['name' => 'Descanso']]]]], '/preview')->assertOk(); // só descanso: não some calado
+    }
+
+    public function test_exercicio_com_descanso_no_nome_continua(): void
+    {
+        $days = [['name' => 'Descanso ativo', 'exercises' => [['name' => 'Descanso ativo na bike', 'reps' => '20 min']]],
+            ['name' => 'Dia Off', 'exercises' => [['name' => 'Descanso'], ['name' => 'Abdominal', 'observation' => 'descanso de 30 s']]]];
+        $this->send(['name' => 'X', 'days' => $days], '/preview')->assertOk()->assertJsonCount(2, 'days')->assertJsonCount(2, 'days.1.exercises')->assertJson(['warnings' => []]);
+    }
+
+    public function test_regra_de_repeticoes_nao_vira_segundos(): void
+    {
+        $day = fn (array $hold) => ['name' => 'X', 'days' => [['name' => 'A', 'exercises' => [
+            ['name' => 'Supino reto', 'reps' => '10-12'], ['name' => 'Leg press', 'reps' => '10 a 12'], $hold]]]];
+        foreach ([['name' => 'Prancha', 'reps' => '10-12', 'exercise_type' => 'seconds'], ['name' => 'Prancha abdominal', 'reps' => '10-12']] as $hold) {
+            $r = $this->send($day($hold), '/preview')->assertOk()->assertJsonCount(1, 'warnings');
+            $this->assertSame('3. Prancha', $r->json('days.0.exercises.2'));
+            $this->assertStringContainsString('10-12 reps', $r->json('days.0.exercises.0'));
+        }
+        // Tempo de verdade e exercício em movimento ficam como vieram.
+        foreach ([['name' => 'Prancha', 'reps' => '30', 'exercise_type' => 'seconds'], ['name' => 'Prancha', 'reps' => '30-40', 'exercise_type' => 'seconds'],
+            ['name' => 'Prancha', 'reps' => '10-12 seg'], ['name' => 'Abdominal', 'reps' => '10-12']] as $ok) {
+            $r = $this->send($day($ok), '/preview')->assertOk()->assertJson(['warnings' => []]);
+            $this->assertStringContainsString($ok['reps'], $r->json('days.0.exercises.2'));
+        }
+    }
+
     public function test_recusa_exercicio_sem_nome_e_conjugado_sem_anterior(): void
     {
         $x = $this->sheet();
