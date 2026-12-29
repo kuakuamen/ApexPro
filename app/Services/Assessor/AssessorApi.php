@@ -166,13 +166,17 @@ class AssessorApi
             if (empty($d['ok'])) {
                 return [$d, []];
             }
+            // Do mesmo rascunho vale só o último pedido: "só a avaliação" troca "avaliação e treino".
+            $data['pending'] = array_filter($data['pending'], fn ($p) => $p['call']['path'] !== $call['path']);
             $json = $call['json'];
             $keep = in_array($json['keep_others'] ?? null, [true, 1, '1'], true);
             $what = ($d['type'] ?? '') === 'ai_diet'
                 ? 'Aprovar a dieta gerada pela IA' . (($json['name'] ?? $d['result']['name'] ?? '') ? ' "' . ($json['name'] ?? $d['result']['name']) . '"' : '')
                     . ($keep ? ' (as dietas ativas do aluno continuam ativas)' : ' (ela substitui a dieta ativa do aluno)')
-                : 'Aprovar o treino gerado pela IA' . (($json['workout_name'] ?? $d['result']['name'] ?? '') ? ' "' . ($json['workout_name'] ?? $d['result']['name']) . '"' : '')
-                    . ' (ele substitui os treinos ativos do aluno)';
+                : (in_array($json['only_assessment'] ?? null, [true, 1, '1'], true)
+                    ? 'Salvar só a avaliação postural na ficha do aluno (o treino atual não muda e nenhum treino novo é criado)'
+                    : (($d['type'] ?? '') === 'ai_assessment' ? 'Salvar a avaliação postural e aprovar o treino gerado pela IA' : 'Aprovar o treino gerado pela IA') . (($json['workout_name'] ?? $d['result']['name'] ?? '') ? ' "' . ($json['workout_name'] ?? $d['result']['name']) . '"' : '')
+                    . ' (ele substitui os treinos ativos do aluno)');
         }
 
         // Mudança no treino: o sistema confere antes e diz, com nomes, o que muda e o que se perde.

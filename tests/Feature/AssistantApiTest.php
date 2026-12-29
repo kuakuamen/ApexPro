@@ -211,6 +211,80 @@ class AssistantApiTest extends TestCase
         $this->api()->postJson("/api/assistant/drafts/{$draft->id}/approve")->assertStatus(409);
     }
 
+    /** Avaliação postural pronta para aprovar, com o aluno já tendo um treino ativo. */
+    private function postural(User $p, User $s, string $type = 'ai_assessment'): array
+    {
+        $plan = $s->workoutPlans()->create(['name' => 'Atual', 'goal' => 'X', 'start_date' => now(), 'is_active' => true, 'personal_id' => $p->id]);
+        $draft = AssistantDraft::create([
+            'personal_id' => $p->id, 'student_id' => $s->id, 'type' => $type,
+            'input' => ['goal' => 'Postura', 'experience_level' => 'Iniciante'],
+            'result' => ['posture_analysis' => ['head' => ['severity' => 'leve']], 'workout_recommendation' => ['type' => 'Fullbody', 'days' => [['name' => 'A', 'exercises' => [['name' => 'Agachamento livre']]]]]],
+            'image_paths' => ['front' => 'a/f.jpg', 'side_right' => 'a/d.jpg', 'side_left' => 'a/e.jpg', 'back' => 'a/c.jpg'],
+            'status' => 'pending', 'expires_at' => now()->addDay(),
+        ]);
+
+        return [$plan, $draft];
+    }
+
+    public function test_only_assessment_saves_it_and_leaves_workouts_alone(): void
+    {
+        $p = $this->personal();
+        $s = $this->student($p);
+        [$plan, $draft] = $this->postural($p, $s);
+
+        $res = $this->api()->postJson("/api/assistant/drafts/{$draft->id}/approve", ['only_assessment' => true])->assertStatus(201)->assertJson(['workout_id' => null]);
+
+        $a = \App\Models\Assessment::findOrFail($res->json('assessment_id'));
+        $this->assertSame([$s->id, $p->id, null, 'approved', 'a/f.jpg', 'a/d.jpg', 'a/c.jpg', ['a/e.jpg']],
+            [$a->student_id, $a->personal_id, $a->workout_plan_id, $a->status, $a->front_image_path, $a->side_image_path, $a->back_image_path, $a->extra_image_paths]);
+        $this->assertSame(1, $s->workoutPlans()->count());
+        $this->assertTrue((bool) $plan->fresh()->is_active);
+        $this->assertSame('approved', $draft->fresh()->status);
+        $this->api()->postJson("/api/assistant/drafts/{$draft->id}/approve", ['only_assessment' => true])->assertStatus(409); // não duplica
+        $this->assertSame(1, $s->assessments()->count());
+
+        // Aparece na ficha e gera PDF mesmo sem treino
+        $this->api()->get("/api/assistant/assessments/{$a->id}/pdf")->assertOk();
+        $this->actingAs($p)->get(route('personal.students.show', $s))->assertOk()->assertSee('Avaliações IA');
+        $this->actingAs($p)->get(route('personal.ai-assessment.saved-pdf', $a))->assertOk();
+    }
+
+    public function test_only_assessment_is_refused_for_workout_draft_and_discard_says_nothing_was_saved(): void
+    {
+        $p = $this->personal();
+        $s = $this->student($p);
+        [$plan, $draft] = $this->postural($p, $s, 'ai_workout');
+        $this->api()->postJson("/api/assistant/drafts/{$draft->id}/approve", ['only_assessment' => true])->assertStatus(422)->assertJson(['error' => 'no_assessment']);
+        $this->assertSame('pending', $draft->fresh()->status);
+
+        $draft->update(['type' => 'ai_assessment']);
+        $this->assertStringContainsString('NADA foi salvo, nem a avaliação',
+            $this->api()->postJson("/api/assistant/drafts/{$draft->id}/discard")->assertOk()->assertJson(['saved' => false])->json('message'));
+        $this->assertSame(0, $s->assessments()->count());
+        $this->assertTrue((bool) $plan->fresh()->is_active);
+    }
+
+    public function test_panel_assistant_confirms_only_assessment_before_saving(): void
+    {
+        $p = $this->personal();
+        $s = $this->student($p);
+        [$plan, $draft] = $this->postural($p, $s);
+        $this->app->make(\Illuminate\Contracts\Http\Kernel::class);
+        $this->actingAs($p);
+        $api = new \App\Services\Assessor\AssessorApi($p, new \App\Services\Assessor\AssessorStore($p));
+        $data = ['pending' => [], 'attachments' => []];
+        $call = ['method' => 'POST', 'path' => "drafts/{$draft->id}/approve"];
+        $this->assertStringContainsString('avaliação postural e aprovar o treino', $api->run($call, $data)[1][0]['label']);
+        [$r, $cards] = $api->run($call + ['json' => ['only_assessment' => true]], $data);
+        $this->assertSame('needs_confirmation', $r['error']);
+        $this->assertStringContainsString('só a avaliação postural', $cards[0]['label']);
+        $this->assertCount(1, $data['pending']); // o pedido anterior, com o treino, não vale mais
+        $this->assertSame(0, $s->assessments()->count());
+        $api->runPending(array_key_first($data['pending']), $data);
+        $this->assertSame([1, 1], [$s->assessments()->count(), $s->workoutPlans()->count()]);
+        $this->assertTrue((bool) $plan->fresh()->is_active);
+    }
+
     public function test_cannot_use_draft_of_another_personal(): void
     {
         $this->personal();

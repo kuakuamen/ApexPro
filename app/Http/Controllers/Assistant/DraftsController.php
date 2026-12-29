@@ -73,6 +73,8 @@ class DraftsController extends Controller
         $d = $this->ownDraft($draft);
         $d->update(['status' => 'discarded']);
 
-        return $this->ok(['draft_id' => $d->id, 'status' => 'discarded']);
+        // A IA já disse "registrada" depois de descartar: a resposta deixa claro que nada ficou salvo.
+        return $this->ok(['draft_id' => $d->id, 'status' => 'discarded', 'saved' => false,
+            'message' => 'Rascunho descartado inteiro: NADA foi salvo' . ($d->type === 'ai_assessment' ? ', nem a avaliação postural nem o treino' : '') . '. Diga isso ao personal.']);
     }
 }

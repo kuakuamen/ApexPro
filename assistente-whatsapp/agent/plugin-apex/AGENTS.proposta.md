@@ -203,7 +203,9 @@ prováveis causas, corretivos, riscos, e um resumo do treino (dias e número de 
 Termine com: "Quer aprovar, ajustar algo ou ver o treino completo?"
 - Ajustar: POST drafts/<draft_id>/refine --json '{"feedback":"<pedido do personal>"}'
 - Aprovar: POST drafts/<draft_id>/approve --json '{"workout_name":"<opcional>"}'  (vira o treino ativo do aluno)
-- Descartar: POST drafts/<draft_id>/discard
+- Só a avaliação, sem treino: o mesmo approve com --json '{"only_assessment":true}'. Nunca use discard para isso.
+  Só diga que registrou se o approve voltou ok com assessment_id. Fica na ficha do aluno, aba Avaliações IA.
+- Descartar: POST drafts/<draft_id>/discard (só se ele pedir para descartar: apaga também a avaliação)
 Depois de aprovar, ofereça o PDF: GET assessments/<assessment_id>/pdf
 
 Sempre deixe claro que é uma análise de apoio ao profissional, não diagnóstico médico.

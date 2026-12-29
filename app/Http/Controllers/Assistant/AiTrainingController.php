@@ -138,8 +138,11 @@ class AiTrainingController extends Controller
     /** Equivale ao "Aprovar treino" da tela de revisão: cria o treino ativo e grava a avaliação. */
     public function approve(Request $request, AssistantDraft $draft)
     {
-        $data = $request->validate(['workout_name' => 'nullable|string|max:255']);
+        $data = $request->validate(['workout_name' => 'nullable|string|max:255', 'only_assessment' => 'nullable|boolean']);
         $student = $this->ownStudent($draft->student_id);
+        if ($request->boolean('only_assessment')) {
+            return $this->approveOnlyAssessment($student, $draft);
+        }
         $result = $draft->result;
         $days = $result['workout_recommendation']['days'] ?? [];
 
@@ -149,9 +152,8 @@ class AiTrainingController extends Controller
 
         $goal = (string) ($draft->input['goal'] ?? 'Geral');
         $name = $data['workout_name'] ?? ('Treino ' . ($result['workout_recommendation']['type'] ?? 'IA') . ' - ' . $goal);
-        $paths = $draft->image_paths ?? [];
 
-        [$plan, $assessment] = DB::transaction(function () use ($student, $name, $goal, $days, $result, $paths, $draft) {
+        [$plan, $assessment] = DB::transaction(function () use ($student, $name, $goal, $days, $draft) {
             $student->workoutPlans()->where('is_active', true)->update(['is_active' => false]);
 
             $plan = $student->workoutPlans()->create([
@@ -186,21 +188,7 @@ class AiTrainingController extends Controller
                 }
             }
 
-            // Perfil esquerdo não tem coluna própria em assessments: vai junto das extras.
-            $extras = array_values(array_filter(array_merge([$paths['side_left'] ?? null], $paths['extras'] ?? [])));
-
-            $assessment = $student->assessments()->create([
-                'personal_id' => Auth::id(),
-                'workout_plan_id' => $plan->id,
-                'front_image_path' => $paths['front'] ?? null,
-                'side_image_path' => $paths['side_right'] ?? null,
-                'back_image_path' => $paths['back'] ?? null,
-                'extra_image_paths' => $extras ?: null,
-                'ai_analysis_data' => $result,
-                'status' => 'approved',
-                'goal' => $goal,
-                'experience_level' => $draft->input['experience_level'] ?? null,
-            ]);
+            $assessment = $this->saveAssessment($student, $draft, $plan->id);
 
             $draft->update(['status' => 'approved', 'approved_record_id' => $plan->id]);
 
@@ -212,6 +200,46 @@ class AiTrainingController extends Controller
             'assessment_id' => $assessment->id,
             'workout' => $this->workoutPayload($plan->fresh('days.exercises')),
         ], 201);
+    }
+
+    /** O personal quer só a avaliação postural: não cria treino e não mexe nos treinos do aluno. */
+    private function approveOnlyAssessment(User $student, AssistantDraft $draft)
+    {
+        if ($draft->type !== 'ai_assessment') {
+            return $this->fail('no_assessment', 'Este rascunho é só de treino, não tem avaliação postural para salvar. NADA foi salvo.');
+        }
+
+        $assessment = DB::transaction(function () use ($student, $draft) {
+            $draft->update(['status' => 'approved']);
+
+            return $this->saveAssessment($student, $draft, null);
+        });
+
+        return $this->ok([
+            'assessment_id' => $assessment->id,
+            'workout_id' => null,
+            'message' => 'Avaliação postural salva na ficha do aluno, aba "Avaliações IA". Nenhum treino foi criado ou alterado.',
+        ], 201);
+    }
+
+    private function saveAssessment(User $student, AssistantDraft $draft, ?int $planId): Assessment
+    {
+        $paths = $draft->image_paths ?? [];
+        // Perfil esquerdo não tem coluna própria em assessments: vai junto das extras.
+        $extras = array_values(array_filter(array_merge([$paths['side_left'] ?? null], $paths['extras'] ?? [])));
+
+        return $student->assessments()->create([
+            'personal_id' => Auth::id(),
+            'workout_plan_id' => $planId,
+            'front_image_path' => $paths['front'] ?? null,
+            'side_image_path' => $paths['side_right'] ?? null,
+            'back_image_path' => $paths['back'] ?? null,
+            'extra_image_paths' => $extras ?: null,
+            'ai_analysis_data' => $draft->result,
+            'status' => 'approved',
+            'goal' => (string) ($draft->input['goal'] ?? 'Geral'),
+            'experience_level' => $draft->input['experience_level'] ?? null,
+        ]);
     }
 
     // ─── Treino manual ──────────────────────────────────────────────────────
