@@ -43,7 +43,7 @@
     }
 
     $initialState = [
-        'student_id' => old('student_id', $isEdit ? $diet->student_id : request()->query('student_id', '')),
+        'student_id' => old('student_id', $isEdit ? $diet->student_id : ($students->contains('id', (int) request()->query('student_id')) ? (int) request()->query('student_id') : '')),
         'name' => old('name', $isEdit ? $diet->name : ''),
         'goal' => old('goal', $isEdit ? (string) $diet->goal : ''),
         'initial_kcal' => old('initial_kcal', $isEdit ? (string) (($diet->anamnesis['kcal_day'] ?? '') ?: '') : ''),

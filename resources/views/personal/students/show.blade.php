@@ -524,6 +524,11 @@
         <!-- Aba: Dietas -->
         <div x-show="activeTab === 'diets'" x-cloak x-data="{ del: null }">
             <style>
+                .sd-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+                .sd-title { font-size: 17px; font-weight: 800; color: #0b0b12; }
+                .sd-sub { margin-top: 2px; font-size: 13px; color: #6b6b80; }
+                .sd-new { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #22d3ee, #a855f7); box-shadow: 0 6px 18px rgba(139, 92, 246, .25); }
+                .sd-new svg { width: 15px; height: 15px; }
                 .sd-row { display: flex; align-items: center; gap: 10px; padding: 0 12px 0 0; }
                 .sd-row > a { flex: 1; min-width: 0; padding: 16px; }
                 .sd-acts { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
@@ -547,6 +552,21 @@
                     .sd-acts .sd-pill { margin-right: auto; }
                 }
             </style>
+            @php
+                $sdFirst = \Illuminate\Support\Str::of($student->name)->explode(' ')->first();
+                $sdActive = $diets->where('is_active', true)->count();
+                $sdNewUrl = route('diets.create', ['student_id' => $student->id, 'voltar' => '/personal/alunos/' . $student->id . '?aba=dietas']);
+            @endphp
+            <div class="sd-head">
+                <div>
+                    <p class="sd-title">Dietas de {{ $sdFirst }}</p>
+                    <p class="sd-sub">{{ $diets->count() }} {{ $diets->count() === 1 ? 'dieta' : 'dietas' }} · <b style="color:#059669;">{{ $sdActive }} {{ $sdActive === 1 ? 'ativa' : 'ativas' }}</b></p>
+                </div>
+                <a href="{{ $sdNewUrl }}" class="sd-new">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="2.6" d="M12 5v14m7-7H5"/></svg>
+                    Criar dieta
+                </a>
+            </div>
             <div class="bg-gray-800/50 backdrop-blur-md border border-gray-700 rounded-2xl shadow-xl overflow-hidden">
                 <ul class="divide-y divide-gray-700/50">
                     @forelse($diets as $diet)
@@ -573,7 +593,10 @@
                             </div>
                         </li>
                     @empty
-                        <li class="px-4 py-8 text-center text-gray-400">Nenhuma dieta atribuída.</li>
+                        <li class="px-4 py-8 text-center text-gray-400">
+                            <p style="font-weight:700;color:#33334a;">{{ $sdFirst }} ainda não tem dieta</p>
+                            <a href="{{ $sdNewUrl }}" class="sd-new" style="margin-top:14px;">Montar a primeira dieta</a>
+                        </li>
                     @endforelse
                 </ul>
             </div>

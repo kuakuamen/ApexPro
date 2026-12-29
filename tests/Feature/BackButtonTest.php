@@ -83,4 +83,28 @@ class BackButtonTest extends TestCase
         $this->actingAs($this->personal)->get(route('personal.students.show', ['student' => $this->student, 'aba' => 'dietas']))
             ->assertOk()->assertSee("activeTab: 'diets'", false);
     }
+
+    public function test_aba_dietas_tem_criar_dieta_que_volta_para_a_aba(): void
+    {
+        $from = '/personal/alunos/' . $this->student->id . '?aba=dietas';
+        $newUrl = route('diets.create', ['student_id' => $this->student->id, 'voltar' => $from]);
+        $this->actingAs($this->personal)->get(route('personal.students.show', ['student' => $this->student, 'aba' => 'dietas']))
+            ->assertOk()->assertSee('Criar dieta')->assertSee(e($newUrl), false);
+
+        // A tela de criar já vem com o aluno escolhido e guarda o caminho de volta.
+        $html = $this->actingAs($this->personal)->get($newUrl)->assertOk()->getContent();
+        $this->assertStringContainsString('"student_id":' . $this->student->id . ',', $html);
+        $this->assertStringContainsString('name="voltar" value="' . e($from) . '"', $html);
+
+        // Aluno de outro personal não vem pré-escolhido.
+        $outro = User::factory()->create(['role' => 'aluno', 'is_active' => true]);
+        $html = $this->actingAs($this->personal)->get(route('diets.create', ['student_id' => $outro->id]))->assertOk()->getContent();
+        $this->assertStringNotContainsString('"student_id":' . $outro->id, $html);
+
+        // Salvar volta para a aba Dietas do aluno.
+        $this->actingAs($this->personal)->post(route('diets.store'), [
+            'student_id' => $this->student->id, 'name' => 'Plano novo', 'voltar' => $from,
+            'meals' => [['name' => 'Almoço', 'foods' => [['name' => 'Arroz', 'quantity' => '150 g', 'calories' => '190']]]],
+        ])->assertRedirect($from);
+    }
 }
