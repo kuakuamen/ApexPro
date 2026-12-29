@@ -89,6 +89,7 @@ Route::prefix('assistant')
 
         // Evolução
         Route::get('students/{student}/evolution', [EvolutionController::class, 'data'])->whereNumber('student');
+        Route::get('students/{student}/loads', [EvolutionController::class, 'loads'])->whereNumber('student');
         Route::post('students/{student}/evolution/photo-compare', [EvolutionController::class, 'photoCompare'])
             ->whereNumber('student')->middleware(['throttle:assistant-ai', 'ai.quota:evolucao']);
         Route::get('students/{student}/evolution/pdf', [EvolutionController::class, 'pdf'])->whereNumber('student');

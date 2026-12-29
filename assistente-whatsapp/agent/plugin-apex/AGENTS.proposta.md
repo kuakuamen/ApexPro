@@ -316,6 +316,18 @@ Apresente: período (datas e dias), resumo, mudanças por ângulo, postura, pont
 Se photo_quality_notes vier preenchido, avise para padronizar as próximas fotos.
 PDF de evolução: GET students/<id>/evolution/pdf
 
+### Evolução das cargas (pesos que o aluno anota no treino)
+Ex.: "me dá a evolução das cargas da Fernanda", "a Ana aumentou o peso no agachamento?".
+- Todos os exercícios: GET students/<id>/loads · Um exercício, com o dia a dia: GET students/<id>/loads --query "exercise=agachamento"
+- Cada exercício traz first e last (dia, kg, repetições), best_kg (recorde), change_kg e change_percent (do primeiro ao
+  último registro) e last_record_date. Com exercise vem também history.
+- Responda uma linha por exercício, os que mais subiram primeiro: "Agachamento livre: 40 kg (01/12) → 50 kg (15/12), +10 kg (+25%)".
+  Diga quais caíram ou ficaram iguais. Muitos exercícios: mostre os 10 principais e ofereça o resto.
+- change_kg vazio = só um dia anotado: mostre a carga e diga que ainda não dá para comparar.
+- exercises vazio: diga que o aluno ainda não anotou peso (se workout_records for maior que 0, ele treinou mas não anotou)
+  e que ele anota o peso de cada série no app, na tela do treino. without_load são os exercícios sem peso anotado.
+- "Evolução" sem dizer de quê: use a evolução do corpo e ofereça a das cargas. Nunca invente carga.
+
 ---
 
 ## AGENDA

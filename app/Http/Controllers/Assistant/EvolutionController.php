@@ -6,7 +6,10 @@ use App\Http\Controllers\Assistant\Concerns\AssistantHelpers;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\PersonalController;
 use App\Models\BodyMeasurement;
+use App\Models\WorkoutLog;
+use App\Models\WorkoutPlan;
 use App\Services\EvolutionPhotoService;
+use App\Support\LoadProgress;
 use Illuminate\Http\Request;
 
 /**
@@ -22,6 +25,58 @@ class EvolutionController extends Controller
         $payload = app(PersonalController::class)->evolutionData($s)->getData(true);
 
         return $this->ok(['student_id' => $s->id, 'student' => $s->name, 'evolution' => $payload]);
+    }
+
+    /**
+     * Evolução das cargas anotadas pelo aluno (mesma conta da aba Cargas do treino).
+     * Sem "exercise": resumo de todos os exercícios. Com "exercise": também o histórico dia a dia.
+     */
+    public function loads(Request $request, int $student)
+    {
+        $s = $this->ownStudent($student);
+        $v = $request->validate(['exercise' => 'nullable|string|max:100']);
+
+        $plans = WorkoutPlan::with('days.exercises')
+            ->where('student_id', $s->id)
+            ->where('personal_id', $this->me()->id)
+            ->orderByDesc('is_active')->orderByDesc('id')
+            ->get();
+        $rows = LoadProgress::forPlans($s->id, $plans);
+
+        $words = array_filter(explode(' ', LoadProgress::key($v['exercise'] ?? '')));
+        if ($words) {
+            $rows = $rows->filter(function ($r) use ($words) {
+                $name = LoadProgress::key($r['name']);
+
+                return collect($words)->every(fn ($w) => str_contains($name, $w));
+            })->values();
+            if ($rows->isEmpty()) {
+                return $this->fail('exercise_not_found', 'Nenhum exercício com esse nome nos treinos do aluno.', 404);
+            }
+        }
+
+        [$with, $without] = $rows->partition(fn ($r) => $r['points']->isNotEmpty());
+
+        return $this->ok([
+            'student_id' => $s->id,
+            'student' => $s->name,
+            'unit' => 'kg',
+            'workout_records' => WorkoutLog::where('student_id', $s->id)->count(),
+            'exercises' => $with->map(fn ($r) => [
+                'name' => $r['name'],
+                'workout' => $r['day'],
+                'first' => ['date' => $r['first']['date'], 'kg' => $r['first']['top'], 'reps' => $r['first']['reps']],
+                'last' => ['date' => $r['last']['date'], 'kg' => $r['last']['top'], 'reps' => $r['last']['reps']],
+                'best_kg' => $r['best'],
+                'change_kg' => $r['delta'],
+                'change_percent' => $r['pct'],
+                'last_record_date' => $r['last_up'],
+                'days_recorded' => $r['points']->count(),
+            ] + ($words ? ['history' => $r['points']->map(fn ($p) => [
+                'date' => $p['date'], 'kg' => $p['top'], 'reps' => $p['reps'], 'sets' => $p['sets'], 'volume_kg' => $p['volume'],
+            ])->all()] : []))->values()->all(),
+            'without_load' => $without->pluck('name')->values()->all(),
+        ]);
     }
 
     /**
