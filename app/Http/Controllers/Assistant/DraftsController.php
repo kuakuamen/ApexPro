@@ -47,7 +47,7 @@ class DraftsController extends Controller
             'student_id' => $d->student_id,
             'input' => collect($d->input)->except('anamnesis')->all(),
             'result' => $d->result,
-        ]);
+        ] + $d->approveOptions());
     }
 
     public function refine(Request $request, int $draft)

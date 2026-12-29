@@ -84,7 +84,7 @@ class AiTrainingController extends Controller
             'expires_at' => $draft->expires_at->toIso8601String(),
             'missing_angles' => $missingAngles,
             'analysis' => $result,
-        ], 201);
+        ] + $draft->approveOptions(), 201);
     }
 
     // ─── Treino com IA sem fotos ────────────────────────────────────────────
@@ -132,7 +132,7 @@ class AiTrainingController extends Controller
 
         $draft->update(['result' => $result, 'expires_at' => now()->addHours((int) config('services.assistant.draft_hours', 48))]);
 
-        return $this->ok(['draft_id' => $draft->id, 'analysis' => $result]);
+        return $this->ok(['draft_id' => $draft->id, 'analysis' => $result] + $draft->approveOptions());
     }
 
     /** Equivale ao "Aprovar treino" da tela de revisão: cria o treino ativo e grava a avaliação. */
@@ -140,6 +140,9 @@ class AiTrainingController extends Controller
     {
         $data = $request->validate(['workout_name' => 'nullable|string|max:255', 'only_assessment' => 'nullable|boolean']);
         $student = $this->ownStudent($draft->student_id);
+        if ($draft->needsChoice($request->all())) {
+            return $this->fail('choose_what_to_approve', AssistantDraft::CHOOSE);
+        }
         if ($request->boolean('only_assessment')) {
             return $this->approveOnlyAssessment($student, $draft);
         }

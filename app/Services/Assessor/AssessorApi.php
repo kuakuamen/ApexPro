@@ -2,6 +2,7 @@
 
 namespace App\Services\Assessor;
 
+use App\Models\AssistantDraft;
 use App\Models\User;
 use App\Support\WorkoutText;
 use Illuminate\Contracts\Debug\ExceptionHandler;
@@ -165,6 +166,9 @@ class AssessorApi
             $d = $this->execute(['method' => 'GET', 'path' => "drafts/{$m[1]}", 'json' => [], 'query' => '', 'files' => []], $data);
             if (empty($d['ok'])) {
                 return [$d, []];
+            }
+            if ((new AssistantDraft(['type' => $d['type'] ?? '']))->needsChoice($call['json'])) {
+                return [$this->fail('choose_what_to_approve', AssistantDraft::CHOOSE), []];
             }
             // Do mesmo rascunho vale só o último pedido: "só a avaliação" troca "avaliação e treino".
             $data['pending'] = array_filter($data['pending'], fn ($p) => $p['call']['path'] !== $call['path']);

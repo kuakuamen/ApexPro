@@ -232,6 +232,11 @@ class AssistantApiTest extends TestCase
         $s = $this->student($p);
         [$plan, $draft] = $this->postural($p, $s);
 
+        // Sem dizer qual, nada é salvo e a resposta traz o json certo
+        $this->api()->postJson("/api/assistant/drafts/{$draft->id}/approve")->assertStatus(422)->assertJson(['error' => 'choose_what_to_approve']);
+        $this->assertSame(['pending', 0, 1], [$draft->fresh()->status, $s->assessments()->count(), $s->workoutPlans()->count()]);
+        $this->assertContains('{"only_assessment":true}', $this->api()->getJson("/api/assistant/drafts/{$draft->id}")->json('approve_json'));
+
         $res = $this->api()->postJson("/api/assistant/drafts/{$draft->id}/approve", ['only_assessment' => true])->assertStatus(201)->assertJson(['workout_id' => null]);
 
         $a = \App\Models\Assessment::findOrFail($res->json('assessment_id'));
@@ -274,7 +279,9 @@ class AssistantApiTest extends TestCase
         $api = new \App\Services\Assessor\AssessorApi($p, new \App\Services\Assessor\AssessorStore($p));
         $data = ['pending' => [], 'attachments' => []];
         $call = ['method' => 'POST', 'path' => "drafts/{$draft->id}/approve"];
-        $this->assertStringContainsString('avaliação postural e aprovar o treino', $api->run($call, $data)[1][0]['label']);
+        [$r, $cards] = $api->run($call, $data);
+        $this->assertSame(['choose_what_to_approve', [], []], [$r['error'], $cards, $data['pending']]);
+        $this->assertStringContainsString('avaliação postural e aprovar o treino', $api->run($call + ['json' => ['only_assessment' => false]], $data)[1][0]['label']);
         [$r, $cards] = $api->run($call + ['json' => ['only_assessment' => true]], $data);
         $this->assertSame('needs_confirmation', $r['error']);
         $this->assertStringContainsString('só a avaliação postural', $cards[0]['label']);
