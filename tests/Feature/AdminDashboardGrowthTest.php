@@ -13,9 +13,10 @@ class AdminDashboardGrowthTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** Nome fixo: sorteado, às vezes saía um "Carl..." e a busca por "carl" achava gente a mais. */
     private function user(string $role, string $email, ?string $createdAt = null): User
     {
-        $u = User::factory()->create(['role' => $role, 'email' => $email, 'is_active' => true]);
+        $u = User::factory()->create(['name' => 'Pessoa Teste', 'role' => $role, 'email' => $email, 'is_active' => true]);
         if ($createdAt) {
             $u->forceFill(['created_at' => $createdAt])->save();
         }
