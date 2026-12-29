@@ -113,27 +113,13 @@ class WorkoutLoadsTest extends TestCase
             ->assertSee('Ainda não tem carga anotada')->assertSee('anote o peso de cada série');
     }
 
-    public function test_aba_cargas_no_perfil_do_aluno_lista_os_treinos(): void
+    public function test_perfil_do_aluno_nao_tem_aba_cargas(): void
     {
         $this->log($this->agach, '2026-12-01', [['kg' => '40', 'reps' => '12', 'done' => true]]);
-        $this->log($this->agach, '2026-12-15', [['kg' => '50', 'reps' => '10', 'done' => true]]);
-        $old = WorkoutPlan::create(['student_id' => $this->s->id, 'personal_id' => $this->p->id, 'name' => 'Treino de outubro', 'is_active' => false]);
-        $od = WorkoutDay::create(['workout_plan_id' => $old->id, 'name' => 'A', 'order' => 1]);
-        $oex = Exercise::create(['workout_day_id' => $od->id, 'name' => 'Supino reto', 'sets' => 3, 'reps' => '10', 'order' => 1]);
-        $this->log($oex, '2026-10-10', [['kg' => '20', 'reps' => '10', 'done' => true]]);
-
-        $res = $this->actingAs($this->p)->get(route('personal.students.show', ['student' => $this->s, 'aba' => 'cargas']))->assertOk();
-        $res->assertSee('Evolução das cargas')
-            ->assertSee('Hipertrofia')->assertSee('Treino de outubro')
-            ->assertSee('1 exercício com carga')
-            ->assertSee('Todos os exercícios')
-            ->assertSee('De 40 kg (01/12) para 50 kg', false)
-            ->assertSee('chart.umd.min.js', false);
-        // O treino ativo vem primeiro
-        $html = substr($res->getContent(), strpos($res->getContent(), 'class="slt-list"'));
-        $this->assertLessThan(strpos($html, 'Treino de outubro<span'), strpos($html, 'Hipertrofia<span'));
-
-        $this->actingAs($this->personal())->get(route('personal.students.show', ['student' => $this->s, 'aba' => 'cargas']))->assertForbidden();
+        // ?aba=cargas cai na aba padrão; a evolução das cargas fica só dentro do treino
+        $this->actingAs($this->p)->get(route('personal.students.show', ['student' => $this->s, 'aba' => 'cargas']))->assertOk()
+            ->assertDontSee('Evolução das cargas')
+            ->assertDontSee("activeTab = 'loads'", false);
     }
 
     public function test_outro_personal_nao_ve_as_cargas(): void
