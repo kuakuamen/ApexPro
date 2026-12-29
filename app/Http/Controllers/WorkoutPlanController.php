@@ -544,8 +544,10 @@ class WorkoutPlanController extends Controller
             'goal' => 'nullable|string|max:255',
             'notes' => 'nullable|string|max:3000',
             'days' => 'required|array|min:1',
+            'days.*.id' => 'nullable|integer',
             'days.*.name' => 'required|string|max:120',
             'days.*.exercises' => 'required|array|min:1',
+            'days.*.exercises.*.id' => 'nullable|integer',
             'days.*.exercises.*.name' => 'required|string',
             'days.*.exercises.*.sets' => 'nullable|string|max:20',
             'days.*.exercises.*.reps' => 'nullable|string|max:60',
@@ -560,19 +562,95 @@ class WorkoutPlanController extends Controller
         ];
     }
 
-    /** Grava as sessões (dias) e os exercícios do plano. */
-    private function saveSessions(WorkoutPlan $plan, array $sessions): void
+    /**
+     * Quais dias e exercícios do treino continuam. Quem continua mantém o registro: é nele que ficam as cargas que o aluno anotou.
+     * Vale o id do formulário, só se for deste treino e o exercício for o mesmo (nome trocado = outro exercício).
+     * Sem id que sirva (página aberta antes, sessão refeita), vale o nome, primeiro no mesmo dia.
+     * @return array{0: array<int, \App\Models\WorkoutDay>, 1: array<string, \App\Models\Exercise>} por posição: [dia] e ["dia.exercício"]
+     */
+    private function matchSessions(WorkoutPlan $plan, array $sessions): array
     {
+        $key = fn ($name) => \App\Support\LoadProgress::key((string) $name);
+        $freeDays = $plan->days()->get()->keyBy('id');
+        $free = \App\Models\Exercise::whereIn('workout_day_id', $freeDays->keys())->orderBy('order')->orderBy('id')->get()->keyBy('id');
+        $days = $exercises = [];
+
+        foreach ($sessions as $i => $s) {
+            if ($d = $freeDays->get((int) ($s['id'] ?? 0))) {
+                $days[$i] = $freeDays->pull($d->id);
+            }
+        }
+        foreach ($sessions as $i => $s) {
+            if (! isset($days[$i]) && $d = $freeDays->first(fn ($d) => $key($d->name) === $key($s['name']))) {
+                $days[$i] = $freeDays->pull($d->id);
+            }
+        }
+
+        $rows = [];
+        foreach ($sessions as $i => $s) {
+            foreach (array_values($s['exercises']) as $j => $e) {
+                $rows["{$i}.{$j}"] = ['id' => (int) ($e['id'] ?? 0), 'key' => $key($e['name']), 'day' => $days[$i]->id ?? null];
+            }
+        }
+        $rules = [
+            fn ($r, $e) => $r['id'] === $e->id,
+            fn ($r, $e) => $r['day'] === $e->workout_day_id,
+            fn ($r, $e) => true,
+        ];
+        foreach ($rules as $rule) {
+            foreach ($rows as $pos => $r) {
+                if (! isset($exercises[$pos]) && $e = $free->first(fn ($e) => $key($e->name) === $r['key'] && $rule($r, $e))) {
+                    $exercises[$pos] = $free->pull($e->id);
+                }
+            }
+        }
+
+        return [$days, $exercises];
+    }
+
+    /**
+     * Exercícios do treino com algo anotado pelo aluno: em quantos dias, e em quantos com carga.
+     * @return \Illuminate\Support\Collection<int, array{id: int, name: string, text: string}>
+     */
+    private function loggedExercises(WorkoutPlan $plan): \Illuminate\Support\Collection
+    {
+        $exercises = \App\Models\Exercise::whereIn('workout_day_id', $plan->days()->reorder()->select('id'))->get()->keyBy('id');
+        $n = fn (int $d) => $d === 1 ? '1 dia' : "{$d} dias";
+
+        return WorkoutLog::whereIn('exercise_id', $exercises->keys())->get()->groupBy('exercise_id')->map(function ($logs, $id) use ($exercises, $n) {
+            $kg = $logs->filter(fn ($l) => collect((array) $l->sets_data)->contains(fn ($s) => \App\Support\LoadProgress::kg($s['kg'] ?? null) !== null))->count();
+
+            return ['id' => (int) $id, 'name' => $exercises[$id]->name,
+                'text' => "{$exercises[$id]->name} ({$n($logs->count())} de treino, " . ($kg ? "{$n($kg)} com carga)" : 'sem carga)')];
+        })->values();
+    }
+
+    /** Grava as sessões (dias) e os exercícios do plano. O que continua no treino é atualizado, não recriado. */
+    private function saveSessions(WorkoutPlan $plan, array $sessions, bool $confirmLoss = false): void
+    {
+        $sessions = array_values($sessions);
+        [$oldDays, $oldExercises] = $this->matchSessions($plan, $sessions);
+        $keepDays = $keepExercises = [];
+        if (! $confirmLoss) {
+            $lost = $this->loggedExercises($plan)->whereNotIn('id', array_map(fn ($e) => $e->id, $oldExercises));
+            if ($lost->isNotEmpty()) {
+                throw new \RuntimeException('Nada foi salvo ainda. Esta mudança apaga o que o aluno já anotou em: ' . $lost->pluck('text')->implode('; ')
+                    . '. Para apagar mesmo assim, salve de novo e confirme.');
+            }
+        }
+
         // Vídeos do próprio personal (Biblioteca > Meus vídeos) que ele pôs no lugar do GIF
         $ownVideos = array_flip(\App\Models\PersonalVideo::urlsFor((int) $plan->personal_id));
         // ...e por nome de exercício: entra sozinho no lugar do GIF (a não ser que ele tenha escolhido o GIF)
         $ownByKey = \App\Models\PersonalVideo::byKeyFor((int) $plan->personal_id);
 
-        foreach (array_values($sessions) as $dayIndex => $dayData) {
-            $day = $plan->days()->create([
+        foreach ($sessions as $dayIndex => $dayData) {
+            $day = $oldDays[$dayIndex] ?? $plan->days()->make();
+            $day->fill([
                 'name' => trim($dayData['name']),
                 'order' => $dayIndex,
-            ]);
+            ])->save();
+            $keepDays[] = $day->id;
 
             // Conjugado só vale com 2+ exercícios na mesma chave.
             $groupSizes = collect($dayData['exercises'])->pluck('group_key')->filter()->countBy();
@@ -606,7 +684,9 @@ class WorkoutPlanController extends Controller
                 }
                 $group = $exerciseData['group_key'] ?? null;
 
-                $day->exercises()->create([
+                $exercise = $oldExercises["{$dayIndex}.{$exerciseIndex}"] ?? new \App\Models\Exercise();
+                $exercise->fill([
+                    'workout_day_id' => $day->id,
                     'name' => $resolvedExercise['name'],
                     'sets' => $exerciseData['sets'] ?? null,
                     'reps' => $exerciseData['reps'] ?? null,
@@ -621,9 +701,14 @@ class WorkoutPlanController extends Controller
                             ? $resolvedExercise['media_url']
                             : \App\Models\PersonalVideo::pick($ownByKey, $resolvedExercise['name'], $resolvedExercise['media_url'])),
                     'order' => $exerciseIndex,
-                ]);
+                ])->save();
+                $keepExercises[] = $exercise->id;
             }
         }
+
+        // Só sai o que o personal tirou (o banco apaga junto as anotações desses exercícios).
+        \App\Models\Exercise::whereIn('workout_day_id', $plan->days()->reorder()->pluck('id'))->whereNotIn('id', $keepExercises)->delete();
+        $plan->days()->reorder()->whereNotIn('id', $keepDays)->delete();
     }
 
     /**
@@ -672,7 +757,9 @@ class WorkoutPlanController extends Controller
 
         $importSessions = $this->importableSessions($user, $workout->id);
 
-        return view('workouts.edit', compact('workout', 'students', 'catalogExercises', 'importSessions'));
+        $loggedExercises = $this->loggedExercises($workout);
+
+        return view('workouts.edit', compact('workout', 'students', 'catalogExercises', 'importSessions', 'loggedExercises'));
     }
 
     /**
@@ -691,14 +778,14 @@ class WorkoutPlanController extends Controller
 
         try {
             // Se algo falhar no meio, nada muda (antes o treino podia ficar sem dias).
-            DB::transaction(function () use ($validated, $workout) {
+            DB::transaction(function () use ($validated, $workout, $request) {
+                WorkoutPlan::lockForUpdate()->find($workout->id); // dois cliques em Salvar: um de cada vez
                 $workout->update([
                     'name' => $validated['name'],
                     'goal' => $validated['goal'] ?? null,
                     'notes' => $this->cleanNotes($validated['notes'] ?? null),
                 ]);
-                $workout->days()->delete(); // cascade apaga os exercícios
-                $this->saveSessions($workout, $validated['days']);
+                $this->saveSessions($workout, $validated['days'], $request->boolean('confirm_loss'));
             });
         } catch (\RuntimeException $e) {
             return back()->withInput()->withErrors(['days' => $e->getMessage()]);

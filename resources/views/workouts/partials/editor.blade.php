@@ -11,6 +11,7 @@
         $ex = is_array($ex) ? $ex : $ex->toArray();
         $video = $ex['video_url'] ?? '';
         return [
+            'id' => (string) ($ex['id'] ?? ''),
             'name' => (string) ($ex['name'] ?? ''),
             'video_url' => (string) $video,
             'custom_exercise' => isset($ex['custom_exercise']) ? (int) (bool) $ex['custom_exercise'] : (($ex['name'] ?? '') !== '' && ! $video ? 1 : 0),
@@ -26,6 +27,7 @@
 
     if (is_array(old('days'))) {
         $initialSessions = collect(old('days'))->values()->map(fn ($d) => [
+            'id' => (string) ($d['id'] ?? ''),
             'name' => (string) ($d['name'] ?? ''),
             'exercises' => collect($d['exercises'] ?? [])->values()->map($normalize)->all(),
         ])->all();
@@ -36,6 +38,7 @@
         ])->all();
     } elseif ($isEdit) {
         $initialSessions = $workout->days->sortBy('order')->values()->map(fn ($d) => [
+            'id' => (string) $d->id,
             'name' => $d->name,
             'exercises' => $d->exercises->sortBy('order')->values()->map($normalize)->all(),
         ])->all();
@@ -46,6 +49,7 @@
     $editorData = [
         'isEdit' => (bool) $isEdit,
         'sessions' => $initialSessions,
+        'logged' => $loggedExercises ?? [], // exercícios com anotações do aluno, para avisar antes de apagar
         'catalog' => $catalogExercises ?? [],
         'imports' => $importSessions ?? [],
         // Biblioteca > Meus vídeos: só no criar/editar treino do personal (não na revisão da IA)
@@ -509,11 +513,17 @@
 
         {{-- Campos enviados ao servidor (todas as sessões, na ordem da tela) --}}
         <div style="display:none">
+            @if($isEdit)<input type="hidden" name="confirm_loss" value="0" x-ref="confirmLoss">@endif
+
             <template x-for="(s, si) in sessions" :key="'h' + s.uid">
                 <div>
+                    @if($isEdit)<input type="hidden" :name="'days[' + si + '][id]'" :value="s.id">@endif
+
                     <input type="hidden" :name="'days[' + si + '][name]'" :value="s.name">
                     <template x-for="(row, ri) in flat(s)" :key="'h' + row.ex.uid">
                         <div>
+                            @if($isEdit)<input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][id]'" :value="row.ex.id || ''">@endif
+
                             <input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][name]'" :value="row.ex.name">
                             <input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][custom_exercise]'" :value="row.ex.custom_exercise ? 1 : 0">
                             <input type="hidden" :name="'days[' + si + '][exercises][' + ri + '][video_url]'" :value="row.ex.video_url">
@@ -696,18 +706,20 @@ function workoutEditor(data) {
         sets: ex.sets || '', exercise_type: ex.exercise_type === 'seconds' ? 'seconds' : 'reps', reps: ex.reps || '',
         load: ex.load || '', rest: String(ex.rest ?? ex.rest_time ?? '').replace(/\D/g, ''), observation: ex.observation || '',
     });
+    // Exercício que já está no treino leva o id (nele ficam as cargas anotadas); cópia e importado são novos, sem id.
+    const loadEx = (raw) => Object.assign(copyEx(raw), { id: raw.id || '' });
     // Lista plana -> blocos: exercícios seguidos com a mesma chave viram um conjugado.
     const toBlocks = (list) => {
         const blocks = [];
         (list || []).forEach((raw) => {
             const key = raw.group_key || '';
             const last = blocks[blocks.length - 1];
-            if (key && last && last.key === key) last.items.push(copyEx(raw));
-            else blocks.push({ uid: uid(), key, items: [copyEx(raw)] });
+            if (key && last && last.key === key) last.items.push(loadEx(raw));
+            else blocks.push({ uid: uid(), key, items: [loadEx(raw)] });
         });
         return blocks;
     };
-    const toSession = (s) => ({ uid: uid(), name: s.name || '', blocks: toBlocks(s.exercises) });
+    const toSession = (s) => ({ uid: uid(), id: s.id || '', name: s.name || '', blocks: toBlocks(s.exercises) });
     const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
     const sessions = (data.sessions || []).map(toSession);
@@ -955,6 +967,13 @@ function workoutEditor(data) {
             });
             return rows;
         },
+        // Exercícios com anotações do aluno que saem do treino (removidos ou trocados). Mesma regra do servidor.
+        lostLogs() {
+            const rows = this.sessions.flatMap(s => this.flat(s).map(r => ({ id: String(r.ex.id || ''), key: this.keyOf(r.ex.name) })));
+            const kept = (l) => rows.findIndex(r => r.id === String(l.id) && r.key === this.keyOf(l.name));
+            const missing = (Array.isArray(data.logged) ? data.logged : []).filter(l => { const i = kept(l); if (i >= 0) rows.splice(i, 1); return i < 0; });
+            return missing.filter(l => { const i = rows.findIndex(r => r.key === this.keyOf(l.name)); if (i >= 0) rows.splice(i, 1); return i < 0; });
+        },
         summary() {
             const n = this.sessions.reduce((t, s) => t + this.flat(s).length, 0);
             return this.sessions.length + (this.sessions.length === 1 ? ' sessão' : ' sessões') + ' · ' + n + (n === 1 ? ' exercício' : ' exercícios');
@@ -967,6 +986,11 @@ function workoutEditor(data) {
                 if (!this.flat(s).length) { this.active = i; this.error = 'A sessão "' + s.name + '" está sem exercícios. Adicione pelo menos um ou remova a sessão.'; break; }
             }
             if (this.error) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+            @if($isEdit)
+            const lost = this.lostLogs();
+            if (lost.length && !confirm('ATENÇÃO: salvar agora apaga o que o aluno já anotou em:\n\n' + lost.map(l => '• ' + l.text).join('\n') + '\n\nNão dá para desfazer. Salvar mesmo assim?')) { e.preventDefault(); return; }
+            this.$refs.confirmLoss.value = lost.length ? '1' : '0';
+            @endif
             @if(! isset($aiReview))
             try { sessionStorage.setItem('wk-keep', JSON.stringify({ active: this.active, y: window.scrollY, t: Date.now() })); } catch (err) {}
             @endif
