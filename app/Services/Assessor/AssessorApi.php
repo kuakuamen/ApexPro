@@ -33,6 +33,7 @@ class AssessorApi
         '#^students/\d+/(ai-assessment|workouts/ai|diets/ai)$#',
         '#^drafts/\d+/(refine|discard)$#',
         '#^students/\d+/evolution/photo-compare$#',
+        '#^workouts/\d+/edit-preview$#',
     ];
 
     /** O que será feito, em português, montado aqui (não pela IA) para o personal conferir. */
@@ -45,6 +46,7 @@ class AssessorApi
         ['POST', '#^measurements/\d+/photos$#', 'Guardar fotos na avaliação'],
         ['DELETE', '#^measurements/\d+$#', 'EXCLUIR a avaliação física (não dá para desfazer)'],
         ['POST', '#^students/\d+/workouts$#', 'Gravar treino novo'],
+        ['PATCH', '#^workouts/\d+$#', 'Alterar o treino que o aluno já tem'],
         ['PATCH', '#^workouts/\d+/active$#', 'Ativar ou inativar o treino'],
         ['DELETE', '#^workouts/\d+$#', 'EXCLUIR o treino (não dá para desfazer)'],
         ['PATCH', '#^diets/\d+$#', 'Alterar a dieta que o aluno já tem'],
@@ -150,6 +152,17 @@ class AssessorApi
                     . ' (ele substitui os treinos ativos do aluno)';
         }
 
+        // Mudança no treino: o sistema confere antes e diz, com nomes, o que muda e o que se perde.
+        $preview = [];
+        if ($call['method'] === 'PATCH' && preg_match('#^workouts/\d+$#', $call['path'])) {
+            $d = $this->execute(['method' => 'POST', 'path' => $call['path'] . '/edit-preview'] + $call, $data);
+            if (empty($d['ok'])) {
+                return [$d + ['executed' => false], []];
+            }
+            $preview = array_filter(array_intersect_key($d, array_flip(['changes', 'warnings', 'custom_exercises_without_video'])));
+            $what .= " (\"{$d['workout_name']}\", {$d['student']}): " . implode('; ', array_merge($d['changes'], $d['warnings']));
+        }
+
         if (count($data['pending']) >= self::MAX_PENDING) {
             return [$this->fail('too_many_pending', 'Há ações demais esperando confirmação. Peça para o personal confirmar ou cancelar as que já estão na tela.'), []];
         }
@@ -171,7 +184,7 @@ class AssessorApi
                 'path' => $call['path'],
                 'data' => $call['json'] ?: null,
                 'photos' => count($call['files']) ?: null,
-            ]),
+            ] + $preview),
             'message' => 'NADA foi gravado ainda. Mostre ao personal, em poucas linhas, exatamente o que está em summary '
                 . '(nomes em vez de números) e pergunte "Confirma?". Termine a resposta aí. Na tela aparece um cartão com os '
                 . 'botões Confirmar e Cancelar; quando ele confirmar, o sistema executa sozinho e te mostra o resultado.',

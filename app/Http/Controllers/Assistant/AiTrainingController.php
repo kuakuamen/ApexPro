@@ -30,7 +30,7 @@ class AiTrainingController extends Controller
 
     public function __construct(
         private AiAnalysisService $ai,
-        private ExerciseCatalogService $catalog,
+        protected ExerciseCatalogService $catalog,
     ) {
     }
 
@@ -449,7 +449,7 @@ class AiTrainingController extends Controller
         )));
     }
 
-    private function ownWorkout(int $id): WorkoutPlan
+    protected function ownWorkout(int $id): WorkoutPlan
     {
         $w = WorkoutPlan::where('id', $id)->where('personal_id', Auth::id())->first();
         if (!$w) {
@@ -459,23 +459,27 @@ class AiTrainingController extends Controller
         return $w;
     }
 
-    private function workoutPayload(WorkoutPlan $w): array
+    protected function workoutPayload(WorkoutPlan $w): array
     {
         return [
             'id' => $w->id,
             'student_id' => $w->student_id,
             'name' => $w->name,
             'goal' => $w->goal,
+            'notes' => $w->notes,
             'is_active' => (bool) $w->is_active,
             'days' => $w->days->sortBy('order')->values()->map(fn ($d) => [
+                'day_id' => $d->id,
                 'name' => $d->name,
                 'exercises' => $d->exercises->map(fn ($e) => [
+                    'id' => $e->id,
                     'name' => $e->name,
                     'sets' => $e->sets,
                     'reps' => $e->reps,
                     'exercise_type' => $e->exercise_type ?? 'reps',
                     'load' => $e->load,
                     'conjugado' => (bool) $e->group_key,
+                    'group' => $e->group_key, // mesma marca = feitos juntos
                     'rest_time' => $e->rest_time,
                     'observation' => $e->observation,
                     'has_video' => !empty($e->video_url),

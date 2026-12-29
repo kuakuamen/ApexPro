@@ -47,9 +47,15 @@ class WorkoutSummary
     /** Treinos finalizados hoje pelos alunos do personal (mais recentes primeiro). */
     public static function today(User $personal, ?Carbon $now = null): Collection
     {
+        return self::between($personal, $now ?? now(), $now ?? now());
+    }
+
+    /** Treinos finalizados no período, do dia mais novo para o mais antigo. */
+    public static function between(User $personal, Carbon $from, Carbon $to): Collection
+    {
         return WorkoutCheckin::with('student')->where('personal_id', $personal->id)
-            ->whereDate('date', ($now ?? now())->toDateString())
-            ->orderByDesc('updated_at')->get()->filter(fn ($c) => $c->student)->values();
+            ->whereDate('date', '>=', $from->toDateString())->whereDate('date', '<=', $to->toDateString())
+            ->orderByDesc('date')->orderByDesc('updated_at')->get()->filter(fn ($c) => $c->student)->values();
     }
 
     /** Personais que devem receber o resumo agora (20h+, ligado, celular, assinatura ativa, não recebeu hoje, alguém treinou). */

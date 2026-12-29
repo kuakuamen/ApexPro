@@ -10,6 +10,8 @@ use App\Http\Controllers\Assistant\FinanceController;
 use App\Http\Controllers\Assistant\LibraryController;
 use App\Http\Controllers\Assistant\MeasurementsController;
 use App\Http\Controllers\Assistant\StudentsController;
+use App\Http\Controllers\Assistant\TrainingsController;
+use App\Http\Controllers\Assistant\WorkoutEditController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -57,9 +59,16 @@ Route::prefix('assistant')
         Route::get('students/{student}/workouts', [AiTrainingController::class, 'listWorkouts'])->whereNumber('student');
         Route::post('students/{student}/workouts', [AiTrainingController::class, 'storeWorkout'])->whereNumber('student');
         Route::get('workouts/{workout}', [AiTrainingController::class, 'showWorkout'])->whereNumber('workout');
+        Route::patch('workouts/{workout}', [WorkoutEditController::class, 'editWorkout'])->whereNumber('workout'); // mudança pontual, sem IA
+        Route::post('workouts/{workout}/edit-preview', [WorkoutEditController::class, 'previewEdit'])->whereNumber('workout'); // resumo, não grava
         Route::patch('workouts/{workout}/active', [AiTrainingController::class, 'setWorkoutActive'])->whereNumber('workout');
         Route::delete('workouts/{workout}', [AiTrainingController::class, 'destroyWorkout'])->whereNumber('workout');
         Route::get('workouts/{workout}/pdf', [AiTrainingController::class, 'workoutPdf'])->whereNumber('workout');
+
+        // Quem treinou, quem está parado e ranking (só consulta)
+        Route::get('trainings', [TrainingsController::class, 'index']);
+        Route::get('trainings/inactive', [TrainingsController::class, 'inactive']);
+        Route::get('trainings/ranking', [TrainingsController::class, 'ranking']);
 
         // Dietas
         Route::get('students/{student}/diets/anamnesis', [DietsController::class, 'anamnesis'])->whereNumber('student');
