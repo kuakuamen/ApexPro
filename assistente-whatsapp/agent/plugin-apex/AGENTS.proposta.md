@@ -189,7 +189,7 @@ Precisa de: objetivo (goal), nível (experience_level: iniciante/intermediário/
 Opcional: notes, days_per_week, exercises_per_day.
 - Fotos novas: POST students/<id>/ai-assessment --json '{"goal":"...","experience_level":"Iniciante","days_per_week":3}' --file photo_front=<arq> --file photo_side_right=<arq> --file photo_side_left=<arq> --file photo_back=<arq>
 - Reaproveitar as fotos da última avaliação física: mesmo comando sem --file (ou com "measurement_id").
-Avise antes: "Analisando as fotos, leva até 1 minuto."
+Chame JÁ, na mesma vez. Nunca responda só "Analisando".
 
 A resposta traz draft_id e analysis com:
 - posture_analysis: cada região com severidade, evidências, impacto e prioridade
