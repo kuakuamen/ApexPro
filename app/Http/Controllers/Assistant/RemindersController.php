@@ -48,13 +48,13 @@ class RemindersController extends Controller
         return response()->json(['ok' => true, 'updated' => (bool) $updated]);
     }
 
-    /** Resumo das 20h com os treinos finalizados no dia. */
+    /** Resumo dos treinos, no horário que cada personal escolheu (padrão 5h, com o dia anterior). */
     public function summaryDue(): JsonResponse
     {
         $items = \App\Support\WorkoutSummary::due()->map(fn ($r) => [
             'id' => $r['personal']->id,
             'to' => BrazilPhone::whatsappId($r['personal']->phone),
-            'message' => \App\Support\WorkoutSummary::message($r['personal'], $r['checkins'], $r['diets']),
+            'message' => \App\Support\WorkoutSummary::message($r['personal'], $r['checkins'], $r['diets'], $r['day']),
             'count' => $r['checkins']->count() + $r['diets']->count(),
         ])->values();
 
@@ -63,8 +63,8 @@ class RemindersController extends Controller
 
     public function summarySent(int $personal): JsonResponse
     {
-        $updated = \App\Models\User::where('id', $personal)->where('role', 'personal')
-            ->update(['workout_summary_sent_on' => now()->toDateString()]);
+        $p = \App\Models\User::where('role', 'personal')->find($personal);
+        $updated = $p?->forceFill(['workout_summary_sent_on' => \App\Support\WorkoutSummary::sentDay($p)->toDateString()])->save();
 
         return response()->json(['ok' => true, 'updated' => (bool) $updated]);
     }

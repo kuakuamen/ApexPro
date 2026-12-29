@@ -1,5 +1,5 @@
 {{-- Tela inicial do personal: alunos que finalizaram o treino hoje. Parâmetro: $todayWorkouts (WorkoutSummary::today) --}}
-@php $me = auth()->user(); $sumOn = (bool) ($me->workout_summary ?? true); @endphp
+@php $me = auth()->user(); $sumOn = (bool) ($me->workout_summary ?? true); $sumTime = \App\Support\WorkoutSummary::timeOf($me); $sumLabel = \App\Support\WorkoutSummary::label($sumTime); @endphp
 <section class="apx-card">
     <div class="apx-card-head">
         <h2 class="apx-card-title">
@@ -9,14 +9,24 @@
                 <span style="font-size:12px;font-weight:800;color:#15803d;background:#f0fdf4;border-radius:99px;padding:2px 9px;">{{ $todayWorkouts->pluck('student_id')->unique()->count() }}</span>
             @endif
         </h2>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+        @if($sumOn)
+        <form method="POST" action="{{ route('personal.workout-summary') }}" style="display:flex;align-items:center;gap:6px;">
+            @csrf
+            <input type="time" name="time" value="{{ $sumTime }}" step="300" max="23:30" required aria-label="Horário do resumo no WhatsApp"
+                   style="font-size:12px;font-weight:700;border:1px solid #e4e4ee;border-radius:10px;padding:4px 8px;background:#fff;color:#1a1a2e;">
+            <button type="submit" style="font-size:12px;font-weight:700;border-radius:99px;padding:5px 11px;border:1px solid #e4e4ee;background:#fafafd;color:#6b6b80;">Mudar horário</button>
+        </form>
+        @endif
         <form method="POST" action="{{ route('personal.workout-summary') }}">
             @csrf
             <input type="hidden" name="on" value="{{ $sumOn ? 0 : 1 }}">
-            <button type="submit" title="Resumo no seu WhatsApp às 20h com quem treinou no dia"
+            <button type="submit" title="No seu WhatsApp: {{ \App\Support\WorkoutSummary::describe($me) }}. Clique para {{ $sumOn ? 'desligar' : 'ligar' }}."
                     style="font-size:12px;font-weight:700;border-radius:99px;padding:5px 11px;border:1px solid {{ $sumOn ? '#bbf7d0' : '#e4e4ee' }};background:{{ $sumOn ? '#f0fdf4' : '#fafafd' }};color:{{ $sumOn ? '#15803d' : '#6b6b80' }};">
-                {{ $sumOn ? '🌙 Resumo às 20h ligado' : '🔕 Resumo às 20h desligado' }}
+                {{ $sumOn ? "✅ Resumo às {$sumLabel} ligado" : '🔕 Resumo desligado' }}
             </button>
         </form>
+        </div>
     </div>
     <div>
         @forelse($todayWorkouts->take(8) as $c)

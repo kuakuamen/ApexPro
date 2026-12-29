@@ -54,6 +54,7 @@ class User extends Authenticatable
         'inactivity_alert',
         'workout_summary',
         'workout_summary_sent_on',
+        'workout_summary_time',
         // 'injuries', 'medications', 'surgeries', 'availability_time', 'frequency' // Removidos conforme solicitado
     ];
 // ... (resto do arquivo igual)

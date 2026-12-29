@@ -290,7 +290,7 @@ function activeWorkout(plan, startId, csrf) {
             setTimeout(() => fetch(@js(route('student.workout.finish', [$workout, $day])), { method: 'POST', headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ duration: this.elapsed }) })
                 .then(r => r.ok ? r.json() : null).then(d => { if (d && (d.awarded || d.position)) this.score = d; if (d && d.checkin_id) this.checkinId = d.checkin_id; }).catch(() => {}), 900); // espera o último exercício salvar
         },
-        // "Como foi o treino?" e recado: vão para o painel do personal e o resumo das 20h
+        // "Como foi o treino?" e recado: vão para o painel do personal e o resumo no WhatsApp dele
         saveCheckin(data) {
             if (!this.checkinId) return Promise.resolve(false);
             return fetch(@js(url('/aluno/treino/checkin')) + '/' + this.checkinId, { method: 'POST', headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(data) })

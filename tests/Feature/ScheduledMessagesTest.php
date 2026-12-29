@@ -188,17 +188,17 @@ class ScheduledMessagesTest extends TestCase
         $this->assertSame(1, $ana->pushSubscriptions()->count());
     }
 
-    public function test_resumo_das_20h_traz_a_dieta_do_dia(): void
+    public function test_resumo_das_5h_traz_a_dieta_do_dia_anterior(): void
     {
         $this->p->forceFill(['workout_summary' => true])->save();
         $ana = $this->student('Ana Paula');
-        Carbon::setTestNow('2026-12-21 20:10:00');
+        Carbon::setTestNow('2026-12-22 05:10:00');
         ScoreEvent::create(['student_id' => $ana->id, 'type' => 'dieta', 'date' => '2026-12-21', 'points' => 5, 'detail' => 'tudo']);
 
         $due = WorkoutSummary::due();
         $this->assertCount(1, $due); // ninguém treinou, mas marcou a dieta
         $msg = WorkoutSummary::message($due[0]['personal'], $due[0]['checkins'], $due[0]['diets']);
-        $this->assertStringContainsString('Dieta de hoje', $msg);
+        $this->assertStringContainsString('Dieta de ontem', $msg);
         $this->assertStringContainsString('*Ana Paula*: ✅ seguiu toda a dieta', $msg);
     }
 

@@ -11,6 +11,7 @@ use App\Http\Controllers\Assistant\FinanceController;
 use App\Http\Controllers\Assistant\LibraryController;
 use App\Http\Controllers\Assistant\MeasurementsController;
 use App\Http\Controllers\Assistant\StudentsController;
+use App\Http\Controllers\Assistant\SummarySettingsController;
 use App\Http\Controllers\Assistant\TrainingsController;
 use App\Http\Controllers\Assistant\WorkoutEditController;
 use Illuminate\Support\Facades\Route;
@@ -73,6 +74,10 @@ Route::prefix('assistant')
         Route::get('trainings', [TrainingsController::class, 'index']);
         Route::get('trainings/inactive', [TrainingsController::class, 'inactive']);
         Route::get('trainings/ranking', [TrainingsController::class, 'ranking']);
+        // Resumo diário no WhatsApp: horário e liga/desliga, só do próprio personal
+        Route::get('settings/workout-summary', [SummarySettingsController::class, 'show']);
+        Route::patch('settings/workout-summary', [SummarySettingsController::class, 'update']);
+        Route::post('settings/workout-summary/preview', [SummarySettingsController::class, 'preview']); // resumo, não grava
 
         // Dietas
         Route::get('students/{student}/diets/anamnesis', [DietsController::class, 'anamnesis'])->whereNumber('student');
@@ -161,7 +166,7 @@ Route::prefix('assistant/system')
         // Lembrete diário das mensalidades no WhatsApp do personal (sem IA)
         Route::get('billing/due', [RemindersController::class, 'billingDue']);
         Route::post('billing/{personal}/sent', [RemindersController::class, 'billingSent'])->whereNumber('personal');
-        // Resumo das 20h: quem treinou no dia (no WhatsApp do personal, sem IA)
+        // Resumo dos treinos no horário de cada personal (no WhatsApp do personal, sem IA)
         Route::get('workouts-summary/due', [RemindersController::class, 'summaryDue']);
         Route::post('workouts-summary/{personal}/sent', [RemindersController::class, 'summarySent'])->whereNumber('personal');
     });

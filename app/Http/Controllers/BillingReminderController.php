@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\BillingDigest;
+use App\Support\WorkoutSummary;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -62,16 +63,24 @@ class BillingReminderController extends Controller
             : 'Aviso de aluno sem treinar desligado.');
     }
 
-    /** POST /personal/resumo-treinos: liga/desliga o resumo das 20h com quem treinou. */
+    /** POST /personal/resumo-treinos: liga/desliga o resumo dos treinos e muda o horário dele. */
     public function workoutSummary(Request $request)
     {
         $user = Auth::user();
         abort_unless($user->role === 'personal', 403);
-        $user->forceFill(['workout_summary' => $request->boolean('on')])->save();
+        if ($request->has('time')) {
+            $time = WorkoutSummary::parseTime((string) $request->input('time'));
+            if ($time === null) {
+                return back()->with('error', WorkoutSummary::TIME_HELP);
+            }
+            $user->workout_summary_time = $time;
+        }
+        if ($request->has('on')) {
+            $user->workout_summary = $request->boolean('on');
+        }
+        $user->save();
 
-        return back()->with('success', $user->workout_summary
-            ? 'Resumo ligado: às 20h o Apex te manda no WhatsApp quem treinou no dia.'
-            : 'Resumo dos treinos desligado.');
+        return back()->with('success', 'No seu WhatsApp: ' . WorkoutSummary::describe($user) . '.');
     }
 
     /** GET /cobrar/{kind}/{id}/{sig}: abre o WhatsApp na conversa com o aluno, com a mensagem pronta. */

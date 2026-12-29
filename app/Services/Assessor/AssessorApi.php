@@ -37,7 +37,7 @@ class AssessorApi
         '#^workouts/\d+/edit-preview$#',
         '#^students/\d+/workouts/preview$#',
         '#^measurements/\d+/edit-preview$#',
-        '#^(services|services/\d+|students/\d+/services)/preview$#',
+        '#^(services|services/\d+|students/\d+/services|settings/workout-summary)/preview$#',
     ];
 
     /** Antes de pedir o "sim", o próprio sistema diz o que muda: [ação, rota, método da prévia, final da rota da prévia]. */
@@ -48,6 +48,7 @@ class AssessorApi
         ['POST', '#^students/\d+/services$#', 'POST', '/preview'],
         ['DELETE', '#^students/\d+/services/\d+$#', 'GET', '/preview'],
         ['DELETE', '#^diets/\d+$#', 'GET', '/delete-preview'],
+        ['PATCH', '#^settings/workout-summary$#', 'POST', '/preview'],
         ['PATCH', '#^financial/payments/\d+/reverse$#', 'GET', '-preview'],
     ];
 
@@ -68,6 +69,7 @@ class AssessorApi
         ['PATCH', '#^diets/\d+$#', 'Alterar a dieta que o aluno já tem'],
         ['DELETE', '#^diets/\d+$#', 'EXCLUIR a dieta (não dá para desfazer)'],
         ['POST', '#^services$#', 'Criar serviço no catálogo'],
+        ['PATCH', '#^settings/workout-summary$#', 'Mudar o seu resumo dos treinos no WhatsApp'],
         ['PUT', '#^services/\d+$#', 'Alterar serviço do catálogo'],
         ['POST', '#^students/\d+/services$#', 'Lançar serviço'],
         ['DELETE', '#^students/\d+/services/\d+$#', 'CANCELAR o serviço lançado (não dá para desfazer)'],
