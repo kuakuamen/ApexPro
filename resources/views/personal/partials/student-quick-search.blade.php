@@ -20,18 +20,18 @@
     .apx-hero.apx-hero-search { overflow: visible; z-index: 5; }
     .apx-hero.apx-hero-search::before { border-radius: inherit; }
     .qs-wrap { position: relative; margin-top: 18px; z-index: 20; }
-    .qs-box { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); transition: border-color .15s, background .15s, box-shadow .15s; }
-    .qs-box:focus-within { border-color: rgba(34,211,238,.7); background: rgba(255,255,255,.09); box-shadow: 0 0 0 4px rgba(34,211,238,.12); }
-    .qs-box svg { flex: none; color: #8d8da6; }
-    .qs-input { flex: 1; min-width: 0; height: 100%; background: transparent; border: 0; outline: 0; color: #fff; font-size: 15px; }
-    .qs-input::placeholder { color: #8d8da6; }
+    .qs-box { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border-radius: 14px; background: #fff; border: 1px solid #e2e8f0; box-shadow: 0 6px 18px rgba(15,23,42,.10); transition: border-color .15s, box-shadow .15s; }
+    .qs-box:focus-within { border-color: #22d3ee; box-shadow: 0 0 0 4px rgba(34,211,238,.28), 0 6px 18px rgba(15,23,42,.10); }
+    .qs-box svg { flex: none; color: #64748b; }
+    .qs-input { flex: 1; min-width: 0; height: 100%; background: transparent; border: 0; outline: 0; color: #0f172a; font-size: 15px; }
+    .qs-input::placeholder { color: #64748b; }
     .qs-input::-webkit-search-cancel-button, .qs-input::-webkit-search-decoration { -webkit-appearance: none; display: none; }
-    .qs-kbd { flex: none; font-size: 11px; font-weight: 700; color: #8d8da6; border: 1px solid rgba(255,255,255,.18); border-radius: 6px; padding: 2px 7px; }
-    .qs-clear { flex: none; background: none; border: 0; color: #8d8da6; cursor: pointer; font-size: 18px; line-height: 1; padding: 4px; }
+    .qs-kbd { flex: none; font-size: 11px; font-weight: 700; color: #334155; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px; padding: 2px 7px; }
+    .qs-clear { flex: none; background: none; border: 0; color: #64748b; cursor: pointer; font-size: 18px; line-height: 1; padding: 4px; }
     .qs-drop { position: absolute; left: 0; right: 0; top: calc(100% + 8px); background: #fff; border-radius: 14px; box-shadow: 0 22px 50px rgba(17,17,34,.28); border: 1px solid #ececf3; overflow: hidden; z-index: 50; max-height: 420px; overflow-y: auto; }
-    .qs-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; text-decoration: none; color: #0b0b12; border-bottom: 1px solid #f2f2f7; }
+    .qs-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; text-decoration: none; color: #0f172a; border-bottom: 1px solid #f2f2f7; }
     .qs-item:last-child { border-bottom: 0; }
-    .qs-item.is-active, .qs-item:hover { background: #f4f3ff; }
+    .qs-item.is-active, .qs-item:hover { background: #f1f5f9; }
     .qs-av { flex: none; width: 38px; height: 38px; border-radius: 50%; object-fit: cover; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; color: #fff; background: linear-gradient(135deg,#22d3ee,#8b5cf6); }
     .qs-name { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .qs-name mark { background: #fde68a; color: inherit; border-radius: 3px; padding: 0 1px; }
