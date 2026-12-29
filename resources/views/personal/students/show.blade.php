@@ -74,11 +74,11 @@
 @php
     $planFields = ['plan_id', 'plan_price', 'plan_start', 'plan_paid', 'plan_method', 'plan_next_due', 'plan_reason'];
     $saleFieldsTab = ['service_id', 'service_price', 'service_date', 'service_paid', 'service_method', 'sale_plan_id', 'sale_price', 'sale_start', 'sale_paid', 'sale_method', 'sale_reason'];
-    $initialTab = $errors->hasAny($planFields) ? 'plan' : ($errors->hasAny($saleFieldsTab) ? 'sales' : ($errors->hasAny(['doc_file', 'doc_kind', 'doc_title', 'doc_date', 'doc_notes']) ? 'documents' : ($errors->hasAny(['ph_photos', 'ph_photos.*', 'ph_date', 'ph_weight', 'ph_note']) ? 'photos' : (['dietas' => 'diets', 'avaliacoes' => 'measurements', 'evolucao' => 'evolution', 'plano' => 'plan', 'comparativo' => 'comparison', 'treinos' => 'workouts', 'vendas' => 'sales', 'financeiro' => 'finance', 'exames' => 'documents', 'fotos' => 'photos'][request('aba')] ?? 'overview'))));
+    $initialTab = $errors->hasAny($planFields) ? 'plan' : ($errors->hasAny($saleFieldsTab) ? 'sales' : ($errors->hasAny(['doc_file', 'doc_kind', 'doc_title', 'doc_date', 'doc_notes']) ? 'documents' : ($errors->hasAny(['ph_photos', 'ph_photos.*', 'ph_date', 'ph_weight', 'ph_note']) ? 'photos' : (['cargas' => 'loads', 'dietas' => 'diets', 'avaliacoes' => 'measurements', 'evolucao' => 'evolution', 'plano' => 'plan', 'comparativo' => 'comparison', 'treinos' => 'workouts', 'vendas' => 'sales', 'financeiro' => 'finance', 'exames' => 'documents', 'fotos' => 'photos'][request('aba')] ?? 'overview'))));
     $photosNew = \App\Models\PhotoCheckin::where('student_id', $student->id)->where('personal_id', auth()->id())->where('sent_by', 'aluno')->whereNull('seen_at')->count();
 @endphp
 <div class="stu-lt" x-data="{ activeTab: @js($initialTab), showResetPassword: false, showDelete: @js($errors->has('confirm')), deleteText: '' }"
-     x-init="$watch('activeTab', v => { const u = new URL(location.href); const m = { diets: 'dietas', measurements: 'avaliacoes', evolution: 'evolucao', plan: 'plano', comparison: 'comparativo', workouts: 'treinos', sales: 'vendas', finance: 'financeiro', documents: 'exames', photos: 'fotos' }; if (m[v]) u.searchParams.set('aba', m[v]); else { u.searchParams.delete('aba'); u.searchParams.delete('de'); u.searchParams.delete('ate'); } history.replaceState(null, '', u); })">
+     x-init="$watch('activeTab', v => { const u = new URL(location.href); const m = { loads: 'cargas', diets: 'dietas', measurements: 'avaliacoes', evolution: 'evolucao', plan: 'plano', comparison: 'comparativo', workouts: 'treinos', sales: 'vendas', finance: 'financeiro', documents: 'exames', photos: 'fotos' }; if (m[v]) u.searchParams.set('aba', m[v]); else { u.searchParams.delete('aba'); u.searchParams.delete('de'); u.searchParams.delete('ate'); } history.replaceState(null, '', u); })">
     
     <!-- Cabeçalho do Perfil -->
     <div class="bg-gray-800/50 backdrop-blur-md border border-gray-700 rounded-2xl shadow-xl mb-8 relative z-50">
@@ -199,6 +199,11 @@
                         :class="activeTab === 'workouts' ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-gray-400 hover:text-gray-300 hover:border-gray-600'"
                         class="whitespace-nowrap py-4 border-b-2 font-medium text-sm transition-all duration-200">
                     Treinos
+                </button>
+                <button @click="activeTab = 'loads'"
+                        :class="activeTab === 'loads' ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-gray-400 hover:text-gray-300 hover:border-gray-600'"
+                        class="whitespace-nowrap py-4 border-b-2 font-medium text-sm transition-all duration-200">
+                    Cargas
                 </button>
                 <button @click="activeTab = 'diets'" 
                         :class="activeTab === 'diets' ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-gray-400 hover:text-gray-300 hover:border-gray-600'"
@@ -519,6 +524,12 @@
         <!-- Aba: Treinos -->
         <div x-show="activeTab === 'workouts'" x-cloak>
             @include('personal.students._workouts_tab')
+        </div>
+
+        <!-- Aba: Cargas -->
+        <div x-show="activeTab === 'loads'" x-cloak>
+            @include('workouts.partials.loads-script')
+            @include('personal.students._loads_tab')
         </div>
 
         <!-- Aba: Dietas -->

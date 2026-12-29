@@ -17,7 +17,7 @@
     $todayDone = $currentDay ? $currentDay->exercises->filter(fn ($ex) => in_array((int) $ex->id, $todayLogIds, true))->count() : 0;
     $pct = (int) round($todayDone / $todayTotal * 100);
 @endphp
-<div class="st">
+<div class="st" x-data="{ tab: @js(request('aba') === 'cargas' ? 'cargas' : 'treino') }">
     <div class="st-row" style="align-items:flex-start;">
         <a href="{{ route('workouts.index') }}" class="st-back" aria-label="Voltar">{!! \App\Support\StIcon::svg('arrow-left') !!}</a>
         <div style="flex:1;min-width:0;">
@@ -34,6 +34,9 @@
         </div>
     @endif
 
+    @include('workouts.partials.loads-tabs')
+
+    <div x-show="tab === 'treino'">
     @if($currentDay)
         <div class="st-card">
             <div class="st-row" style="justify-content:space-between;margin-bottom:10px;">
@@ -115,6 +118,12 @@
             </div>
         </div>
     @endforeach
+    </div>
+
+    <div x-show="tab === 'cargas'" x-cloak>
+        @include('workouts.partials.loads-script')
+        @include('workouts.partials.loads', ['loads' => $loads ?? collect(), 'isStudent' => true])
+    </div>
 </div>
 @endif
 @endsection

@@ -88,7 +88,7 @@
 </style>
 
 @php $wsBack = \App\Support\BackUrl::resolve(route('workouts.index', [], false), ['/treinos/' . $workout->id]); @endphp
-<div class="ws">
+<div class="ws" x-data="{ tab: @js(request('aba') === 'cargas' ? 'cargas' : 'treino') }" x-init="$watch('tab', v => { const u = new URL(location.href); v === 'cargas' ? u.searchParams.set('aba', 'cargas') : u.searchParams.delete('aba'); history.replaceState(null, '', u); })">
     <a href="{{ $wsBack }}" class="ws-back">
         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M15 19l-7-7 7-7"/></svg>
         {{ \App\Support\BackUrl::label($wsBack, '/treinos', 'Voltar para treinos') }}
@@ -180,6 +180,9 @@
         </div>
     </div>
 
+    @include('workouts.partials.loads-tabs')
+
+    <div x-show="tab === 'treino'">
     @if($days->count() > 1)
         <nav class="ws-nav" aria-label="Dias do treino">
             @foreach($days as $day)
@@ -262,5 +265,11 @@
                 <p class="ws-hint">Conta quando o aluno marca exercício como feito no app.</p>
             </div>
         </aside>
+    </div>
+    </div>
+
+    <div x-show="tab === 'cargas'" x-cloak>
+        @include('workouts.partials.loads-script')
+        @include('workouts.partials.loads', ['loads' => $loads ?? collect(), 'isStudent' => false])
     </div>
 </div>

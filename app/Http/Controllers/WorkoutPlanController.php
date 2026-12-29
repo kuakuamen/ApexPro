@@ -920,12 +920,16 @@ class WorkoutPlanController extends Controller
             ];
         }
 
+        // Aba Cargas: evolução das cargas anotadas pelo aluno em cada exercício
+        $loads = \App\Support\LoadProgress::forWorkout($workout);
+
         return view('workouts.show', compact(
             'workout',
             'todayLogs',
             'completedExerciseIdsEver',
             'currentDayId',
-            'execution'
+            'execution',
+            'loads'
         ));
     }
 }

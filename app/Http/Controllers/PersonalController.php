@@ -703,6 +703,12 @@ class PersonalController extends Controller
             ->pluck('last_date', 'plan_id');
         $diets = $student->dietPlans()->latest()->get();
 
+        // Aba Cargas: treinos deste personal (ativos primeiro) e a evolução das cargas de cada um
+        $loadPlans = $workouts->where('personal_id', auth()->id())
+            ->sortBy(fn ($w) => [$w->is_active ? 0 : 1, -($w->created_at?->timestamp ?? 0)])->values();
+        $loadsByPlan = $loadPlans->mapWithKeys(fn ($w) => [$w->id => \App\Support\LoadProgress::forWorkout($w)]);
+        $loadsAll = \App\Support\LoadProgress::forPlans($student->id, $loadPlans);
+
         $measurementsChronological = BodyMeasurement::where('student_id', $student->id)
             ->orderBy('date')
             ->get();
@@ -735,7 +741,7 @@ class PersonalController extends Controller
         $services = \App\Models\Service::where('personal_id', Auth::id())->where('active', true)->orderBy('name')->get();
 
         return view('personal.students.show', compact(
-            'student', 'evo', 'services', 'plans', 'planChanges', 'currentPlan', 'planOverdue', 'planLastPaid', 'planPayments', 'studentSales', 'measurements', 'workouts', 'workoutLastDone', 'diets',
+            'student', 'evo', 'services', 'plans', 'planChanges', 'currentPlan', 'planOverdue', 'planLastPaid', 'planPayments', 'studentSales', 'measurements', 'workouts', 'workoutLastDone', 'diets', 'loadPlans', 'loadsByPlan', 'loadsAll',
             'measurementsChronological', 'evolutionDates', 'evolutionWeights', 'evolutionMuscleMasses', 'evolutionBodyFats',
             'aiAssessments'
         ));
