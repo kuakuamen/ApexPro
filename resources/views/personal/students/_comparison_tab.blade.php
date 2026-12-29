@@ -700,7 +700,7 @@
                     const pad = 56, gap = 20;
                     const stats = this.post.numbers ? [['Peso', this.R.weight, this.L.weight, ' kg'], ['% Gordura', this.R.fat, this.L.fat, '%'], ['Cintura', this.R.waist, this.L.waist, ' cm']].filter(s => s[1] != null && s[2] != null) : [];
                     // logo: tamanho dentro de uma caixa (mantém a proporção)
-                    const lh = { s: 70, m: 104, l: 150 }[st.logoSize] * (story ? 1.15 : 1), lwMax = { s: 240, m: 340, l: 460 }[st.logoSize];
+                    const lh = { s: 70, m: 104, l: 150 }[st.logoSize] * (story ? 1.15 : (this.post.fmt === 'square' ? .8 : 1)), lwMax = { s: 240, m: 340, l: 460 }[st.logoSize];
                     let lw = 0, lH = 0;
                     if (logo) { const k = Math.min(lwMax / logo.naturalWidth, lh / logo.naturalHeight); lw = logo.naturalWidth * k; lH = logo.naturalHeight * k; }
                     const logoAt = logo ? st.logoPos : null;
@@ -708,11 +708,11 @@
                     const handle = (st.handle || '').trim() ? '@' + st.handle.trim().replace(/^@+/, '') : '';
                     const footTxt = this.post.brand ? [(st.footer || '').trim() || (PERSONAL ? 'Acompanhamento: ' + PERSONAL : ''), handle].filter(Boolean) : [];
                     const footH = (logoAt === 'bc' ? lH + (footTxt.length ? 18 : 0) : 0) + footTxt.length * 40;
-                    let y = story ? 150 : 56;
+                    let y = story ? 150 : (this.post.fmt === 'square' ? 40 : 56);
                     // cabeçalho
                     const center = logoAt === 'tc';
                     if (logoAt === 'tc') { ctx.drawImage(logo, (W - lw) / 2, y, lw, lH); y += lH + 28; }
-                    const titleSize = story ? 76 : 58;
+                    const titleSize = story ? 76 : (this.post.fmt === 'square' ? 50 : 58);
                     const title = (this.post.title || 'Evolução');
                     ctx.fillStyle = st.text; ctx.textBaseline = 'alphabetic'; ctx.textAlign = center ? 'center' : 'left';
                     ctx.font = tf(800, titleSize);
@@ -721,37 +721,41 @@
                     ctx.fillText(st.upper ? title.toLocaleUpperCase('pt-BR') : title, tx, y + 60, tMax);
                     y += 60;
                     const sub = [this.post.name ? STUDENT : null, this.post.dates && this.days() ? this.days() + ' dias de evolução' : null].filter(Boolean).join(' · ');
-                    if (sub) { ctx.font = bf(600, 32); ctx.fillStyle = this.rgba(st.text, .7); ctx.fillText(sub, tx, y + 50, tMax); y += 50; }
+                    if (sub) { const sq2 = this.post.fmt === 'square'; ctx.font = bf(600, sq2 ? 28 : 32); ctx.fillStyle = this.rgba(st.text, .7); ctx.fillText(sub, tx, y + (sq2 ? 42 : 50), tMax); y += sq2 ? 42 : 50; }
                     if (logoAt === 'tr') y = Math.max(y, lt + lH - 10);
-                    y += 36;
+                    y += this.post.fmt === 'square' ? 24 : 36;
                     ctx.textAlign = 'left';
-                    // fotos
-                    const footer = (story ? Math.max(230, footH + 90) : (footH ? footH + 50 : 20)) + (stats.length ? (this.post.fmt === 'square' ? 120 : 150) : 0);
-                    let fw = (W - pad * 2 - gap) / 2, fh = fw * (story ? 2 : 4 / 3);
-                    const avail = H - y - footer - 30;
-                    if (fh > avail) { fh = avail; if (!story) fw = fh * 3 / 4; }
-                    const x0 = (W - (fw * 2 + gap)) / 2;
+                    // fotos (maiores) com "ANTES/DEPOIS" e a data embaixo, fora da foto
+                    const sq = this.post.fmt === 'square', labH = sq ? 62 : 78, pillH = sq ? 46 : 54, lf = sq ? 26 : 30;
+                    const footer = (story ? Math.max(160, footH + 70) : (footH ? footH + 50 : 20)) + (stats.length ? (this.post.fmt === 'square' ? 120 : 150) : 0);
+                    const pgap = 18;
+                    let fw = (W - 40 * 2 - pgap) / 2, fh = fw * (story ? 2.05 : 4 / 3);
+                    const avail = H - y - footer - labH - (sq ? 6 : 20);
+                    if (fh > avail) { fh = avail; if (!story) fw = Math.min(fw, fh * 3 / 4); }
+                    const x0 = (W - (fw * 2 + pgap)) / 2;
                     const onAccent = this.lum(st.accent) > .55 ? '#111111' : '#ffffff';
                     [[iL, 'L', 'ANTES', this.L.date], [iR, 'R', 'DEPOIS', this.R.date]].forEach(([img, side, lab, date], i) => {
-                        const fx = x0 + i * (fw + gap);
-                        ctx.save(); this.rr(ctx, fx, y, fw, fh, 28); ctx.clip();
+                        const fx = x0 + i * (fw + pgap);
+                        ctx.save(); this.rr(ctx, fx, y, fw, fh, 26); ctx.clip();
                         const [sx, sy, sw, sh] = this.crop(side, img, fh / fw);
                         ctx.fillStyle = '#111'; ctx.fillRect(fx, y, fw, fh);
                         ctx.drawImage(img, sx, sy, sw, sh, fx, y, fw, fh);
-                        const sh2 = ctx.createLinearGradient(0, y + fh - 160, 0, y + fh); sh2.addColorStop(0, 'rgba(0,0,0,0)'); sh2.addColorStop(1, 'rgba(0,0,0,.6)');
-                        ctx.fillStyle = sh2; ctx.fillRect(fx, y + fh - 160, fw, 160);
                         ctx.restore();
-                        // etiqueta
-                        ctx.font = bf(800, 30);
-                        const tw = ctx.measureText(lab).width + 40;
-                        ctx.save(); this.rr(ctx, fx + 20, y + 20, tw, 54, 27);
-                        if (i === 1) { const g = ctx.createLinearGradient(fx + 20, 0, fx + 20 + tw, 0); g.addColorStop(0, st.accent); g.addColorStop(1, st.accent2); ctx.fillStyle = g; } else { ctx.fillStyle = 'rgba(15,15,23,.75)'; }
-                        ctx.fill(); ctx.restore();
-                        ctx.fillStyle = i === 1 ? onAccent : '#fff'; ctx.fillText(lab, fx + 40, y + 58);
-                        ctx.fillStyle = '#fff';
-                        if (this.post.dates && date) { ctx.font = bf(700, 30); ctx.fillText(date, fx + 24, y + fh - 26); }
+                        // etiqueta + data embaixo da foto, centralizadas
+                        ctx.font = bf(800, lf);
+                        const tw = ctx.measureText(lab).width + 44;
+                        const dTxt = this.post.dates && date ? date : '';
+                        ctx.font = bf(700, lf);
+                        const dw = dTxt ? ctx.measureText(dTxt).width + 16 : 0;
+                        const gx = fx + (fw - tw - dw) / 2, ly = y + fh + (sq ? 12 : 18);
+                        ctx.save(); this.rr(ctx, gx, ly, tw, pillH, pillH / 2);
+                        if (i === 1) { const g = ctx.createLinearGradient(gx, 0, gx + tw, 0); g.addColorStop(0, st.accent); g.addColorStop(1, st.accent2); ctx.fillStyle = g; ctx.fill(); }
+                        else { ctx.fillStyle = this.rgba(st.text, light ? .08 : .1); ctx.fill(); ctx.strokeStyle = this.rgba(st.text, .25); ctx.lineWidth = 2; ctx.stroke(); }
+                        ctx.restore();
+                        ctx.font = bf(800, lf); ctx.fillStyle = i === 1 ? onAccent : st.text; ctx.fillText(lab, gx + 22, ly + pillH * .7);
+                        if (dTxt) { ctx.font = bf(700, lf); ctx.fillStyle = this.rgba(st.text, .75); ctx.fillText(dTxt, gx + tw + 16, ly + pillH * .7); }
                     });
-                    y += fh + 34;
+                    y += fh + labH + (sq ? 4 : 14);
                     // números
                     if (stats.length) {
                         const cw = (W - pad * 2 - gap * (stats.length - 1)) / stats.length, ch = this.post.fmt === 'square' ? 100 : 124;
