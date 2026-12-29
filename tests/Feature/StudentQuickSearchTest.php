@@ -8,7 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** Busca rápida de aluno na Tela Inicial: só os alunos do próprio personal entram na lista. */
+/** Busca rápida de aluno na barra do topo: só os alunos do próprio personal entram na lista. */
 class StudentQuickSearchTest extends TestCase
 {
     use RefreshDatabase;
@@ -30,16 +30,23 @@ class StudentQuickSearchTest extends TestCase
     {
         $this->withoutVite();
         [$eu, $meuAluno] = $this->personalWith('Joana Meuspassos', '(45) 99911-2233');
-        [, $alunoDeOutro] = $this->personalWith('Carlos Deoutro', '(11) 98888-7777');
+        $this->personalWith('Carlos Deoutro', '(11) 98888-7777');
 
-        $html = $this->actingAs($eu)->get(route('personal.dashboard'))->assertOk()->getContent();
+        // A barra aparece em qualquer tela do painel, sem carregar os alunos na página.
+        foreach (['personal.dashboard', 'personal.agenda.index', 'personal.profile'] as $tela) {
+            $this->actingAs($eu)->get(route($tela))->assertOk()
+                ->assertSee('Buscar aluno por nome ou telefone')
+                ->assertSee('class="tb-bell"', false);
+        }
 
-        $this->assertStringContainsString('Buscar aluno pelo nome ou telefone', $html);
-        $this->assertStringContainsString('Joana Meuspassos', $html);
-        $this->assertStringContainsString('45999112233', $html);
-        $this->assertStringContainsString('/personal/alunos/' . $meuAluno->id . '"', str_replace('\\/', '/', $html));
-        $this->assertStringNotContainsString('Carlos Deoutro', $html);
-        $this->assertStringNotContainsString('98888', $html);
-        $this->assertStringNotContainsString('/personal/alunos/' . $alunoDeOutro->id . '"', str_replace('\\/', '/', $html));
+        $this->actingAs($eu)->getJson(route('personal.students.quick-search'))
+            ->assertOk()->assertJsonCount(1)
+            ->assertJsonPath('0.name', 'Joana Meuspassos')
+            ->assertJsonPath('0.digits', '45999112233')
+            ->assertJsonPath('0.status', 'ativo')
+            ->assertJsonPath('0.url', route('personal.students.show', $meuAluno->id));
+
+        // Aluno não usa a busca do personal.
+        $this->assertNotSame(200, $this->actingAs($meuAluno)->getJson(route('personal.students.quick-search'))->getStatusCode());
     }
 }

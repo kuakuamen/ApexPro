@@ -12,18 +12,7 @@
         };
     }
     // Bolinha vermelha no avatar: algo da assinatura precisa de atenção.
-    $apxAlert = null;
-    if ($apxSub) {
-        $apxEnd = $apxSub->status === 'trial' ? ($apxSub->trial_ends_at ?? $apxSub->expires_at) : $apxSub->expires_at;
-        $apxDays = $apxEnd ? (int) ceil(now()->diffInDays($apxEnd, false)) : null;
-        $apxAlert = match (true) {
-            $apxPendingReactivation => 'Reativação pendente de pagamento',
-            $apxSub->status === 'overdue' => 'Assinatura vencida',
-            $apxSub->status === 'cancelled' => 'Assinatura cancelada',
-            in_array($apxSub->status, ['active', 'trial']) && $apxDays !== null && $apxDays <= 7 => ($apxSub->status === 'trial' ? 'Teste grátis' : 'Assinatura') . ($apxDays <= 0 ? ' vence hoje' : ' vence em ' . $apxDays . ($apxDays === 1 ? ' dia' : ' dias')),
-            default => null,
-        };
-    }
+    $apxAlert = \App\Support\PersonalAlerts::subscriptionTitle($u);
 @endphp
 <div class="apx-account" x-data="{ menu: false }" @click.outside="menu = false" @keydown.escape.window="menu = false">
     <div class="apx-menu" x-show="menu" x-transition.opacity x-cloak>

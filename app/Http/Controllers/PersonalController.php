@@ -159,6 +159,27 @@ class PersonalController extends Controller
         ));
     }
 
+    /** Lista da busca de aluno da barra do topo: só os alunos do personal logado. O filtro roda no navegador. */
+    public function quickSearchStudents()
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        $students = $user->students()->orderBy('name')->get(['users.id', 'users.name', 'users.phone', 'users.profile_photo_path', 'users.is_active']);
+        $statuses = \App\Support\StudentStatus::forStudents($user, $students);
+
+        return response()->json($students->map(fn ($s) => [
+            'id' => $s->id,
+            'name' => $s->name,
+            'phone' => $s->phone,
+            'digits' => preg_replace('/\D+/', '', (string) $s->phone),
+            'photo' => $s->profile_photo_url,
+            'status' => $statuses[$s->id]['status'] ?? 'ativo',
+            'label' => $statuses[$s->id]['label'] ?? 'Ativo',
+            'url' => route('personal.students.show', $s->id),
+        ])->values())->header('Cache-Control', 'no-store, private');
+    }
+
     /**
      * Listagem de alunos do personal.
      */

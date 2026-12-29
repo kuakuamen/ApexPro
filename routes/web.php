@@ -112,6 +112,9 @@ Route::middleware(['auth', 'role:personal', 'subscription'])->prefix('personal')
     Route::post('/meu-assessor/nova-conversa', [\App\Http\Controllers\AssessorChatController::class, 'reset'])->name('assessor.reset');
     Route::get('/meu-assessor/arquivo/{file}', [\App\Http\Controllers\AssessorChatController::class, 'file'])->where('file', '[a-z0-9]{16}')->name('assessor.file');
     
+    // Busca de aluno da barra do topo (JSON)
+    Route::get('/busca-alunos', [PersonalController::class, 'quickSearchStudents'])->name('students.quick-search');
+
     // Alunos
     Route::get('/alunos', [PersonalController::class, 'studentsIndex'])->name('students.index');
     Route::get('/alunos/novo', [PersonalController::class, 'createStudent'])->name('students.create');

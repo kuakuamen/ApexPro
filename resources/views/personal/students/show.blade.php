@@ -81,7 +81,7 @@
      x-init="$watch('activeTab', v => { const u = new URL(location.href); const m = { diets: 'dietas', measurements: 'avaliacoes', evolution: 'evolucao', plan: 'plano', comparison: 'comparativo', workouts: 'treinos', sales: 'vendas', finance: 'financeiro', documents: 'exames', photos: 'fotos' }; if (m[v]) u.searchParams.set('aba', m[v]); else { u.searchParams.delete('aba'); u.searchParams.delete('de'); u.searchParams.delete('ate'); } history.replaceState(null, '', u); })">
     
     <!-- Cabeçalho do Perfil -->
-    <div class="bg-gray-800/50 backdrop-blur-md border border-gray-700 rounded-2xl shadow-xl mb-8 relative z-50">
+    <div class="bg-gray-800/50 backdrop-blur-md border border-gray-700 rounded-2xl shadow-xl mb-8 relative z-20">
         <div class="p-6 sm:p-8 md:flex md:items-start md:justify-between gap-6">
             <div class="flex items-center gap-6">
                 <!-- Avatar -->

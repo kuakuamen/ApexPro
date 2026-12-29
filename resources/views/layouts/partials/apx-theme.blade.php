@@ -62,7 +62,7 @@
         .apx-personal .apx-sidebar { transform: none !important; translate: none !important; pointer-events: auto !important; }
         .apx-personal .apx-sidebar[x-cloak] { display: flex !important; } /* aparece já no carregamento */
         .apx-personal .apx-main { margin-left: 16rem !important; width: calc(100% - 16rem) !important; }
-        .apx-personal .apx-topbar,
+        .apx-personal .apx-burger, /* menu sempre aberto: o botão só serve no celular */
         .apx-personal .apx-backdrop { display: none !important; }
     }
 

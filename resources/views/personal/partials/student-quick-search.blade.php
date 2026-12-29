@@ -1,30 +1,11 @@
-{{-- Busca rápida de aluno (Tela Inicial). Só os alunos do personal logado entram na lista; o filtro roda no navegador. --}}
-@php
-    /** @var \App\Models\User $qsPersonal */
-    $qsPersonal = auth()->user();
-    $qsStudents = $qsPersonal->students()->orderBy('name')->get(['users.id', 'users.name', 'users.phone', 'users.profile_photo_path']);
-    $qsStatuses = \App\Support\StudentStatus::forStudents($qsPersonal, $qsStudents);
-    $qsList = $qsStudents->map(fn ($s) => [
-        'id' => $s->id,
-        'name' => $s->name,
-        'phone' => $s->phone,
-        'digits' => preg_replace('/\D+/', '', (string) $s->phone),
-        'photo' => $s->profile_photo_url,
-        'status' => $qsStatuses[$s->id]['status'] ?? 'ativo',
-        'label' => $qsStatuses[$s->id]['label'] ?? 'Ativo',
-        'url' => route('personal.students.show', $s->id),
-    ])->values();
-@endphp
-
+{{-- Busca rápida de aluno (barra do topo, em todas as telas do personal). A lista só é buscada quando o campo é usado. --}}
 <style>
-    .apx-hero.apx-hero-search { overflow: visible; z-index: 5; }
-    .apx-hero.apx-hero-search::before { border-radius: inherit; }
-    .qs-wrap { position: relative; margin-top: 18px; z-index: 20; }
-    .qs-box { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border-radius: 14px; background: #fff; border: 1px solid #e2e8f0; box-shadow: 0 6px 18px rgba(15,23,42,.10); transition: border-color .15s, box-shadow .15s; }
-    .qs-box:focus-within { border-color: #22d3ee; box-shadow: 0 0 0 4px rgba(34,211,238,.28), 0 6px 18px rgba(15,23,42,.10); }
+    .qs-wrap { position: relative; flex: 1; min-width: 0; max-width: 560px; }
+    .qs-box { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-radius: 12px; background: #fff; border: 1px solid #e2e8f0; transition: border-color .15s, box-shadow .15s; }
+    .qs-box:focus-within { border-color: #22d3ee; box-shadow: 0 0 0 4px rgba(34,211,238,.28); }
     .qs-box svg { flex: none; color: #64748b; }
-    .qs-input { flex: 1; min-width: 0; height: 100%; background: transparent; border: 0; outline: 0; color: #0f172a; font-size: 15px; }
-    .qs-input::placeholder { color: #64748b; }
+    .qs-input { text-overflow: ellipsis; flex: 1; min-width: 0; height: 100%; background: transparent; border: 0; outline: 0; color: #0f172a; font-size: 15px; }
+    .qs-input::placeholder { color: #64748b; text-overflow: ellipsis; }
     .qs-input::-webkit-search-cancel-button, .qs-input::-webkit-search-decoration { -webkit-appearance: none; display: none; }
     .qs-kbd { flex: none; font-size: 11px; font-weight: 700; color: #334155; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px; padding: 2px 7px; }
     .qs-clear { flex: none; background: none; border: 0; color: #64748b; cursor: pointer; font-size: 18px; line-height: 1; padding: 4px; }
@@ -42,14 +23,14 @@
     .qs-pill.inativo { background: #f1f1f5; color: #6b6b80; }
     .qs-empty { padding: 16px; font-size: 14px; color: #6b6b80; }
     .qs-empty a { color: #6d28d9; font-weight: 700; }
-    @media (max-width: 640px) { .qs-kbd { display: none; } .qs-drop { max-height: 60vh; } }
+    @media (max-width: 640px) { .qs-kbd { display: none; } .qs-drop { position: fixed; left: 12px; right: 12px; top: 62px; max-height: 60vh; } .qs-box { padding: 0 11px; gap: 8px; } .qs-input { font-size: 16px; } }
 </style>
 
-<div class="qs-wrap" x-data="studentQuickSearch(@js($qsList))" @click.outside="open = false" @keydown.window="globalKey($event)">
+<div class="qs-wrap" x-data="studentQuickSearch(@js(route('personal.students.quick-search')))" @click.outside="open = false" @keydown.window="globalKey($event)">
     <label class="qs-box">
         <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"/></svg>
-        <input x-ref="input" type="search" class="qs-input" placeholder="Buscar aluno pelo nome ou telefone..." autocomplete="off" aria-label="Buscar aluno"
-               x-model="q" @input.debounce.120ms="search()" @focus="if (q.trim().length >= 2) open = true"
+        <input x-ref="input" type="search" class="qs-input" placeholder="Buscar aluno por nome ou telefone" autocomplete="off" aria-label="Buscar aluno"
+               x-model="q" @input.debounce.120ms="search()" @focus="load(); if (q.trim().length >= 2) search()"
                @keydown.arrow-down.prevent="move(1)" @keydown.arrow-up.prevent="move(-1)" @keydown.enter.prevent="go()" @keydown.escape="close()">
         <button type="button" class="qs-clear" x-show="q" x-cloak @click="q = ''; results = []; open = false; $refs.input.focus()" aria-label="Limpar">&times;</button>
         <span class="qs-kbd" x-show="!q">/</span>
@@ -67,19 +48,28 @@
                 <span class="qs-pill" :class="s.status" x-text="s.label"></span>
             </a>
         </template>
-        <div class="qs-empty" x-show="results.length === 0">
+        <div class="qs-empty" x-show="failed">Não deu para carregar os alunos. Atualize a página e tente de novo.</div>
+        <div class="qs-empty" x-show="!failed && results.length === 0">
             Nenhum aluno encontrado. <a href="{{ route('personal.students.create') }}">Cadastrar novo aluno</a>
         </div>
     </div>
 </div>
 
 <script>
-    function studentQuickSearch(list) {
+    function studentQuickSearch(url) {
         const norm = (t) => (t || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-        list.forEach((s) => { s._n = norm(s.name); });
+        let list = [], pending = null;
         return {
-            q: '', results: [], open: false, active: 0,
-            search() {
+            q: '', results: [], open: false, active: 0, failed: false, done: '',
+            load() {
+                pending ??= fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+                    .then((r) => { if (!r.ok || r.redirected) throw new Error('busca'); return r.json(); })
+                    .then((data) => { data.forEach((s) => { s._n = norm(s.name); }); list = data; this.failed = false; })
+                    .catch(() => { pending = null; this.failed = true; });
+                return pending;
+            },
+            async search() {
+                if (norm(this.q.trim()).length >= 2) await this.load();
                 const q = norm(this.q.trim());
                 if (q.length < 2) { this.results = []; this.open = false; return; }
                 const digits = this.q.replace(/\D+/g, '');
@@ -89,13 +79,15 @@
                 hits.sort((a, b) => (b._n.startsWith(q) - a._n.startsWith(q)) || a._n.localeCompare(b._n));
                 this.results = hits.slice(0, 8);
                 this.active = 0;
+                this.done = this.q;
                 this.open = true;
             },
             move(d) {
                 if (!this.open || !this.results.length) return;
                 this.active = (this.active + d + this.results.length) % this.results.length;
             },
-            go() {
+            async go() {
+                if (this.done !== this.q) await this.search(); // Enter antes de o resultado aparecer
                 const s = this.results[this.active];
                 if (s) window.location.href = s.url;
             },
