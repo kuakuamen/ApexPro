@@ -13,6 +13,17 @@ class ExerciseCatalogService
     /** Pasta pública dos GIFs reais. */
     public const MEDIA_PATH = '/media/exercicios/';
 
+    /** Nomes usados na academia que são o mesmo exercício do catálogo (imagem conferida uma a uma). */
+    private const SAME_EXERCISE = [
+        'cadeira adutora' => 'Adutor',
+        'prancha abdominal' => 'Prancha',
+        'prancha frontal' => 'Prancha',
+        'elevacao frontal com anilha' => 'Levantamento frontal com anilha',
+        'triceps coice no crossover' => 'Tríceps coice na polia',
+        'elevacao lateral no crossover' => 'Elevação lateral polia',
+    ];
+
+    private ?array $matchIndex = null;
     private ?array $catalogNames = null;
     private ?array $normalizedMap = null;
     private ?array $mediaMap = null;
@@ -73,51 +84,44 @@ class ExerciseCatalogService
             . "Lista oficial ({$this->count()} exercicios com midia): {$list}.";
     }
 
+    /**
+     * Nome do catálogo que é, com segurança, o MESMO exercício. Null quando há dúvida: quem chama mantém o nome
+     * escrito pelo personal, sem vídeo. Nunca "o mais parecido": "Rosca direta" já virou "Afundo com rosca direta".
+     */
     public function canonicalize(string $name): ?string
     {
-        $name = trim($name);
-        if ($name === '') {
-            return null;
-        }
-
         $map = $this->getNormalizedMap();
-        if (empty($map)) {
+        $normalized = $this->normalize($name);
+        if ($normalized === '' || empty($map)) {
             return null;
         }
-
-        $normalized = $this->normalize($name);
         if (isset($map[$normalized])) {
             return $map[$normalized];
         }
+        $alias = $this->normalize(self::SAME_EXERCISE[$normalized] ?? '');
+        if ($alias !== '' && isset($map[$alias])) {
+            return $map[$alias];
+        }
 
-        foreach ($map as $candidateNorm => $candidateCanonical) {
-            if (str_contains($candidateNorm, $normalized) || str_contains($normalized, $candidateNorm)) {
-                return $candidateCanonical;
+        // Mesmas palavras: ignora ordem, plural, "de/com/no" e a marca de versão do catálogo ("(3D)", "(2)", "(variação)").
+        $key = $this->matchKey($name);
+        if ($key === '') {
+            return null;
+        }
+        $index = $this->getMatchIndex();
+        if (isset($index[$key])) {
+            return $index[$key];
+        }
+
+        // Um erro de digitação em uma palavra só, e só se um único exercício servir.
+        $found = [];
+        foreach ($index as $candidate => $canonical) {
+            if ($this->isTypo($key, (string) $candidate)) {
+                $found[] = $canonical;
             }
         }
 
-        $tokenCanonical = $this->canonicalizeByTokenSimilarity($normalized, $map);
-        if ($tokenCanonical !== null) {
-            return $tokenCanonical;
-        }
-
-        $best = null;
-        $bestDistance = PHP_INT_MAX;
-
-        foreach ($map as $candidateNorm => $candidateCanonical) {
-            $distance = levenshtein($normalized, $candidateNorm);
-            if ($distance < $bestDistance) {
-                $bestDistance = $distance;
-                $best = $candidateCanonical;
-            }
-        }
-
-        $maxAllowed = max(2, (int) floor(strlen($normalized) * 0.30));
-        if ($best !== null && $bestDistance <= $maxAllowed) {
-            return $best;
-        }
-
-        return null;
+        return count($found) === 1 ? $found[0] : null;
     }
 
     public function canonicalizeOrFail(string $name): string
@@ -448,54 +452,48 @@ class ExerciseCatalogService
         return $this->dbMediaRows;
     }
 
-    private function canonicalizeByTokenSimilarity(string $normalizedInput, array $map): ?string
+    /** @return array<string, string> palavras do nome => nome do catálogo (o sem marca de versão ganha) */
+    private function getMatchIndex(): array
     {
-        $inputTokens = $this->tokenizeForMatch($normalizedInput);
-        if (count($inputTokens) < 2) {
-            return null;
+        if ($this->matchIndex !== null) {
+            return $this->matchIndex;
         }
 
-        $bestCanonical = null;
-        $bestScore = 0.0;
-        $secondScore = 0.0;
-
-        foreach ($map as $candidateNorm => $candidateCanonical) {
-            $candidateTokens = $this->tokenizeForMatch($candidateNorm);
-            if (empty($candidateTokens)) {
-                continue;
-            }
-
-            $overlap = count(array_intersect($inputTokens, $candidateTokens));
-            if ($overlap === 0) {
-                continue;
-            }
-
-            $precision = $overlap / count($candidateTokens);
-            $recall = $overlap / count($inputTokens);
-            if ($precision <= 0.0 || $recall <= 0.0) {
-                continue;
-            }
-
-            $f1 = (2 * $precision * $recall) / ($precision + $recall);
-            $containsBonus = (str_contains($candidateNorm, $normalizedInput) || str_contains($normalizedInput, $candidateNorm))
-                ? 0.12
-                : 0.0;
-            $score = $f1 + $containsBonus;
-
-            if ($score > $bestScore) {
-                $secondScore = $bestScore;
-                $bestScore = $score;
-                $bestCanonical = $candidateCanonical;
-            } elseif ($score > $secondScore) {
-                $secondScore = $score;
+        $names = $this->getCatalogNames();
+        usort($names, fn ($a, $b) => [strlen($a), $a] <=> [strlen($b), $b]);
+        $this->matchIndex = [];
+        foreach ($names as $name) {
+            $key = $this->matchKey($name);
+            if ($key !== '') {
+                $this->matchIndex[$key] ??= $name;
             }
         }
 
-        if ($bestCanonical !== null && $bestScore >= 0.78 && ($bestScore - $secondScore) >= 0.05) {
-            return $bestCanonical;
-        }
+        return $this->matchIndex;
+    }
 
-        return null;
+    private function matchKey(string $name): string
+    {
+        $name = preg_replace('/\((?:3d|\d+|varia[cç][aã]o|v[ií]deo)\)/iu', ' ', $name) ?? $name;
+        $tokens = $this->tokenizeForMatch(str_replace('cross over', 'crossover', $this->normalize($name)));
+        sort($tokens, SORT_STRING);
+
+        return implode(' ', $tokens);
+    }
+
+    /** Diferem em uma letra de uma palavra comprida. Abdução e adução são exercícios opostos: nunca se confundem. */
+    private function isTypo(string $a, string $b): bool
+    {
+        if (abs(strlen($a) - strlen($b)) > 1) {
+            return false;
+        }
+        [$x, $y] = [explode(' ', $a), explode(' ', $b)];
+        $onlyA = array_values(array_diff($x, $y));
+        $onlyB = array_values(array_diff($y, $x));
+
+        return count($onlyA) === 1 && count($onlyB) === 1 && min(strlen($onlyA[0]), strlen($onlyB[0])) >= 5
+            && ctype_alpha($onlyA[0] . $onlyB[0]) && levenshtein($onlyA[0], $onlyB[0]) === 1
+            && ! preg_match('/^abdu|^adu/', $onlyA[0]) && ! preg_match('/^abdu|^adu/', $onlyB[0]);
     }
 
     private function tokenizeForMatch(string $normalized): array
@@ -516,6 +514,7 @@ class ExerciseCatalogService
             'abdutor' => 'abducao',
             'adutora' => 'aducao',
             'adutor' => 'aducao',
+            'halteres' => 'halter',
         ];
 
         $tokens = preg_split('/\s+/', trim($normalized)) ?: [];
@@ -532,10 +531,6 @@ class ExerciseCatalogService
 
             if (strlen($token) > 4 && str_ends_with($token, 's')) {
                 $token = substr($token, 0, -1);
-            }
-
-            if (strlen($token) < 2) {
-                continue;
             }
 
             $normalizedTokens[$token] = true;

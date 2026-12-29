@@ -3,6 +3,7 @@
 namespace App\Services\Assessor;
 
 use App\Models\User;
+use App\Support\WorkoutText;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,6 +35,7 @@ class AssessorApi
         '#^drafts/\d+/(refine|discard)$#',
         '#^students/\d+/evolution/photo-compare$#',
         '#^workouts/\d+/edit-preview$#',
+        '#^students/\d+/workouts/preview$#',
     ];
 
     /** O que será feito, em português, montado aqui (não pela IA) para o personal conferir. */
@@ -163,6 +165,17 @@ class AssessorApi
             $what .= " (\"{$d['workout_name']}\", {$d['student']}): " . implode('; ', array_merge($d['changes'], $d['warnings']));
         }
 
+        // Treino novo: o personal vê o treino inteiro, do jeito que vai ficar gravado, antes de confirmar.
+        if ($call['method'] === 'POST' && preg_match('#^students/\d+/workouts$#', $call['path'])) {
+            $d = $this->execute(['path' => $call['path'] . '/preview'] + $call, $data);
+            if (empty($d['ok'])) {
+                return [$d + ['executed' => false], []];
+            }
+            $preview = ['workout' => array_filter(array_intersect_key($d, array_flip(['days', 'notes', 'warnings', 'custom_exercises_without_video'])))];
+            $what .= " \"{$d['workout_name']}\" para {$d['student']}";
+            $details = WorkoutText::full($d);
+        }
+
         if (count($data['pending']) >= self::MAX_PENDING) {
             return [$this->fail('too_many_pending', 'Há ações demais esperando confirmação. Peça para o personal confirmar ou cancelar as que já estão na tela.'), []];
         }
@@ -182,13 +195,15 @@ class AssessorApi
             'summary' => array_filter([
                 'action' => $what,
                 'path' => $call['path'],
-                'data' => $call['json'] ?: null,
+                'data' => isset($preview['workout']) ? null : ($call['json'] ?: null),
                 'photos' => count($call['files']) ?: null,
             ] + $preview),
-            'message' => 'NADA foi gravado ainda. Mostre ao personal, em poucas linhas, exatamente o que está em summary '
-                . '(nomes em vez de números) e pergunte "Confirma?". Termine a resposta aí. Na tela aparece um cartão com os '
+            'message' => 'NADA foi gravado ainda. ' . (isset($details)
+                    ? 'O treino inteiro já aparece no cartão da tela: não repita a lista. Diga em uma ou duas linhas o que ficou sem informação no pedido ou no PDF'
+                    : 'Mostre ao personal, em poucas linhas, exatamente o que está em summary (nomes em vez de números)')
+                . ' e pergunte "Confirma?". Termine a resposta aí. Na tela aparece um cartão com os '
                 . 'botões Confirmar e Cancelar; quando ele confirmar, o sistema executa sozinho e te mostra o resultado.',
-        ], [['type' => 'pending', 'id' => $id, 'label' => $what]]];
+        ], [['type' => 'pending', 'id' => $id, 'label' => $what . (isset($details) ? ":\n{$details}" : '')]]];
     }
 
     /** Roda uma ação que o personal confirmou. */

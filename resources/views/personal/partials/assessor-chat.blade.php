@@ -26,7 +26,7 @@
     .ac-thumbs img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; }
     .ac-sys { align-self: center; font-size: 12px; color: #6b6b80; background: #f1f1f7; border-radius: 999px; padding: 4px 11px; }
     .ac-card { align-self: flex-start; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; max-width: 82%; padding: 12px 14px; border-radius: 14px; background: #fff; border: 1px solid #e4dcff; box-shadow: 0 4px 14px rgba(124,58,237,.07); }
-    .ac-card p { font-size: 13.5px; font-weight: 600; color: #0b0b12; flex: 1 1 200px; }
+    .ac-card p { font-size: 13.5px; font-weight: 600; color: #0b0b12; flex: 1 1 200px; white-space: pre-wrap; }
     .ac-card .ac-btns { display: flex; gap: 8px; }
     .ac-btn { font-size: 13px; font-weight: 700; border-radius: 10px; padding: 8px 14px; cursor: pointer; border: 1px solid transparent; }
     .ac-btn.ok { color: #fff; background: var(--apx-grad, linear-gradient(135deg,#22d3ee,#a855f7)); }

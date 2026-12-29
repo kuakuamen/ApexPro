@@ -9,6 +9,7 @@ use App\Models\WorkoutLog;
 use App\Models\WorkoutPlan;
 use App\Support\LoadProgress;
 use App\Support\SetPlan;
+use App\Support\WorkoutText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -425,15 +426,7 @@ class WorkoutEditController extends AiTrainingController
 
     private function describe(Exercise $ex): string
     {
-        $bits = SetPlan::summary($ex);
-        if ($rest = SetPlan::restLabel($ex->rest_time)) {
-            $bits[] = "descanso {$rest}";
-        }
-        if ($ex->observation) {
-            $bits[] = "obs.: {$ex->observation}";
-        }
-
-        return $ex->name . ($bits ? ' (' . implode(', ', $bits) . ')' : '');
+        return WorkoutText::line($ex);
     }
 
     private function fromTo(?string $old, ?string $new): string

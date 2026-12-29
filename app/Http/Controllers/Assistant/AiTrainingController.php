@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Models\WorkoutPlan;
 use App\Services\AiAnalysisService;
 use App\Services\ExerciseCatalogService;
+use App\Support\WorkoutText;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -172,7 +173,7 @@ class AiTrainingController extends Controller
                     if (empty($ex['name'])) {
                         continue;
                     }
-                    $resolved = $this->catalog->resolveCatalogExerciseGuaranteed((string) $ex['name'], (string) $dayData['name']);
+                    $resolved = $this->catalogOrOwnName((string) $ex['name']);
                     $day->exercises()->create([
                         'name' => $resolved['name'],
                         'sets' => $ex['sets'] ?? 3,
@@ -222,64 +223,148 @@ class AiTrainingController extends Controller
     public function storeWorkout(Request $request, int $student)
     {
         $s = $this->ownStudent($student);
-        $v = $request->validate([
-            'name' => 'required|string|max:255',
-            'goal' => 'nullable|string|max:255',
-            'days' => 'required|array|min:1|max:7',
-            'days.*.name' => 'required|string|max:255',
-            'days.*.exercises' => 'required|array|min:1|max:20',
-            'days.*.exercises.*.name' => 'required|string|max:255',
-            'days.*.exercises.*.sets' => 'nullable',
-            'days.*.exercises.*.reps' => 'nullable',
-            'days.*.exercises.*.rest_time' => 'nullable',
-            'days.*.exercises.*.observation' => 'nullable|string|max:500',
-        ]);
-
-        $custom = [];
-        $deactivateOthers = $request->boolean('deactivate_others');
-        $plan = DB::transaction(function () use ($s, $v, &$custom, $deactivateOthers) {
-            if ($deactivateOthers) {
-                WorkoutPlan::where('student_id', $s->id)->where('is_active', true)->update(['is_active' => false]);
-            }
-
-            $plan = WorkoutPlan::create([
-                'student_id' => $s->id,
-                'personal_id' => Auth::id(),
-                'name' => $v['name'],
-                'goal' => $v['goal'] ?? null,
-                'start_date' => now(),
-                'is_active' => true,
-            ]);
-
-            foreach ($v['days'] as $dayIndex => $dayData) {
-                $day = $plan->days()->create(['name' => $dayData['name'], 'order' => $dayIndex]);
-                foreach ($dayData['exercises'] as $exIndex => $ex) {
-                    try {
-                        $resolved = $this->catalog->resolveCatalogExerciseOrFail((string) $ex['name']);
-                    } catch (\RuntimeException) {
-                        $resolved = ['name' => trim((string) $ex['name']), 'media_url' => null];
-                        $custom[] = $resolved['name'];
-                    }
-                    $day->exercises()->create([
-                        'name' => $resolved['name'],
-                        'sets' => isset($ex['sets']) ? (string) $ex['sets'] : null,
-                        'reps' => isset($ex['reps']) ? (string) $ex['reps'] : null,
-                        'rest_time' => isset($ex['rest_time']) ? (string) $ex['rest_time'] : null,
-                        'observation' => $ex['observation'] ?? null,
-                        'video_url' => \App\Models\PersonalVideo::pick($ownByKey ??= \App\Models\PersonalVideo::byKeyFor((int) $plan->personal_id), $resolved['name'], $resolved['media_url']),
-                        'order' => $exIndex,
-                    ]);
-                }
-            }
-
-            return $plan;
-        });
+        $v = $this->workoutInput($request);
+        [$plan, $custom] = DB::transaction(fn () => $this->createWorkout($s, $v));
 
         return $this->ok([
             'workout_id' => $plan->id,
-            'custom_exercises_without_video' => array_values(array_unique($custom)),
+            'custom_exercises_without_video' => $custom,
             'workout' => $this->workoutPayload($plan->fresh('days.exercises')),
         ], 201);
+    }
+
+    /** POST students/{student}/workouts/preview: monta o treino, devolve inteiro para o personal conferir e desfaz. */
+    public function previewWorkout(Request $request, int $student)
+    {
+        $s = $this->ownStudent($student);
+        $v = $this->workoutInput($request);
+        $active = $s->workoutPlans()->where('is_active', true)->pluck('name');
+        DB::beginTransaction();
+        try {
+            [$plan, $custom] = $this->createWorkout($s, $v);
+            $days = WorkoutText::days($plan->fresh('days.exercises'));
+        } finally {
+            DB::rollBack();
+        }
+
+        $notes = [];
+        if ($active->isNotEmpty()) {
+            $notes[] = ($v['deactivate_others'] ?? false)
+                ? 'ATENÇÃO: estes treinos do aluno ficam INATIVOS: ' . $active->implode(', ')
+                : 'Estes treinos do aluno continuam ativos: ' . $active->implode(', ');
+        }
+
+        return $this->ok([
+            'student' => $s->name,
+            'workout_name' => $v['name'],
+            'goal' => $v['goal'] ?? null,
+            'days' => $days,
+            'notes' => $v['notes'] ?? null,
+            'warnings' => $notes,
+            'custom_exercises_without_video' => $custom,
+        ]);
+    }
+
+    private function workoutInput(Request $request): array
+    {
+        // A IA manda número onde o sistema guarda texto ("sets": 4) e "" para o que não foi informado.
+        $data = $request->only(['name', 'goal', 'notes', 'days', 'deactivate_others']);
+        array_walk_recursive($data, function (&$x, $k) {
+            if (is_string($x)) {
+                $x = trim($x) === '' ? null : trim($x);
+            } elseif ((is_int($x) || is_float($x)) && in_array($k, ['name', 'sets', 'reps', 'load', 'rest_time'], true)) {
+                $x = (string) $x;
+            }
+        });
+
+        return validator($data, [
+            'name' => 'required|string|max:255',
+            'goal' => 'nullable|string|max:255',
+            'notes' => 'nullable|string|max:3000',
+            'deactivate_others' => 'nullable|boolean',
+            'days' => 'required|array|min:1|max:7',
+            'days.*.name' => 'required|string|max:255',
+            'days.*.exercises' => 'required|array|min:1|max:30',
+            'days.*.exercises.*.name' => 'required|string|max:120',
+            'days.*.exercises.*.sets' => 'nullable|string|max:20',
+            'days.*.exercises.*.reps' => 'nullable|string|max:60',
+            'days.*.exercises.*.load' => 'nullable|string|max:60',
+            'days.*.exercises.*.rest_time' => 'nullable|string|max:20',
+            'days.*.exercises.*.exercise_type' => 'nullable|in:reps,seconds',
+            'days.*.exercises.*.observation' => 'nullable|string|max:500',
+            'days.*.exercises.*.with_previous' => 'nullable|boolean',
+        ], ['days.*.exercises.*.name.required' => 'Há exercício sem nome (:attribute). Confira o nome com o personal; não invente.'])
+            ->after(function ($val) use ($data) {
+                foreach (is_array($data['days'] ?? null) ? $data['days'] : [] as $i => $d) {
+                    $first = is_array($d['exercises'] ?? null) ? reset($d['exercises']) : null;
+                    if (is_array($first) && filter_var($first['with_previous'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+                        $val->errors()->add("days.{$i}.exercises.0.with_previous", 'O primeiro exercício do dia não tem anterior para fazer junto.');
+                    }
+                }
+            })->validate();
+    }
+
+    /** @return array{0: WorkoutPlan, 1: string[]} treino e exercícios sem vídeo */
+    private function createWorkout(User $s, array $v): array
+    {
+        if ($v['deactivate_others'] ?? false) {
+            WorkoutPlan::where('student_id', $s->id)->where('is_active', true)->update(['is_active' => false]);
+        }
+
+        $plan = WorkoutPlan::create([
+            'student_id' => $s->id,
+            'personal_id' => Auth::id(),
+            'name' => $v['name'],
+            'goal' => $v['goal'] ?? null,
+            'notes' => $v['notes'] ?? null,
+            'start_date' => now(),
+            'is_active' => true,
+        ]);
+        $own = \App\Models\PersonalVideo::byKeyFor((int) Auth::id());
+        $custom = [];
+
+        foreach (array_values($v['days']) as $dayIndex => $dayData) {
+            $day = $plan->days()->create(['name' => $dayData['name'], 'order' => $dayIndex]);
+            $previous = null;
+            foreach (array_values($dayData['exercises']) as $exIndex => $ex) {
+                $resolved = $this->catalogOrOwnName((string) $ex['name']);
+                $video = \App\Models\PersonalVideo::pick($own, $resolved['name'], $resolved['media_url']);
+                if (! $video) {
+                    $custom[] = $resolved['name'];
+                }
+                $group = null;
+                if ($previous && ($ex['with_previous'] ?? false)) {
+                    $group = $previous->group_key ?? 'g' . Str::lower(Str::random(8));
+                    $previous->group_key === null && $previous->update(['group_key' => $group]);
+                }
+                $rest = $ex['rest_time'] ?? null;
+                $load = trim((string) preg_replace('/\s*kg\b/iu', '', (string) ($ex['load'] ?? '')));
+                $previous = $day->exercises()->create([
+                    'name' => $resolved['name'],
+                    'sets' => $ex['sets'] ?? null,
+                    'reps' => $ex['reps'] ?? null,
+                    'exercise_type' => $ex['exercise_type'] ?? 'reps',
+                    'load' => $load === '' ? null : $load,
+                    'group_key' => $group,
+                    'rest_time' => $rest !== null && ctype_digit($rest) ? "{$rest}s" : $rest,
+                    'observation' => $ex['observation'] ?? null,
+                    'video_url' => $video,
+                    'order' => $exIndex,
+                ]);
+            }
+        }
+
+        return [$plan, array_values(array_unique($custom))];
+    }
+
+    /** Exercício do catálogo só quando é com certeza o mesmo; senão, o nome que o personal usou, sem vídeo. */
+    private function catalogOrOwnName(string $name): array
+    {
+        try {
+            return $this->catalog->resolveCatalogExerciseOrFail($name);
+        } catch (\RuntimeException) {
+            return ['name' => trim($name), 'media_url' => null];
+        }
     }
 
     public function listWorkouts(int $student)

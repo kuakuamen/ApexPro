@@ -58,6 +58,7 @@ Route::prefix('assistant')
         // Treinos
         Route::get('students/{student}/workouts', [AiTrainingController::class, 'listWorkouts'])->whereNumber('student');
         Route::post('students/{student}/workouts', [AiTrainingController::class, 'storeWorkout'])->whereNumber('student');
+        Route::post('students/{student}/workouts/preview', [AiTrainingController::class, 'previewWorkout'])->whereNumber('student'); // resumo, não grava
         Route::get('workouts/{workout}', [AiTrainingController::class, 'showWorkout'])->whereNumber('workout');
         Route::patch('workouts/{workout}', [WorkoutEditController::class, 'editWorkout'])->whereNumber('workout'); // mudança pontual, sem IA
         Route::post('workouts/{workout}/edit-preview', [WorkoutEditController::class, 'previewEdit'])->whereNumber('workout'); // resumo, não grava

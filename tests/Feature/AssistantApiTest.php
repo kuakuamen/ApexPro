@@ -184,7 +184,7 @@ class AssistantApiTest extends TestCase
         $s = $this->student($p);
 
         $this->mock(ExerciseCatalogService::class, function ($m) {
-            $m->shouldReceive('resolveCatalogExerciseGuaranteed')->andReturnUsing(
+            $m->shouldReceive('resolveCatalogExerciseOrFail')->andReturnUsing(
                 fn ($name) => ['name' => $name, 'media_url' => 'https://example.com/v.mp4']
             );
         });
