@@ -138,6 +138,19 @@ trait AssistantHelpers
         return $draft;
     }
 
+    /** Campo desconhecido é recusado: ignorar em silêncio faria o personal achar que mudou. */
+    protected function onlyFields(Request $request, array $allowed): void
+    {
+        if ($unknown = array_values(array_diff(array_keys($request->all()), $allowed))) {
+            abort($this->fail('unknown_field', 'Campo não aceito aqui: ' . implode(', ', $unknown) . '.', 422, ['accepted' => $allowed]));
+        }
+    }
+
+    protected function brl(mixed $v): string
+    {
+        return 'R$ ' . number_format((float) $v, 2, ',', '.');
+    }
+
     /** Converte "82,5" em "82.5" nos campos numéricos (mesma regra do formulário web). */
     protected function normalizeDecimalInput(Request $request): void
     {

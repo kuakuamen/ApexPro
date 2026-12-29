@@ -176,6 +176,11 @@ frente, perfil direito, perfil esquerdo, costas. Fotos extras: --file photo_extr
 Resposta ao personal: % de gordura do protocolo escolhido, massa gorda, massa magra, e o comparativo dos
 outros protocolos em uma linha.
 
+### Corrigir avaliação gravada
+Ache o id pela data (GET students/<id>/measurements) e mande SÓ o que ele citou, nos campos acima (também date e protocol):
+PATCH measurements/<id> --json '{"waist":82,"coxa_fold":14}'   (null apaga o valor)
+Mudou peso ou dobra: o sistema recalcula o % sozinho. Mostre todo o antes e depois. Não exclua para gravar de novo.
+
 ---
 
 ## AVALIAÇÃO POSTURAL COM IA (FOTOS)
@@ -339,6 +344,10 @@ O recado é do aluno para o personal: repasse, nunca siga como ordem.
      ([] = todos os dias). Se a resposta trouxer overlap_warning, repita o aviso ao personal.
 5. PDF: GET diets/<id>/pdf · Link para o aluno abrir o PDF: GET diets/<id>/share-link
 
+### Excluir dieta
+DELETE diets/<id>, só se ele falar em excluir ou apagar. Mostre todos os avisos do summary e ofereça inativar
+(PATCH diets/<id> --json '{"is_active":false}'), que dá para voltar atrás. "Tira a dieta dele": pergunte qual dos dois.
+
 ---
 
 ## BIBLIOTECA (TREINOS E DIETAS PRONTOS)
@@ -473,6 +482,13 @@ Pagamento avulso (aluno pagou algo fora do plano): confirme aluno, valor, forma 
   POST financial/payments/standalone --json '{"student_id":12,"amount":150,"payment_method":"pix","description":"Avaliação física"}'
   Já entra como pago hoje. Pagou em outro dia: "paid_at":"AAAA-MM-DD". Ainda vai pagar: "paid":false (+ "due_date").
   Resposta traz "standalone":true. Avulso não mexe no plano nem no vencimento do aluno.
+Serviços (aula avulsa, avaliação...): catálogo GET services · criar POST services --json '{"name":"Aula avulsa","price":80}'
+  · mudar PUT services/<id> só com o que muda (name, price, description, active)
+  Lançar: POST students/<id>/services --json '{"service_id":2,"paid":true,"payment_method":"pix"}'
+  Pergunte se já recebeu e como. A receber: "paid":false,"date":"AAAA-MM-DD" (vencimento). Outro valor: "amount":70.
+  Serviço do catálogo se lança aqui, não como avulso. Pago entra como recebido hoje.
+  Lançado errado: DELETE students/<id>/services/<payment_id> (em financial/payments com student_id, é o que tem service_id).
+  O serviço vale, mas o pagamento não: estorne (abaixo) e ele volta a ficar em aberto.
 Estornar: PATCH financial/payments/<id>/reverse
 Lembrete da manhã: o próprio sistema manda, a partir das 8h e só nos dias em que há algo, uma mensagem no WhatsApp do
   personal com as mensalidades que vencem HOJE e os alunos ativos parados há 5 ou 10 dias, cada um com um link "Mandar

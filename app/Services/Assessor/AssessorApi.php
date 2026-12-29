@@ -36,6 +36,19 @@ class AssessorApi
         '#^students/\d+/evolution/photo-compare$#',
         '#^workouts/\d+/edit-preview$#',
         '#^students/\d+/workouts/preview$#',
+        '#^measurements/\d+/edit-preview$#',
+        '#^(services|services/\d+|students/\d+/services)/preview$#',
+    ];
+
+    /** Antes de pedir o "sim", o próprio sistema diz o que muda: [ação, rota, método da prévia, final da rota da prévia]. */
+    private const PREVIEWS = [
+        ['PATCH', '#^measurements/\d+$#', 'POST', '/edit-preview'],
+        ['POST', '#^services$#', 'POST', '/preview'],
+        ['PUT', '#^services/\d+$#', 'POST', '/preview'],
+        ['POST', '#^students/\d+/services$#', 'POST', '/preview'],
+        ['DELETE', '#^students/\d+/services/\d+$#', 'GET', '/preview'],
+        ['DELETE', '#^diets/\d+$#', 'GET', '/delete-preview'],
+        ['PATCH', '#^financial/payments/\d+/reverse$#', 'GET', '-preview'],
     ];
 
     /** O que será feito, em português, montado aqui (não pela IA) para o personal conferir. */
@@ -46,12 +59,18 @@ class AssessorApi
         ['POST', '#^students/\d+/reset-password$#', 'Gerar nova senha para o aluno'],
         ['POST', '#^students/\d+/measurements$#', 'Gravar avaliação física'],
         ['POST', '#^measurements/\d+/photos$#', 'Guardar fotos na avaliação'],
+        ['PATCH', '#^measurements/\d+$#', 'Corrigir a avaliação física'],
         ['DELETE', '#^measurements/\d+$#', 'EXCLUIR a avaliação física (não dá para desfazer)'],
         ['POST', '#^students/\d+/workouts$#', 'Gravar treino novo'],
         ['PATCH', '#^workouts/\d+$#', 'Alterar o treino que o aluno já tem'],
         ['PATCH', '#^workouts/\d+/active$#', 'Ativar ou inativar o treino'],
         ['DELETE', '#^workouts/\d+$#', 'EXCLUIR o treino (não dá para desfazer)'],
         ['PATCH', '#^diets/\d+$#', 'Alterar a dieta que o aluno já tem'],
+        ['DELETE', '#^diets/\d+$#', 'EXCLUIR a dieta (não dá para desfazer)'],
+        ['POST', '#^services$#', 'Criar serviço no catálogo'],
+        ['PUT', '#^services/\d+$#', 'Alterar serviço do catálogo'],
+        ['POST', '#^students/\d+/services$#', 'Lançar serviço'],
+        ['DELETE', '#^students/\d+/services/\d+$#', 'CANCELAR o serviço lançado (não dá para desfazer)'],
         ['POST', '#^students/\d+/library/apply$#', 'Aplicar modelo da biblioteca ao aluno'],
         ['POST', '#^(workouts|diets)/\d+/library$#', 'Salvar como modelo na biblioteca'],
         ['POST', '#^agenda$#', 'Anotar compromisso na agenda'],
@@ -176,6 +195,18 @@ class AssessorApi
             $details = WorkoutText::full($d);
         }
 
+        foreach (self::PREVIEWS as [$m, $re, $previewMethod, $suffix]) {
+            if ($call['method'] === $m && preg_match($re, $call['path'])) {
+                $d = $this->execute(['method' => $previewMethod, 'path' => $call['path'] . $suffix] + $call, $data);
+                if (empty($d['ok'])) {
+                    return [$d + ['executed' => false], []];
+                }
+                $preview = array_filter(array_intersect_key($d, array_flip(['changes', 'warnings'])));
+                $what .= ": {$d['title']}";
+                $lines = implode("\n", array_map(fn ($l) => "- {$l}", array_merge($d['changes'], $d['warnings'])));
+            }
+        }
+
         if (count($data['pending']) >= self::MAX_PENDING) {
             return [$this->fail('too_many_pending', 'Há ações demais esperando confirmação. Peça para o personal confirmar ou cancelar as que já estão na tela.'), []];
         }
@@ -195,7 +226,7 @@ class AssessorApi
             'summary' => array_filter([
                 'action' => $what,
                 'path' => $call['path'],
-                'data' => isset($preview['workout']) ? null : ($call['json'] ?: null),
+                'data' => isset($preview['workout']) || isset($lines) ? null : ($call['json'] ?: null),
                 'photos' => count($call['files']) ?: null,
             ] + $preview),
             'message' => 'NADA foi gravado ainda. ' . (isset($details)
@@ -203,7 +234,7 @@ class AssessorApi
                     : 'Mostre ao personal, em poucas linhas, exatamente o que está em summary (nomes em vez de números)')
                 . ' e pergunte "Confirma?". Termine a resposta aí. Na tela aparece um cartão com os '
                 . 'botões Confirmar e Cancelar; quando ele confirmar, o sistema executa sozinho e te mostra o resultado.',
-        ], [['type' => 'pending', 'id' => $id, 'label' => $what . (isset($details) ? ":\n{$details}" : '')]]];
+        ], [['type' => 'pending', 'id' => $id, 'label' => $what . (isset($details) ? ":\n{$details}" : '') . (isset($lines) ? "\n{$lines}" : '')]]];
     }
 
     /** Roda uma ação que o personal confirmou. */

@@ -373,6 +373,28 @@ class FinanceController extends FinancialController
         return $this->ok(['payment' => $this->paymentPayload($p->fresh())]);
     }
 
+    /** Resumo do estorno, com nome e valor, para o personal conferir. Não grava. */
+    public function previewReverse(int $payment)
+    {
+        $p = $this->ownPayment($payment);
+        if ($p->status !== 'paid') {
+            return $this->fail('not_paid', 'Só pagamentos com status pago podem ser estornados.', 409);
+        }
+        if ($p->gateway_payment_id) {
+            return $this->fail('paid_in_app', 'Este pagamento foi feito pelo app. O dinheiro precisa ser devolvido na conta Asaas, e o estorno entra sozinho.', 409);
+        }
+        $what = $p->notes ?: ($p->studentPlan?->financialPlan?->name ?? 'Pagamento');
+
+        return $this->ok([
+            'title' => "{$what}, de {$p->student?->name}, " . $this->brl($p->amount),
+            'changes' => ['Sai do recebido e volta a ficar ' . ($p->due_date?->lt(today()) ? 'ATRASADO' : 'em aberto') . ', com vencimento em ' . $p->due_date?->format('d/m/Y')],
+            'warnings' => array_values(array_filter([
+                'O sistema não devolve dinheiro: a devolução ao aluno é por sua conta',
+                $p->student_plan_id ? 'Por ser mensalidade, o vencimento do plano pode voltar para esta data, e o aluno pode ficar bloqueado se ela já passou' : null,
+            ])),
+        ]);
+    }
+
     /** Cobrança avulsa para um vínculo existente. */
     public function addPayment(Request $request)
     {
@@ -529,6 +551,7 @@ class FinanceController extends FinancialController
             'student' => $p->student?->name,
             'plan' => $p->studentPlan?->financialPlan?->name,
             'standalone' => $p->student_plan_id === null,
+            'service_id' => $p->service_id, // serviço do catálogo; null em mensalidade e avulso livre
             'description' => $p->notes,
             'amount' => (float) $p->amount,
             'original_amount' => $p->original_amount !== null ? (float) $p->original_amount : null,

@@ -424,6 +424,52 @@ class DietsController extends DietPlanController
         ]);
     }
 
+    /** O que o aluno perde se a dieta for excluída. Não grava. */
+    public function previewDelete(int $diet)
+    {
+        $d = $this->deletableDiet($diet)->load('meals.foods', 'student');
+        $others = DietPlan::where('student_id', $d->student_id)->whereNotNull('student_id')->where('is_active', true)->where('id', '!=', $d->id)->get();
+        $foods = $d->meals->sum(fn ($m) => $m->foods->count());
+        $lost = $d->meals->count() . ' ' . ($d->meals->count() === 1 ? 'refeição' : 'refeições') . " e {$foods} " . ($foods === 1 ? 'alimento' : 'alimentos')
+            . ', cerca de ' . (int) round(Nutrition::sumMeals($d->meals)['kcal']) . ' kcal, ' . mb_strtolower($d->daysLabel());
+
+        $warnings = ['NÃO dá para desfazer'];
+        if ($d->is_active) {
+            $empty = array_filter(array_keys(DietPlan::DAYS), fn ($day) => $d->appliesOn($day) && ! DietPlan::forDay($others, $day));
+            $warnings[] = 'A dieta está ativa: ela some do app do aluno na hora' . match (true) {
+                $others->isEmpty() => ', e ele fica SEM dieta',
+                $empty !== [] => ', e ele fica sem dieta em: ' . implode(', ', array_map(fn ($day) => DietPlan::DAYS_LONG[$day], $empty)),
+                default => '. Continua ativa: ' . $others->map(fn ($o) => (int) $o->nutritionist_id === (int) Auth::id() ? "\"{$o->name}\"" : 'a de outro profissional')->implode(', '),
+            };
+        }
+        if (array_filter((array) $d->anamnesis) && ! NutritionAnamnesisSubmission::where('professional_id', Auth::id())->where('student_id', $d->student_id)->exists()) {
+            $warnings[] = 'As respostas da anamnese guardadas nesta dieta também se perdem';
+        }
+        $warnings[] = $d->is_active
+            ? 'Para só tirar do aluno e poder reativar depois, prefira INATIVAR em vez de excluir'
+            : 'Ela já está inativa e o aluno não a vê: pode ficar guardada assim';
+
+        return $this->ok(['title' => "\"{$d->name}\"" . ($d->student ? ", de {$d->student->name}" : ''), 'changes' => ["Apaga a dieta inteira: {$lost}"], 'warnings' => $warnings]);
+    }
+
+    public function destroyDiet(int $diet)
+    {
+        $d = $this->deletableDiet($diet);
+        $this->destroy($d); // mesma rotina do painel (alimentos, refeições e dieta)
+
+        return $this->ok(['deleted_diet_id' => $diet, 'name' => $d->name]);
+    }
+
+    private function deletableDiet(int $id): DietPlan
+    {
+        $d = $this->ownDiet($id);
+        if ($d->student_id) {
+            $this->ownStudent($d->student_id); // aluno desvinculado não pode mais ser alterado
+        }
+
+        return $d;
+    }
+
     private function ownDiet(int $id): DietPlan
     {
         $d = DietPlan::where('id', $id)->where('nutritionist_id', Auth::id())->first();

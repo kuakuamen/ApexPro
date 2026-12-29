@@ -7,8 +7,11 @@ use App\Http\Controllers\Assistant\Concerns\AssistantHelpers;
 use App\Http\Controllers\PersonalController;
 use App\Models\BodyMeasurement;
 use App\Models\User;
+use App\Services\BodyCompositionService;
+use App\Support\EvolutionReport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Avaliação física pelo WhatsApp: medidas, dobras, protocolo de % de gordura, anamnese e fotos.
@@ -32,6 +35,11 @@ class MeasurementsController extends PersonalController
     ];
 
     private const SKINFOLDS = ['subescapular', 'tricipital', 'bicipital', 'toracica', 'abdominal_fold', 'axilar_media', 'suprailiaca', 'coxa_fold', 'panturrilha_fold'];
+
+    private const PROTOCOLS = ['guedes' => 'Guedes', 'pollock3' => 'Pollock 3', 'pollock7' => 'Pollock 7'];
+
+    private const TEXTS = ['notes' => 'Observações', 'injuries' => 'Lesões', 'medications' => 'Medicamentos', 'surgeries' => 'Cirurgias',
+        'pain_points' => 'Dores', 'habits' => 'Hábitos', 'goal' => 'Objetivo'];
 
     private const PHOTO_SLOTS = ['photo_front', 'photo_side_right', 'photo_side_left', 'photo_back'];
 
@@ -238,6 +246,156 @@ class MeasurementsController extends PersonalController
         $m->update($updates);
 
         return $this->ok(['measurement_id' => $m->id, 'photos' => $this->photoSlotsPresent($m->fresh())]);
+    }
+
+    /**
+     * Corrige uma avaliação já gravada: só os campos citados mudam (null apaga o valor). As fotos não são tocadas.
+     * Mudou peso, dobra ou protocolo: o % de gordura é refeito com o cálculo do painel.
+     */
+    public function edit(Request $request, int $measurement)
+    {
+        return $this->ok($this->correct($request, $measurement, true));
+    }
+
+    public function previewEdit(Request $request, int $measurement)
+    {
+        return $this->ok($this->correct($request, $measurement, false));
+    }
+
+    private function correct(Request $request, int $id, bool $save): array
+    {
+        $m = $this->ownMeasurement($id);
+        $s = $m->student;
+        $labels = $this->fieldLabels();
+        $numeric = array_diff(array_keys($labels), ['body_fat', 'muscle_mass', 'sum_skinfolds']);
+        $this->onlyFields($request, array_merge($numeric, array_keys(self::TEXTS), ['date', 'protocol']));
+        $this->normalizeDecimalInput($request);
+        if (is_numeric($h = $request->input('height')) && $h > 0 && $h < 3) {
+            $request->merge(['height' => round($h * 100, 1)]); // 1,75 quer dizer 175 cm, como no painel
+        }
+        $v = $request->validate(['date' => 'sometimes|required|date', 'protocol' => 'sometimes|required|in:guedes,pollock3,pollock7',
+            'weight' => 'nullable|numeric|min:20|max:400', 'height' => 'nullable|numeric|min:80|max:260', 'goal' => 'nullable|string|max:255']
+            + $this->skinfoldRules()
+            + array_fill_keys(array_keys(self::TEXTS), 'nullable|string|max:2000')
+            + array_fill_keys($numeric, 'nullable|numeric|min:1|max:300'));
+
+        $protocol = $v['protocol'] ?? $this->usedProtocol($m);
+        $data = array_diff_key($v, ['protocol' => 1]);
+        $warnings = [];
+
+        if (array_intersect(array_keys($v), array_merge(self::SKINFOLDS, ['weight', 'protocol']))) {
+            $all = $data + $m->only(array_merge(self::SKINFOLDS, ['weight']));
+            if (array_intersect(array_keys($v), self::SKINFOLDS)) {
+                $data['sum_skinfolds'] = array_sum(array_map(fn ($k) => (float) $all[$k], self::SKINFOLDS)) ?: null;
+            }
+            if ($protocol) {
+                if (empty($all['weight'])) {
+                    abort($this->fail('missing_weight', 'Sem o peso não dá para refazer o percentual de gordura.'));
+                }
+                if (! $s->birth_date) {
+                    abort($this->fail('missing_birth_date', 'O aluno está sem data de nascimento; cadastre antes de recalcular.'));
+                }
+                if ($missing = $this->missingFolds($protocol, $all, $s)) {
+                    abort($this->fail('missing_skinfolds', 'Faltam dobras para o protocolo ' . self::PROTOCOLS[$protocol] . '.', 422, ['protocol' => $protocol, 'missing' => $missing]));
+                }
+            }
+            $calc = $all;
+            $this->calculateBodyComposition($calc, $s);
+            foreach (array_keys(self::PROTOCOLS) as $p) {
+                foreach (['density', 'fat_pct', 'fat_mass', 'lean_mass'] as $c) {
+                    $data["{$p}_{$c}"] = $calc["{$p}_{$c}"] ?? null; // dobra que faltou não deixa resultado antigo
+                }
+            }
+            if ($protocol) {
+                if ($data["{$protocol}_fat_pct"] === null) {
+                    abort($this->fail('protocol_unavailable', 'Não foi possível calcular esse protocolo com os dados do aluno (confira o sexo no cadastro).'));
+                }
+                $data['body_fat'] = $data["{$protocol}_fat_pct"];
+                $data['muscle_mass'] = $data["{$protocol}_lean_mass"];
+                if (isset($v['protocol'])) {
+                    $data['selected_protocol'] = $protocol;
+                }
+                if ($s->birth_date->age !== (int) $s->birth_date->diffInYears($v['date'] ?? $m->date)) {
+                    $warnings[] = 'O aluno fez aniversário depois desta avaliação: o cálculo usa a idade de hoje, como no painel';
+                }
+            } elseif ($m->body_fat !== null) {
+                $warnings[] = 'O % de gordura desta avaliação não veio de um protocolo do sistema e fica como está. Para recalcular, diga o protocolo';
+            }
+        }
+
+        // Grava e lê de volta para mostrar o que realmente fica no banco; na prévia, desfaz.
+        $before = $m->replicate();
+        DB::beginTransaction();
+        try {
+            $m->update($data);
+            $after = $m->fresh();
+        } finally {
+            $save ? DB::commit() : DB::rollBack();
+        }
+
+        $changes = [];
+        if ($before->date?->toDateString() !== $after->date?->toDateString()) {
+            $changes[] = 'Data: ' . $before->date?->format('d/m/Y') . ' → ' . $after->date?->format('d/m/Y');
+        }
+        foreach ($labels as $f => [$label, $unit]) {
+            if (round((float) $before->$f, 2) !== round((float) $after->$f, 2)) {
+                $changes[] = "{$label}: " . $this->number($before->$f, $unit) . ' → ' . $this->number($after->$f, $unit);
+            }
+        }
+        foreach (self::TEXTS as $f => $label) {
+            if ((string) $before->$f !== (string) $after->$f) {
+                $changes[] = "{$label}: " . ($before->$f ?: 'vazio') . ' → ' . ($after->$f ?: 'vazio');
+            }
+        }
+        if (isset($v['protocol']) && $before->selected_protocol !== $protocol) {
+            $changes[] = 'Protocolo: ' . self::PROTOCOLS[$protocol];
+        }
+        if (! $changes && ! $save) {
+            abort($this->fail('no_changes', 'Nada mudaria: a avaliação já está com esses valores.'));
+        }
+
+        return [
+            'measurement_id' => $m->id,
+            'title' => "{$s->name}, avaliação de " . $before->date?->format('d/m/Y'),
+            'changes' => $changes,
+            'warnings' => array_merge($warnings, $save ? [] : ['As fotos e as outras medidas ficam como estão']),
+            'protocol' => $protocol,
+        ];
+    }
+
+    /**
+     * Protocolo usado no % gravado. O formulário do painel não guarda a escolha, só o resultado:
+     * vale o protocolo cujo resultado é igual ao % da avaliação.
+     */
+    private function usedProtocol(BodyMeasurement $m): ?string
+    {
+        if (isset(self::PROTOCOLS[$m->selected_protocol])) {
+            return $m->selected_protocol;
+        }
+        if ($m->body_fat === null) {
+            return null;
+        }
+        $same = array_filter(array_keys(self::PROTOCOLS), fn ($p) => $m->{"{$p}_fat_pct"} !== null && abs((float) $m->{"{$p}_fat_pct"} - (float) $m->body_fat) < 0.006);
+
+        return count($same) === 1 ? reset($same) : null;
+    }
+
+    /** @return array<string, array{0: string, 1: string}> campo => [nome em português, unidade] */
+    private function fieldLabels(): array
+    {
+        $out = ['weight' => ['Peso', 'kg'], 'height' => ['Altura', 'cm'], 'chest' => ['Peito', 'cm'], 'body_fat' => ['% de gordura', '%'], 'muscle_mass' => ['Massa magra', 'kg']];
+        foreach (EvolutionReport::GROUPS as $key => $g) {
+            foreach ($key === 'corpo' ? [] : $g['items'] as [$f, $label, $unit]) {
+                $out[$f] = [$key === 'dobras' && $f !== 'sum_skinfolds' ? 'Dobra ' . mb_strtolower($label) : $label, $unit];
+            }
+        }
+
+        return $out;
+    }
+
+    private function number(mixed $v, string $unit): string
+    {
+        return $v === null ? 'vazio' : rtrim(rtrim(number_format((float) $v, 2, ',', ''), '0'), ',') . ($unit === '%' ? '%' : " {$unit}");
     }
 
     public function destroy(int $measurement)

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Assistant\AgendaController;
 use App\Http\Controllers\Assistant\AiTrainingController;
 use App\Http\Controllers\Assistant\RemindersController;
+use App\Http\Controllers\Assistant\ServicesController;
 use App\Http\Controllers\Assistant\DietsController;
 use App\Http\Controllers\Assistant\DraftsController;
 use App\Http\Controllers\Assistant\EvolutionController;
@@ -46,6 +47,8 @@ Route::prefix('assistant')
         Route::post('students/{student}/measurements', [MeasurementsController::class, 'store'])->whereNumber('student');
         Route::get('measurements/{measurement}', [MeasurementsController::class, 'show'])->whereNumber('measurement');
         Route::post('measurements/{measurement}/photos', [MeasurementsController::class, 'addPhotos'])->whereNumber('measurement');
+        Route::patch('measurements/{measurement}', [MeasurementsController::class, 'edit'])->whereNumber('measurement'); // só os campos citados
+        Route::post('measurements/{measurement}/edit-preview', [MeasurementsController::class, 'previewEdit'])->whereNumber('measurement'); // resumo, não grava
         Route::delete('measurements/{measurement}', [MeasurementsController::class, 'destroy'])->whereNumber('measurement');
 
         // IA: avaliação postural e treino
@@ -79,6 +82,8 @@ Route::prefix('assistant')
         Route::get('diets', [DietsController::class, 'index']);
         Route::get('diets/{diet}', [DietsController::class, 'showDiet'])->whereNumber('diet');
         Route::patch('diets/{diet}', [DietsController::class, 'editDiet'])->whereNumber('diet'); // mudança pontual, sem IA
+        Route::delete('diets/{diet}', [DietsController::class, 'destroyDiet'])->whereNumber('diet');
+        Route::get('diets/{diet}/delete-preview', [DietsController::class, 'previewDelete'])->whereNumber('diet'); // o que se perde
         Route::get('diets/{diet}/pdf', [DietsController::class, 'pdf'])->whereNumber('diet');
         Route::get('diets/{diet}/share-link', [DietsController::class, 'shareLink'])->whereNumber('diet');
 
@@ -113,6 +118,17 @@ Route::prefix('assistant')
         Route::patch('agenda/{event}/done', [AgendaController::class, 'done'])->whereNumber('event');
         Route::delete('agenda/{event}', [AgendaController::class, 'destroy'])->whereNumber('event');
 
+        // Serviços avulsos: catálogo e lançamento para o aluno (as rotas "preview" só montam o resumo)
+        Route::get('services', [ServicesController::class, 'catalog']);
+        Route::post('services', [ServicesController::class, 'create']);
+        Route::post('services/preview', [ServicesController::class, 'previewCreate']);
+        Route::put('services/{service}', [ServicesController::class, 'change'])->whereNumber('service');
+        Route::post('services/{service}/preview', [ServicesController::class, 'previewChange'])->whereNumber('service');
+        Route::post('students/{student}/services', [ServicesController::class, 'launchFor'])->whereNumber('student');
+        Route::post('students/{student}/services/preview', [ServicesController::class, 'previewLaunch'])->whereNumber('student');
+        Route::delete('students/{student}/services/{payment}', [ServicesController::class, 'cancelFor'])->whereNumber('student')->whereNumber('payment');
+        Route::get('students/{student}/services/{payment}/preview', [ServicesController::class, 'previewCancel'])->whereNumber('student')->whereNumber('payment');
+
         // Financeiro
         Route::prefix('financial')->group(function () {
             Route::get('summary', [FinanceController::class, 'summary']);
@@ -127,6 +143,7 @@ Route::prefix('assistant')
             Route::post('payments/standalone', [FinanceController::class, 'addStandalone']);
             Route::patch('payments/{payment}/paid', [FinanceController::class, 'pay'])->whereNumber('payment');
             Route::patch('payments/{payment}/reverse', [FinanceController::class, 'reverse'])->whereNumber('payment');
+            Route::get('payments/{payment}/reverse-preview', [FinanceController::class, 'previewReverse'])->whereNumber('payment'); // resumo, não grava
             Route::get('overdue', [FinanceController::class, 'overdue']);
             Route::get('due-today', [FinanceController::class, 'dueToday']);
             Route::post('generate', [FinanceController::class, 'generate']);
