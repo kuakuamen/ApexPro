@@ -372,4 +372,87 @@ class StudentSalesTest extends TestCase
         $res->assertSee('Nova venda')->assertSee('Vendido em 05/05/2026')->assertSee('Contrato atual')->assertSee('Excluir venda')
             ->assertSee('Estornar recebimento?')->assertSee('Confirmar recebimento')->assertSee('Recebido em');
     }
+
+    /** Venda recusada pela validação: a aba Vendas abre com o aviso, sem gravar nada, e dá para corrigir e lançar. */
+    public function test_refused_sale_shows_the_reason_in_the_sales_tab(): void
+    {
+        Carbon::setTestNow('2026-05-05 10:00');
+        $p = $this->personal();
+        $s = $this->student($p);
+        $plan = $this->plan($p);
+        StudentBilling::assign($p->id, $s->id, $plan, ['start_date' => '2026-05-01', 'paid_now' => true, 'payment_method' => 'pix']);
+        $tab = route('personal.students.show', ['student' => $s, 'aba' => 'vendas']);
+        $launch = fn (array $data) => $this->actingAs($p)->from($tab)->followingRedirects()->post(route('personal.students.sales.store', $s), $data + [
+            'sale_plan_id' => $plan->id, 'sale_price' => '200,00', 'sale_start' => '2026-05-05', 'sale_paid' => '1', 'sale_method' => 'pix', 'sale_reason' => 'Mudança de contrato',
+        ]);
+
+        $launch(['sale_reason' => ''])->assertOk()->assertSee('Este aluno já possui um plano ativo: Consultoria.');
+        $launch(['sale_plan_id' => ''])->assertOk()->assertSee('Escolha o plano vendido.');
+        $this->assertSame(1, Sale::where('student_id', $s->id)->count());
+        $this->assertSame(200.0, $this->received($p));
+
+        $launch([])->assertOk()->assertSee(': Consultoria. O recebimento');
+        $this->assertSame(2, Sale::where('student_id', $s->id)->count());
+    }
+
+    /** Clique duplo: a segunda venda foi preenchida vendo o contrato de antes, então não entra, com ou sem motivo. */
+    public function test_double_click_launches_the_sale_once(): void
+    {
+        Carbon::setTestNow('2026-05-05 10:00');
+        $p = $this->personal();
+        $s = $this->student($p);
+        $sale = ['sale_plan_id' => $this->plan($p)->id, 'sale_start' => '2026-05-05', 'sale_paid' => '1', 'sale_method' => 'pix'];
+        $post = fn (array $d) => $this->actingAs($p)->post(route('personal.students.sales.store', $s), $d + $sale);
+
+        // Sem contrato
+        $post(['sale_current' => ''])->assertSessionHasNoErrors();
+        $post(['sale_current' => ''])->assertSessionHasErrors('sale_reason');
+        $this->assertSame(1, Sale::where('student_id', $s->id)->count());
+        $this->assertSame(200.0, $this->received($p));
+
+        // Trocando de contrato, com motivo
+        $seen = StudentPlan::where('student_id', $s->id)->sole()->id;
+        $post(['sale_current' => $seen, 'sale_reason' => 'Mudança de contrato'])->assertSessionHasNoErrors();
+        $post(['sale_current' => $seen, 'sale_reason' => 'Mudança de contrato'])->assertSessionHasErrors('sale_reason');
+        $this->assertSame(2, Sale::where('student_id', $s->id)->count());
+        $this->assertSame(1, StudentPlan::where('student_id', $s->id)->count());
+        $this->assertSame(400.0, $this->received($p));
+    }
+
+    /** O aviso não barra o serviço avulso nem a renovação, e quem venceu vê a situação certa. */
+    public function test_active_plan_warning_does_not_block_service_renewal_or_return(): void
+    {
+        Carbon::setTestNow('2026-05-05 10:00');
+        $p = $this->personal();
+        $s = $this->student($p);
+        $plan = $this->plan($p);
+        $sp = StudentBilling::assign($p->id, $s->id, $plan, ['start_date' => '2026-05-05', 'paid_now' => true, 'payment_method' => 'pix']);
+        $service = \App\Models\Service::create(['personal_id' => $p->id, 'name' => 'Aula avulsa', 'price' => 40, 'active' => true]);
+
+        $this->actingAs($p)->post(route('personal.students.services.store', $s), ['service_id' => $service->id, 'service_price' => '40,00', 'service_date' => '2026-05-05', 'service_paid' => '1', 'service_method' => 'pix'])->assertSessionHasNoErrors();
+        $this->assertSame(240.0, $this->received($p));
+        $june = Payment::where('student_plan_id', $sp->id)->where('status', 'pending')->sole();
+        $this->patch(route('personal.financial.payments.mark-paid', $june), ['payment_method' => 'pix'])->assertSessionHasNoErrors();
+        $this->assertSame(440.0, $this->received($p));
+        $this->assertSame(1, Sale::where('student_id', $s->id)->count());
+
+        Carbon::setTestNow('2026-10-20 10:00');
+        StudentPlan::applyOverdueRules();
+        $sale = ['sale_current' => $sp->id, 'sale_plan_id' => $plan->id, 'sale_start' => '2026-10-20', 'sale_paid' => '0'];
+        $this->post(route('personal.students.sales.store', $s), $sale);
+        $this->assertStringContainsString('já possui um contrato inativo: Consultoria.', session('errors')->first('sale_reason'));
+        $this->post(route('personal.students.sales.store', $s), $sale + ['sale_reason' => 'Retorno após inatividade'])->assertSessionHasNoErrors();
+        $this->assertSame(2, Sale::where('student_id', $s->id)->count());
+    }
+
+    public function test_refused_service_shows_the_reason_in_the_sales_tab(): void
+    {
+        $p = $this->personal();
+        $s = $this->student($p);
+
+        $this->actingAs($p)->from(route('personal.students.show', ['student' => $s, 'aba' => 'vendas']))->followingRedirects()
+            ->post(route('personal.students.services.store', $s), ['service_price' => '40,00', 'service_date' => '2026-05-05', 'service_paid' => '0'])
+            ->assertOk()->assertSee('Escolha o serviço.');
+        $this->assertSame(0, Payment::where('student_id', $s->id)->count());
+    }
 }

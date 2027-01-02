@@ -75,6 +75,7 @@
 
 <div class="sv" x-data="{
         novo: @js($saleOpenOnLoad),
+        sending: false,
         srv: @js($svcOpenOnLoad),
         sId: @js(old('service_id') ? (int) old('service_id') : null),
         sPrice: @js(old('service_price', '')),
@@ -91,7 +92,7 @@
         method: @js(old('sale_method') ?: 'pix'),
         reason: @js(old('sale_reason', '')),
         pickPlan() { const p = this.plans.find(x => x.id === this.planId); if (p) this.price = p.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 }); },
-    }" @keydown.escape.window="novo = false; srv = false; del = null; act = null">
+    }" @keydown.escape.window="novo = false; srv = false; del = null; act = null" @pageshow.window="sending = false">
 
     <div class="sv-card">
         <div class="sv-top">
@@ -176,7 +177,7 @@
                 <h3>Lançar serviço</h3>
                 <p class="sv-sub">{{ $student->name }}. É um pagamento só e não mexe no plano dele.</p>
                 @if($svcOpenOnLoad)
-                    <div class="sv-err">@foreach($errors->only($svcFields) as $e)<div>{{ $e }}</div>@endforeach</div>
+                    <div class="sv-err">@foreach(collect($svcFields)->flatMap(fn ($f) => $errors->get($f)) as $e)<div>{{ $e }}</div>@endforeach</div>
                 @endif
                 @if($services->isEmpty())
                     <p class="sv-empty" style="padding:0">Você ainda não criou nenhum serviço. <a href="{{ route('personal.financial.services') }}" style="color:#6d28d9;font-weight:700">Criar serviço</a></p>
@@ -214,14 +215,15 @@
     {{-- Nova venda --}}
     <template x-teleport="body">
         <div class="sv-modal" x-show="novo" x-cloak x-transition.opacity @click.self="novo = false">
-            <form class="sv-box" method="POST" action="{{ route('personal.students.sales.store', $student) }}">
+            <form class="sv-box" method="POST" action="{{ route('personal.students.sales.store', $student) }}" @submit="sending ? $event.preventDefault() : sending = true">
                 @csrf
+                <input type="hidden" name="sale_current" value="{{ $currentPlan?->id }}">
                 <input type="hidden" name="sale_paid" :value="paid">
                 <input type="hidden" name="sale_method" :value="paid === '1' ? method : ''">
                 <h3>Nova venda</h3>
                 <p class="sv-sub">{{ $student->name }}</p>
                 @if($saleOpenOnLoad)
-                    <div class="sv-err">@foreach($errors->only($saleFields) as $e)<div>{{ $e }}</div>@endforeach</div>
+                    <div class="sv-err">@foreach(collect($saleFields)->flatMap(fn ($f) => $errors->get($f)) as $e)<div>{{ $e }}</div>@endforeach</div>
                 @endif
     
                 @if($currentPlan)

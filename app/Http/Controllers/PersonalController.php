@@ -598,23 +598,31 @@ class PersonalController extends Controller
         if (str_contains($price, ',')) {
             $request->merge(['sale_price' => str_replace(['.', ','], ['', '.'], $price)]);
         }
-        $current = \App\Support\StudentBilling::current(Auth::id(), $student->id);
         $data = $request->validate([
             'sale_plan_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('financial_plans', 'id')->where('personal_id', Auth::id())],
             'sale_price'   => 'nullable|numeric|min:0',
             'sale_start'   => 'required|date',
             'sale_paid'    => 'required|in:0,1',
             'sale_method'  => 'nullable|required_if:sale_paid,1|in:pix,cartao,dinheiro,outro',
-            'sale_reason'  => [$current ? 'required' : 'nullable', 'string', 'max:160'],
+            'sale_reason'  => 'nullable|string|max:160',
+            'sale_current' => 'nullable|integer',
         ], [
             'sale_plan_id.required' => 'Escolha o plano vendido.',
             'sale_paid.required' => 'Escolha se você já recebeu a 1ª mensalidade.',
             'sale_method.required_if' => 'Escolha a forma de pagamento.',
-            'sale_reason.required' => 'Diga por que o contrato atual será cancelado.',
         ]);
         $plan = \App\Models\FinancialPlan::where('personal_id', Auth::id())->findOrFail($data['sale_plan_id']);
 
-        DB::transaction(function () use ($student, $current, $data, $plan) {
+        DB::transaction(function () use ($request, $student, $data, $plan) {
+            // Uma venda por vez para o mesmo aluno: no clique duplo, a segunda já enxerga o contrato criado pela primeira
+            User::whereKey($student->id)->lockForUpdate()->first();
+            $current = \App\Support\StudentBilling::current(Auth::id(), $student->id);
+            // sale_current: o contrato que a tela mostrava quando a venda foi preenchida
+            $changed = $request->has('sale_current') && (int) ($data['sale_current'] ?? 0) !== (int) $current?->id;
+            if ($current && ($changed || blank($data['sale_reason'] ?? null))) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['sale_reason' => $this->hasContractMessage($student, $current)]);
+            }
+
             $log = fn (string $action, ?string $fromPlan, $fromPrice, ?string $toPlan, $toPrice, ?string $reason) => \App\Models\StudentPlanChange::create([
                 'personal_id' => Auth::id(), 'student_id' => $student->id, 'action' => $action,
                 'from_plan' => $fromPlan, 'from_price' => $fromPrice, 'to_plan' => $toPlan, 'to_price' => $toPrice, 'reason' => $reason,
@@ -638,6 +646,17 @@ class PersonalController extends Controller
 
         return redirect()->route('personal.students.show', ['student' => $student, 'aba' => 'vendas'])
             ->with('success', 'Venda lançada: ' . $plan->name . '.' . ($data['sale_paid'] === '1' ? ' O recebimento já está no Financeiro.' : ' A 1ª mensalidade ficou em aberto no Financeiro.'));
+    }
+
+    private function hasContractMessage(User $student, \App\Models\StudentPlan $current): string
+    {
+        $status = \App\Support\StudentStatus::resolve($student, collect([$current]));
+        $name = $current->financialPlan?->name ?? 'contrato atual';
+
+        return ($status['status'] === \App\Support\StudentStatus::ACTIVE
+                ? 'Este aluno já possui um plano ativo: ' . $name . '.'
+                : 'Este aluno já possui um contrato ' . mb_strtolower($status['label']) . ': ' . $name . '.')
+            . ' Nada foi lançado agora. Para renovar, receba a mensalidade na aba Financeiro. Para trocar por um contrato novo, diga o motivo abaixo e lance de novo.';
     }
 
     /** Excluir venda (lançada errado). O que já foi recebido continua no caixa; só o estorno tira. */
