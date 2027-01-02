@@ -255,9 +255,7 @@
     }
 
     form.addEventListener('submit', (e) => { e.preventDefault(); send(); });
-    input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
-    });
+    // Enter só pula linha; a mensagem sai apenas pelo botão da setinha.
     function autosize() { input.style.height = 'auto'; input.style.height = Math.max(88, Math.min(input.scrollHeight, 220)) + 'px'; }
     input.addEventListener('input', autosize);
 
