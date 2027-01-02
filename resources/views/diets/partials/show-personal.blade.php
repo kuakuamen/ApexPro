@@ -177,10 +177,26 @@
             }
             $anamRows = [
                 'Objetivo' => $dietAnamnesis['main_goal'] ?? '',
+                'Idade' => ($dietAnamnesis['age'] ?? '') !== '' ? $dietAnamnesis['age'] . ' anos' : '',
+                'Sexo' => $dietAnamnesis['sex'] ?? '',
                 'Meta de kcal/dia' => ($dietAnamnesis['kcal_day'] ?? '') !== '' ? $dietAnamnesis['kcal_day'] . ' kcal' : '',
                 'Peso atual' => ($dietAnamnesis['weight_kg'] ?? '') !== '' ? str_replace('.', ',', $dietAnamnesis['weight_kg']) . ' kg' : '',
                 'Altura' => ($dietAnamnesis['height_cm'] ?? '') !== '' ? str_replace('.', ',', $dietAnamnesis['height_cm']) . ' cm' : '',
                 'Peso desejado' => ($dietAnamnesis['target_weight_kg'] ?? '') !== '' ? str_replace('.', ',', $dietAnamnesis['target_weight_kg']) . ' kg' : '',
+                'Medidas' => $dietAnamnesis['body_measures'] ?? '',
+                'Treina hoje' => $dietAnamnesis['trains_now'] ?? '',
+                'Nível de treino' => $dietAnamnesis['training_level'] ?? '',
+                'Dias de treino por semana' => $dietAnamnesis['training_days_per_week'] ?? '',
+                'Duração do treino' => $dietAnamnesis['training_duration'] ?? '',
+                'Modalidades' => $anamJoin('training_types', 'training_types_other'),
+                'Onde treina' => $dietAnamnesis['training_place'] ?? '',
+                'Lesões ou dores' => $dietAnamnesis['injuries'] ?? '',
+                'Grávida ou amamentando' => $dietAnamnesis['pregnancy'] ?? '',
+                'Rotina fora do treino' => $dietAnamnesis['daily_activity'] ?? '',
+                'Acorda às' => $dietAnamnesis['wake_time'] ?? '',
+                'Dorme às' => $dietAnamnesis['sleep_time'] ?? '',
+                'O que come em um dia normal' => $dietAnamnesis['usual_day_meals'] ?? '',
+                'Suplementos' => $dietAnamnesis['supplements'] ?? '',
                 'Doenças diagnosticadas' => $anamJoin('diagnosed_conditions', 'diagnosed_conditions_other'),
                 'Medicação contínua' => $dietAnamnesis['continuous_medication'] ?? '',
                 'Restrições alimentares' => $anamJoin('food_restrictions', 'food_restrictions_other'),
@@ -199,6 +215,7 @@
                 'Histórico com dieta' => $dietAnamnesis['diet_history'] ?? '',
                 'Horário com mais fome' => $dietAnamnesis['most_hungry_time'] ?? '',
                 'Horário com menos fome' => $dietAnamnesis['least_hungry_time'] ?? '',
+                'Observações do aluno' => $dietAnamnesis['extra_notes'] ?? '',
             ];
             $anamRows = array_filter($anamRows, fn ($v) => trim((string) $v) !== '');
         @endphp

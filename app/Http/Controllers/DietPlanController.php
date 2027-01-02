@@ -21,6 +21,8 @@ use Illuminate\Support\Str;
 
 class DietPlanController extends Controller
 {
+    protected const NEVER_TRAINED = 'Nunca treinei';
+
     private function canViewDiet(User $user, DietPlan $diet): bool
     {
         if ((int) $user->id === (int) $diet->student_id) {
@@ -107,6 +109,24 @@ class DietPlanController extends Controller
             'most_hungry_time' => '',
             'least_hungry_time' => '',
             'kcal_day' => '',
+            'sex' => '',
+            'age' => '',
+            'body_measures' => '',
+            'pregnancy' => '',
+            'injuries' => '',
+            'supplements' => '',
+            'daily_activity' => '',
+            'wake_time' => '',
+            'sleep_time' => '',
+            'usual_day_meals' => '',
+            'trains_now' => '',
+            'training_level' => '',
+            'training_days_per_week' => '',
+            'training_duration' => '',
+            'training_types' => [],
+            'training_types_other' => '',
+            'training_place' => '',
+            'extra_notes' => '',
         ];
     }
 
@@ -131,6 +151,14 @@ class DietPlanController extends Controller
             'postWorkoutOptions' => ['Sim, sempre', 'As vezes', 'Nao costumo'],
             'emotionalEatingOptions' => ['Nunca', 'Raramente', 'As vezes', 'Frequentemente'],
             'dietHistoryOptions' => ['Nunca tentei', 'Tentei e mantive', 'Tentei mas nao consegui manter'],
+            'sexOptions' => ['Feminino', 'Masculino'],
+            'pregnancyOptions' => ['Não', 'Grávida', 'Amamentando'],
+            'dailyActivityOptions' => ['Sentado(a) a maior parte do dia', 'Em pé ou andando bastante', 'Trabalho pesado, com esforço físico'],
+            'trainsNowOptions' => ['Sim, treino atualmente', 'Já treinei, mas estou parado(a)', self::NEVER_TRAINED],
+            'trainingLevelOptions' => ['Iniciante', 'Intermediário', 'Avançado'],
+            'trainingDurationOptions' => ['Até 30 min', 'De 30 a 60 min', 'Mais de 60 min'],
+            'trainingTypeOptions' => ['Musculação', 'Corrida', 'Caminhada', 'Crossfit', 'Luta', 'Bike', 'Natação', 'Dança', 'Outra'],
+            'trainingPlaceOptions' => ['Academia', 'Em casa', 'Ao ar livre', 'Estúdio ou box'],
         ];
     }
 
@@ -168,7 +196,116 @@ class DietPlanController extends Controller
             'anamnesis.most_hungry_time' => 'nullable|date_format:H:i',
             'anamnesis.least_hungry_time' => 'nullable|date_format:H:i',
             'anamnesis.kcal_day' => 'nullable|numeric|min:600|max:10000',
+            'anamnesis.sex' => 'nullable|string|max:50',
+            'anamnesis.age' => 'nullable|integer|min:5|max:110',
+            'anamnesis.body_measures' => 'nullable|string|max:1000',
+            'anamnesis.pregnancy' => 'nullable|string|max:50',
+            'anamnesis.injuries' => 'nullable|string|max:1000',
+            'anamnesis.supplements' => 'nullable|string|max:1000',
+            'anamnesis.daily_activity' => 'nullable|string|max:255',
+            'anamnesis.wake_time' => 'nullable|date_format:H:i',
+            'anamnesis.sleep_time' => 'nullable|date_format:H:i',
+            'anamnesis.usual_day_meals' => 'nullable|string|max:2000',
+            'anamnesis.trains_now' => 'nullable|string|max:255',
+            'anamnesis.training_level' => 'nullable|string|max:100',
+            'anamnesis.training_days_per_week' => 'nullable|integer|min:0|max:7',
+            'anamnesis.training_duration' => 'nullable|string|max:100',
+            'anamnesis.training_types' => 'nullable|array',
+            'anamnesis.training_types.*' => 'string|max:100',
+            'anamnesis.training_types_other' => 'nullable|string|max:255',
+            'anamnesis.training_place' => 'nullable|string|max:100',
+            'anamnesis.extra_notes' => 'nullable|string|max:2000',
         ];
+    }
+
+    /** No link do aluno, o básico para montar o protocolo é obrigatório. */
+    private function anamnesisLinkRules(): array
+    {
+        $rules = $this->anamnesisRules();
+        foreach (['main_goal', 'weight_kg', 'height_cm', 'trains_now'] as $field) {
+            $rules["anamnesis.$field"] = str_replace('nullable|', 'required|', $rules["anamnesis.$field"]);
+        }
+
+        return $rules;
+    }
+
+    /** Ajusta o que o aluno digita no celular: "72,5 kg" -> 72.5, altura 1,72 -> 172, texto em "Outra" sem marcar a opção. */
+    private function prepareAnamnesisLinkInput(mixed $input): array
+    {
+        $input = is_array($input) ? $input : [];
+
+        foreach (['weight_kg', 'height_cm', 'target_weight_kg', 'water_liters_per_day'] as $field) {
+            $value = $input[$field] ?? null;
+            if (is_string($value) && preg_match('/^\s*(\d+(?:[.,]\d+)?)\s*(?:kg|cm|m|l|litros?)?\s*$/iu', $value, $m)) {
+                // Uma casa decimal, como os campos da tela do profissional (a altura em metros precisa das duas).
+                $number = (float) str_replace(',', '.', $m[1]);
+                $input[$field] = (string) ($field === 'height_cm' ? $number : round($number, 1));
+            }
+        }
+        if (is_numeric($input['height_cm'] ?? null)) {
+            $input['height_cm'] = $this->normalizeHeightToCm($input['height_cm']);
+        }
+
+        foreach (['diagnosed_conditions', 'food_restrictions', 'food_allergies', 'training_types'] as $field) {
+            $other = $input[$field . '_other'] ?? null;
+            if (is_string($other) && trim($other) !== '') {
+                $input[$field] = array_values(array_unique(array_merge((array) ($input[$field] ?? []), ['Outra']), SORT_REGULAR));
+            }
+        }
+
+        if (($input['trains_now'] ?? null) === self::NEVER_TRAINED) {
+            foreach (['training_days_per_week', 'training_duration', 'training_types', 'training_types_other', 'pre_workout_meal', 'post_workout_meal'] as $field) {
+                unset($input[$field]);
+            }
+            $input['training_level'] = 'Iniciante';
+        }
+        if (($input['sex'] ?? null) === 'Masculino') {
+            unset($input['pregnancy']);
+        }
+
+        return $input;
+    }
+
+    private function anamnesisLinkMessages(): array
+    {
+        return [
+            'required' => 'Preencha: :attribute.',
+            'numeric' => 'Use só números em: :attribute.',
+            'integer' => 'Use um número inteiro em: :attribute.',
+            'min' => 'Confira o valor de: :attribute.',
+            'max' => 'Confira o valor de: :attribute (passou do limite).',
+            'date_format' => 'Confira o horário em: :attribute.',
+        ];
+    }
+
+    private function anamnesisLinkAttributes(): array
+    {
+        $names = [
+            'main_goal' => 'objetivo principal',
+            'weight_kg' => 'peso atual',
+            'height_cm' => 'altura',
+            'target_weight_kg' => 'peso desejado',
+            'age' => 'idade',
+            'body_measures' => 'medidas',
+            'trains_now' => 'você treina hoje?',
+            'training_days_per_week' => 'dias de treino por semana',
+            'meals_per_day' => 'refeições por dia',
+            'water_liters_per_day' => 'água por dia',
+            'kcal_day' => 'kcal por dia',
+            'wake_time' => 'horário em que acorda',
+            'sleep_time' => 'horário em que dorme',
+            'most_hungry_time' => 'horário com mais fome',
+            'least_hungry_time' => 'horário com menos fome',
+            'continuous_medication' => 'medicamento contínuo',
+            'injuries' => 'lesão ou dor',
+            'supplements' => 'suplementos',
+            'usual_day_meals' => 'o que come em um dia normal',
+            'disliked_foods' => 'alimentos que não consegue comer',
+            'favorite_foods' => 'alimentos favoritos',
+            'extra_notes' => 'observações',
+        ];
+
+        return array_combine(array_map(fn ($key) => "anamnesis.$key", array_keys($names)), $names);
     }
 
     protected function normalizeNumericValue(mixed $value, int $decimals = 2): string
@@ -229,6 +366,21 @@ class DietPlanController extends Controller
             'diet_history',
             'most_hungry_time',
             'least_hungry_time',
+            'sex',
+            'body_measures',
+            'pregnancy',
+            'injuries',
+            'supplements',
+            'daily_activity',
+            'wake_time',
+            'sleep_time',
+            'usual_day_meals',
+            'trains_now',
+            'training_level',
+            'training_duration',
+            'training_types_other',
+            'training_place',
+            'extra_notes',
         ];
 
         foreach ($stringFields as $field) {
@@ -241,11 +393,14 @@ class DietPlanController extends Controller
         $normalized['water_liters_per_day'] = $this->normalizeNumericValue($anamnesis['water_liters_per_day'] ?? null, 2);
         $normalized['kcal_day'] = $this->normalizeNumericValue($anamnesis['kcal_day'] ?? null, 0);
         $normalized['meals_per_day'] = $this->normalizeNumericValue($anamnesis['meals_per_day'] ?? null, 0);
+        $normalized['age'] = $this->normalizeNumericValue($anamnesis['age'] ?? null, 0);
+        $normalized['training_days_per_week'] = $this->normalizeNumericValue($anamnesis['training_days_per_week'] ?? null, 0);
 
         $arrayFields = [
             'diagnosed_conditions' => 'diagnosed_conditions_other',
             'food_restrictions' => 'food_restrictions_other',
             'food_allergies' => 'food_allergies_other',
+            'training_types' => 'training_types_other',
         ];
 
         foreach ($arrayFields as $field => $otherField) {
@@ -346,6 +501,20 @@ class DietPlanController extends Controller
             if ($userMedication !== '') {
                 $seed['continuous_medication'] = $userMedication;
             }
+        }
+
+        // Idade e sexo do cadastro valem mais que a resposta antiga (a idade muda).
+        $age = $student->birth_date?->age;
+        if ($age >= 5 && $age <= 110) {
+            $seed['age'] = (string) $age;
+        }
+        $sex = match (Str::lower(Str::substr(trim((string) $student->gender), 0, 1))) {
+            'f' => 'Feminino',
+            'm' => 'Masculino',
+            default => '',
+        };
+        if ($sex !== '') {
+            $seed['sex'] = $sex;
         }
 
         return $this->normalizeAnamnesis($seed);
@@ -472,8 +641,11 @@ class DietPlanController extends Controller
             ])->all();
         }
 
+        $anamnesisOptions = $this->anamnesisOptions();
+
         return compact(
             'students',
+            'anamnesisOptions',
             'canUseDietAi',
             'studentContactMap',
             'anamnesisShareLinkMap',
@@ -821,7 +993,8 @@ class DietPlanController extends Controller
             abort(403, 'Aluno nao vinculado a este profissional.');
         }
 
-        $validated = $request->validate($this->anamnesisRules());
+        $request->merge(['anamnesis' => $this->prepareAnamnesisLinkInput($request->input('anamnesis'))]);
+        $validated = $request->validate($this->anamnesisLinkRules(), $this->anamnesisLinkMessages(), $this->anamnesisLinkAttributes());
         $anamnesis = $this->normalizeAnamnesis($validated['anamnesis'] ?? []);
 
         NutritionAnamnesisSubmission::updateOrCreate(

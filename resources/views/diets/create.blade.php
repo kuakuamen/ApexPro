@@ -291,6 +291,26 @@
                         </div>
                     </div>
 
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div>
+                            <label class="apx-label">Idade</label>
+                            <input type="number" min="5" max="110" name="anamnesis[age]" x-model="anamnesis.age" class="apx-input" placeholder="Ex: 32">
+                        </div>
+                        <div>
+                            <label class="apx-label">Sexo</label>
+                            <select name="anamnesis[sex]" x-model="anamnesis.sex" class="apx-input">
+                                <option value="">Selecione...</option>
+                                @foreach($anamnesisOptions['sexOptions'] as $option)
+                                    <option value="{{ $option }}">{{ $option }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="apx-label">Medidas informadas pelo aluno</label>
+                            <textarea name="anamnesis[body_measures]" x-model="anamnesis.body_measures" rows="2" class="apx-input" placeholder="Ex: cintura 84 cm, quadril 98 cm, braço 35 cm"></textarea>
+                        </div>
+                    </div>
+
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <div class="space-y-3">
                             <label class="apx-label">Doenca diagnosticada</label>
@@ -308,6 +328,26 @@
                         <div>
                             <label class="apx-label">Medicamento continuo</label>
                             <textarea name="anamnesis[continuous_medication]" x-model="anamnesis.continuous_medication" rows="4" class="apx-input" placeholder="Se sim, qual?"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="apx-label">Lesão ou dor</label>
+                            <textarea name="anamnesis[injuries]" x-model="anamnesis.injuries" rows="3" class="apx-input" placeholder="Ex: dor no joelho direito"></textarea>
+                        </div>
+                        <div>
+                            <label class="apx-label">Suplementos que usa</label>
+                            <textarea name="anamnesis[supplements]" x-model="anamnesis.supplements" rows="3" class="apx-input" placeholder="Ex: whey, creatina"></textarea>
+                        </div>
+                        <div>
+                            <label class="apx-label">Grávida ou amamentando?</label>
+                            <select name="anamnesis[pregnancy]" x-model="anamnesis.pregnancy" class="apx-input">
+                                <option value="">Selecione...</option>
+                                @foreach($anamnesisOptions['pregnancyOptions'] as $option)
+                                    <option value="{{ $option }}">{{ $option }}</option>
+                                @endforeach
+                            </select>
                         </div>
                     </div>
 
@@ -394,6 +434,74 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
+                            <label class="apx-label">Treina hoje?</label>
+                            <select name="anamnesis[trains_now]" x-model="anamnesis.trains_now" class="apx-input">
+                                <option value="">Selecione...</option>
+                                @foreach($anamnesisOptions['trainsNowOptions'] as $option)
+                                    <option value="{{ $option }}">{{ $option }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="apx-label">Nível de treino</label>
+                            <select name="anamnesis[training_level]" x-model="anamnesis.training_level" class="apx-input">
+                                <option value="">Selecione...</option>
+                                @foreach($anamnesisOptions['trainingLevelOptions'] as $option)
+                                    <option value="{{ $option }}">{{ $option }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="apx-label">Dias de treino por semana</label>
+                            <input type="number" min="0" max="7" name="anamnesis[training_days_per_week]" x-model="anamnesis.training_days_per_week" class="apx-input" placeholder="Ex: 4">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="apx-label">Duração do treino</label>
+                            <select name="anamnesis[training_duration]" x-model="anamnesis.training_duration" class="apx-input">
+                                <option value="">Selecione...</option>
+                                @foreach($anamnesisOptions['trainingDurationOptions'] as $option)
+                                    <option value="{{ $option }}">{{ $option }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="apx-label">Onde treina</label>
+                            <select name="anamnesis[training_place]" x-model="anamnesis.training_place" class="apx-input">
+                                <option value="">Selecione...</option>
+                                @foreach($anamnesisOptions['trainingPlaceOptions'] as $option)
+                                    <option value="{{ $option }}">{{ $option }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="apx-label">Rotina fora do treino</label>
+                            <select name="anamnesis[daily_activity]" x-model="anamnesis.daily_activity" class="apx-input">
+                                <option value="">Selecione...</option>
+                                @foreach($anamnesisOptions['dailyActivityOptions'] as $option)
+                                    <option value="{{ $option }}">{{ $option }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="apx-label">Modalidades</label>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                            @foreach($anamnesisOptions['trainingTypeOptions'] as $option)
+                                <label class="df-check">
+                                    <input type="checkbox" class="df-checkbox" name="anamnesis[training_types][]" value="{{ $option }}" x-model="anamnesis.training_types">
+                                    <span>{{ $option }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                        <input type="text" name="anamnesis[training_types_other]" x-model="anamnesis.training_types_other" x-show="anamnesis.training_types.includes('Outra')" x-cloak class="apx-input" style="margin-top:10px;" placeholder="Qual outra modalidade?">
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
                             <label class="apx-label">Periodo de treino</label>
                             <select name="anamnesis[training_period]" x-model="anamnesis.training_period" class="apx-input">
                                 <option value="">Selecione...</option>
@@ -451,6 +559,28 @@
                         <div>
                             <label class="apx-label">Horario com menos fome</label>
                             <input type="time" name="anamnesis[least_hungry_time]" x-model="anamnesis.least_hungry_time" class="apx-input">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="apx-label">Acorda às</label>
+                            <input type="time" name="anamnesis[wake_time]" x-model="anamnesis.wake_time" class="apx-input">
+                        </div>
+                        <div>
+                            <label class="apx-label">Dorme às</label>
+                            <input type="time" name="anamnesis[sleep_time]" x-model="anamnesis.sleep_time" class="apx-input">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="apx-label">O que come em um dia normal</label>
+                            <textarea name="anamnesis[usual_day_meals]" x-model="anamnesis.usual_day_meals" rows="3" class="apx-input" placeholder="Ex: café com pão, almoço no trabalho..."></textarea>
+                        </div>
+                        <div>
+                            <label class="apx-label">Observações do aluno</label>
+                            <textarea name="anamnesis[extra_notes]" x-model="anamnesis.extra_notes" rows="3" class="apx-input" placeholder="Algo mais que ajude a montar o protocolo"></textarea>
                         </div>
                     </div>
 
@@ -711,7 +841,9 @@ function dietForm(initialMeals, initialState, generateAiUrl, csrfToken, canUseDi
             : [thisDefaultMeal(nowBase)],
 
         init() {
-            this.applyGoal(this.goal);
+            // Tela aberta já com o aluno: aproveita o objetivo e as kcal da anamnese, como ao escolher o aluno na lista.
+            this.initialKcal = this.initialKcal || this.anamnesis.kcal_day;
+            this.applyGoal(this.goal || this.anamnesis.main_goal);
             this.syncAnamnesisGoalAndKcal();
             this.$watch('studentId', (value) => this.applyStudentAnamnesisSeed(value));
         },
@@ -1302,6 +1434,24 @@ function thisNormalizeAnamnesis(data) {
         most_hungry_time: toStringValue(data.most_hungry_time || ''),
         least_hungry_time: toStringValue(data.least_hungry_time || ''),
         kcal_day: toStringValue(data.kcal_day || ''),
+        sex: toStringValue(data.sex || ''),
+        age: toStringValue(data.age || ''),
+        body_measures: toStringValue(data.body_measures || ''),
+        pregnancy: toStringValue(data.pregnancy || ''),
+        injuries: toStringValue(data.injuries || ''),
+        supplements: toStringValue(data.supplements || ''),
+        daily_activity: toStringValue(data.daily_activity || ''),
+        wake_time: toStringValue(data.wake_time || ''),
+        sleep_time: toStringValue(data.sleep_time || ''),
+        usual_day_meals: toStringValue(data.usual_day_meals || ''),
+        trains_now: toStringValue(data.trains_now || ''),
+        training_level: toStringValue(data.training_level || ''),
+        training_days_per_week: toStringValue(data.training_days_per_week || ''),
+        training_duration: toStringValue(data.training_duration || ''),
+        training_types_other: toStringValue(data.training_types_other || ''),
+        training_place: toStringValue(data.training_place || ''),
+        extra_notes: toStringValue(data.extra_notes || ''),
+        training_types: toArray(data.training_types),
     };
 }
 // Número de um campo: "1.200" -> 1200, "12,5" -> 12.5, vazio -> null

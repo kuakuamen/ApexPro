@@ -83,6 +83,13 @@ class DietAiService
         $height = $studentData['height'] ?? null;
         $bodyFat = $studentData['body_fat'] ?? null;
         $anamnesis = is_array($studentData['anamnesis'] ?? null) ? $studentData['anamnesis'] : [];
+        // Aluno sem avaliação (ex.: atendido à distância): usa o que ele respondeu na anamnese.
+        $age = $age ?: ($anamnesis['age'] ?? null);
+        $weight = $weight ?: ($anamnesis['weight_kg'] ?? null);
+        $height = $height ?: ($anamnesis['height_cm'] ?? null);
+        if ($gender === '' || $gender === 'Nao informado') {
+            $gender = trim((string) ($anamnesis['sex'] ?? '')) ?: 'Nao informado';
+        }
         $personalNotes = trim((string) ($studentData['personal_notes'] ?? ''));
         $weekdaysText = trim((string) ($studentData['weekdays_text'] ?? ''));
 
@@ -106,7 +113,7 @@ class DietAiService
                   "So nao siga se contrariar uma alergia, restricao ou condicao de saude da anamnese; nesse caso escolha o mais seguro e explique na observation do alimento.\n\n"
                 : '') .
             "REGRAS:\n" .
-            "0. Considere obrigatoriamente o objetivo, restricoes, alergias, rotina de treino e comportamento alimentar.\n" .
+            "0. Considere obrigatoriamente o objetivo, restricoes, alergias, rotina de treino e comportamento alimentar. Ajuste as calorias ao nivel de treino, dias de treino e rotina fora do treino, e os horarios das refeicoes a hora de acordar e dormir, quando informados. Se for gestante ou estiver amamentando, nao proponha deficit calorico.\n" .
             "1. Retorne somente JSON valido, sem markdown.\n" .
             "2. Monte de 4 a 6 refeicoes, a nao ser que o personal tenha pedido outro numero.\n" .
             "3. Em cada refeicao, inclua ao menos 2 alimentos.\n" .
@@ -364,6 +371,22 @@ class DietAiService
             $line('Horario com mais fome', $anamnesis['most_hungry_time'] ?? ''),
             $line('Horario com menos fome', $anamnesis['least_hungry_time'] ?? ''),
             $line('Kcal dia alvo', $anamnesis['kcal_day'] ?? ''),
+            $line('Medidas informadas pelo aluno', $anamnesis['body_measures'] ?? ''),
+            $line('Gestante ou amamentando', $anamnesis['pregnancy'] ?? ''),
+            $line('Lesoes ou dores', $anamnesis['injuries'] ?? ''),
+            $line('Suplementos que usa', $anamnesis['supplements'] ?? ''),
+            $line('Rotina fora do treino', $anamnesis['daily_activity'] ?? ''),
+            $line('Acorda as', $anamnesis['wake_time'] ?? ''),
+            $line('Dorme as', $anamnesis['sleep_time'] ?? ''),
+            $line('O que come em um dia normal', $anamnesis['usual_day_meals'] ?? ''),
+            $line('Treina hoje', $anamnesis['trains_now'] ?? ''),
+            $line('Nivel de treino', $anamnesis['training_level'] ?? ''),
+            $line('Dias de treino por semana', $anamnesis['training_days_per_week'] ?? ''),
+            $line('Duracao do treino', $anamnesis['training_duration'] ?? ''),
+            $line('Modalidades', $anamnesis['training_types'] ?? []),
+            $line('Outra modalidade', $anamnesis['training_types_other'] ?? ''),
+            $line('Onde treina', $anamnesis['training_place'] ?? ''),
+            $line('Observacoes do aluno', $anamnesis['extra_notes'] ?? ''),
         ]);
     }
 
