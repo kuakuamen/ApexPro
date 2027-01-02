@@ -43,7 +43,7 @@
     .ws-nav a:hover { border-color: #c4b5fd; color: #6d28d9; }
     .ws-nav i { width: 22px; height: 22px; border-radius: 99px; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 11px; font-weight: 800; color: #fff; background: var(--dc); }
     .ws-layout { display: grid; gap: 20px; grid-template-columns: 1fr; }
-    @media (min-width: 1100px) { .ws-layout { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; } .ws-side { position: sticky; top: 20px; } }
+    @media (min-width: 1100px) { .ws-layout { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; } .ws-side { position: sticky; top: var(--ws-top, 20px); } }
     .ws-daylist { display: flex; flex-direction: column; gap: 16px; }
     .ws-day { background: #fff; border: 1px solid #ececf3; border-radius: 16px; overflow: hidden; box-shadow: 0 6px 20px rgba(17, 17, 34, .04); scroll-margin-top: 20px; }
     .ws-day-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid #f0f0f5; }
@@ -248,7 +248,8 @@
             @endforelse
         </div>
 
-        <aside class="ws-side" style="display:flex;flex-direction:column;gap:16px;">
+        {{-- Coluna mais alta que a tela: gruda pelo fim, para dar para ler tudo sem rolar o treino inteiro --}}
+        <aside class="ws-side" style="display:flex;flex-direction:column;gap:16px;" x-init="const fit = () => $el.style.setProperty('--ws-top', Math.min(20, ($el.closest('main')?.clientHeight ?? innerHeight) - $el.offsetHeight - 20) + 'px'); new ResizeObserver(fit).observe($el); addEventListener('resize', fit)">
             <div class="ws-side-card">
                 <p class="ws-side-title">Como {{ $firstName }} está seguindo</p>
                 <p class="ws-big {{ $lastDays === null || $lastDays > 7 ? 'warn' : 'ok' }}">{{ $lastAgo ? ucfirst($lastAgo) : 'Ainda não treinou' }}</p>
@@ -264,6 +265,7 @@
                 </div>
                 <p class="ws-hint">Conta quando o aluno marca exercício como feito no app.</p>
             </div>
+            @include('workouts.partials.muscle-volume', ['days' => $days])
         </aside>
     </div>
     </div>
