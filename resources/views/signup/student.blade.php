@@ -50,7 +50,20 @@
                                 <span class="font-bold">{{ $p->name }}</span>
                                 <span class="font-extrabold apx-price">{{ $money($p->price) }} <span class="text-xs font-semibold text-slate-500">{{ $per($p) }}</span></span>
                             </span>
-                            @if($p->description)<span class="block text-sm text-slate-600 mt-1">{{ $p->description }}</span>@endif
+                            @if(trim((string) $p->description) !== '')
+                                {{-- Uma linha da descrição por linha na tela, como o personal digitou --}}
+                                <span class="block text-sm text-slate-600 mt-1.5 space-y-1">
+                                    @foreach(preg_split('/\r\n|\r|\n/', trim($p->description)) as $line)
+                                        @if(trim($line) === '')
+                                            <span class="block h-1"></span>
+                                        @elseif(preg_match('/^\s*(✅|✔️|✔|❌|•|[-*](?=\s))\s*(\S.*)$/u', $line, $item))
+                                            <span class="flex items-start gap-2"><span class="flex-none">{{ $item[1] }}</span><span class="min-w-0 break-words">{{ $item[2] }}</span></span>
+                                        @else
+                                            <span class="block break-words {{ str_ends_with(trim($line), ':') ? 'font-semibold text-slate-700' : '' }}">{{ trim($line) }}</span>
+                                        @endif
+                                    @endforeach
+                                </span>
+                            @endif
                         </span>
                     </label>
                 @endforeach

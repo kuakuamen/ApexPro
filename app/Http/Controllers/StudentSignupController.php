@@ -13,6 +13,7 @@ use App\Services\ApexPay\AsaasGateway;
 use App\Services\ApexPay\GatewayException;
 use App\Services\ApexPay\PaymentGateway;
 use App\Support\CardSubscriptions;
+use App\Support\SignupWhatsapp;
 use App\Support\StudentBilling;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -165,7 +166,7 @@ class StudentSignupController extends Controller
             'address_number.required_if' => 'Para pagar no cartão, preencha o endereço (número).',
         ]);
 
-        $plan = $data['plan_id'] ? $plans->firstWhere('id', (int) $data['plan_id']) : null;
+        $plan = ! empty($data['plan_id']) ? $plans->firstWhere('id', (int) $data['plan_id']) : null;
         $method = $plan ? $data['pay_method'] : null;
         // Cartão automático só para planos mensais/trimestrais/... com valor acima do mínimo
         if ($method === 'card' && ! $this->cardFits($plan)) {
@@ -202,6 +203,7 @@ class StudentSignupController extends Controller
                 'student_id' => $student->id,
                 'professional_id' => $personal->id,
                 'type' => 'personal',
+                'signup_alert_at' => now(), // aviso no sininho do personal
             ]);
 
             $sp = null;
@@ -224,6 +226,7 @@ class StudentSignupController extends Controller
 
         Auth::login($student);
         $request->session()->regenerate();
+        SignupWhatsapp::remember($method);
 
         if ($sp && in_array($method, ['card', 'pix'], true)) {
             try {
@@ -250,11 +253,15 @@ class StudentSignupController extends Controller
         $sp = StudentPlan::with('financialPlan', 'personal')->where('student_id', $student->id)->latest('id')->first();
         $personal = $sp?->personal ?? ProfessionalStudent::where('student_id', $student->id)->latest('id')->first()?->professional;
 
+        // Cartão e Pix só caem nesta tela quando o pagamento não abriu (vale também ao recarregar a página)
+        $payFailed = session('signup_pay_error') || in_array(SignupWhatsapp::method(), ['card', 'pix'], true);
+
         return view('signup.student-done', [
             'student' => $student,
             'personal' => $personal,
             'sp' => $sp,
             'payError' => session('signup_pay_error'),
+            'whatsapp' => SignupWhatsapp::link($student, $personal, $sp, $payFailed),
         ]);
     }
 

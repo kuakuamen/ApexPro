@@ -6,6 +6,7 @@
         'card'   => 'M3 10h18M7 15h2m4 0h1M5 5h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z',
         'money'  => 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
         'camera' => 'M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9zM15 13a3 3 0 11-6 0 3 3 0 016 0z',
+        'user-plus' => 'M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z',
     ];
 @endphp
 <style>
@@ -25,6 +26,7 @@
     .tb-ic.rose { background: #ffe4e6; color: #be123c; }
     .tb-ic.amber { background: #fef3c7; color: #b45309; }
     .tb-ic.violet { background: #ede9fe; color: #6d28d9; }
+    .tb-ic.green { background: #dcfce7; color: #15803d; }
     .tb-t { font-size: 13.5px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
     .tb-s { margin-top: 2px; font-size: 12.5px; line-height: 1.4; color: #55556a; }
     .tb-empty { padding: 26px 16px; text-align: center; font-size: 13.5px; color: #55556a; }

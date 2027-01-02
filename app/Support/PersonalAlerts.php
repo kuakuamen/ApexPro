@@ -5,12 +5,14 @@ namespace App\Support;
 use App\Http\Controllers\SubscriptionController;
 use App\Models\Payment;
 use App\Models\PhotoCheckin;
+use App\Models\ProfessionalStudent;
+use App\Models\StudentPlan;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 
 /**
- * Avisos do sininho (barra do topo do personal). Nada fica gravado: cada aviso é calculado na hora
- * e some sozinho quando o personal resolve (paga, dá baixa, abre as fotos).
+ * Avisos do sininho (barra do topo do personal). Cada aviso é calculado na hora
+ * e some sozinho quando o personal resolve (paga, dá baixa, abre as fotos ou o aluno novo).
  */
 class PersonalAlerts
 {
@@ -18,6 +20,9 @@ class PersonalAlerts
     public const SUBSCRIPTION_DAYS = 7;
     /** Quantos alunos com fotos novas aparecem um a um. */
     private const MAX_PHOTO_ROWS = 5;
+    /** Quantos alunos novos (cadastro pelo link) aparecem, e por quantos dias. */
+    private const MAX_SIGNUP_ROWS = 5;
+    private const SIGNUP_DAYS = 7;
 
     /** @return array<int, array{tone:string, icon:string, title:string, text:string, url:string}> */
     public static function for(User $personal): array
@@ -25,6 +30,7 @@ class PersonalAlerts
         return array_values(array_filter([
             self::subscription($personal),
             self::latePayments($personal),
+            ...self::newSignups($personal),
             ...self::newPhotos($personal),
         ]));
     }
@@ -96,6 +102,40 @@ class PersonalAlerts
             'text' => 'R$ ' . number_format((float) $late->total, 2, ',', '.') . ' em aberto. Toque para ver quem falta pagar.',
             'url' => route('personal.financial.payments', ['tab' => 'overdue']),
         ];
+    }
+
+    /** Uma linha por aluno que se cadastrou pelo link e que o personal ainda não abriu. */
+    private static function newSignups(User $personal): array
+    {
+        $links = ProfessionalStudent::with('student:id,name,gender')
+            ->where('professional_id', $personal->id)->where('signup_alert_at', '>', now()->subDays(self::SIGNUP_DAYS))
+            ->latest('signup_alert_at')->latest('id')->limit(self::MAX_SIGNUP_ROWS)->get()
+            ->filter(fn ($l) => $l->student);
+        if ($links->isEmpty()) {
+            return [];
+        }
+
+        // O plano do cadastro é o primeiro do aluno; a primeira mensalidade é a cobrança mais antiga dele.
+        $plans = StudentPlan::with('financialPlan')->where('personal_id', $personal->id)
+            ->whereIn('student_id', $links->pluck('student_id'))->orderBy('id')->get()->unique('student_id')->keyBy('student_id');
+        $first = $plans->isEmpty() ? collect() : Payment::whereIn('student_plan_id', $plans->pluck('id'))
+            ->orderBy('due_date')->orderBy('id')->get(['id', 'student_plan_id', 'status'])->unique('student_plan_id')->keyBy('student_plan_id');
+
+        return $links->map(function ($l) use ($plans, $first) {
+            $sp = $plans->get($l->student_id);
+            $open = $sp && in_array($first->get($sp->id)?->status, ['pending', 'overdue'], true);
+            $who = ($l->student->gender === 'F' ? 'Aluna ' : 'Aluno ') . $l->student->name;
+
+            return [
+                'tone' => 'green',
+                'icon' => 'user-plus',
+                'title' => $who . ($sp ? ' acabou de contratar o plano ' . ($sp->financialPlan?->name ?? 'Plano') : ' acabou de se cadastrar'),
+                'text' => $l->signup_alert_at->format('d/m \\à\\s H:i')
+                    . ($sp ? ' · R$ ' . number_format($sp->amount(), 2, ',', '.') . ' ' . $sp->periodText() : '')
+                    . ($open ? ' · pagamento em aberto' : '') . '. Toque para abrir.',
+                'url' => route('personal.students.show', $l->student_id),
+            ];
+        })->values()->all();
     }
 
     /** Uma linha por aluno que mandou fotos que o personal ainda não abriu. */

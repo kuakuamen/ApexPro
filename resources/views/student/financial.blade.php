@@ -22,6 +22,15 @@
         <div class="st-card"><div class="st-row-title">Recebemos seu pedido ✅</div><div class="st-row-sub" style="margin-top:4px;">A confirmação do pagamento pode levar alguns minutos para aparecer aqui.</div></div>
     @endif
 
+    {{-- Quem acabou de se cadastrar pelo link e foi pagar volta por aqui, sem passar pela tela de cadastro concluído --}}
+    @if(\App\Support\SignupWhatsapp::recent() && ($whats = \App\Support\SignupWhatsapp::link(auth()->user(), $plans->first()?->personal ?? $professional, $plans->first())))
+        <div class="st-card">
+            <div class="st-row-title">Avise {{ StudentContext::firstName($plans->first()?->personal ?? $professional) }} do seu cadastro</div>
+            <div class="st-row-sub" style="margin-top:4px;">A mensagem já vai pronta com o resumo do seu plano. É só enviar.</div>
+            <a href="{{ $whats }}" target="_blank" rel="noopener" class="st-btn" style="margin-top:12px;background:#128c4a;color:#fff;">Enviar pelo WhatsApp</a>
+        </div>
+    @endif
+
     @if($access && ! collect($app)->pluck('charge')->filter()->count())
         @include('student._pay', ['access' => $access, 'banner' => true])
     @endif

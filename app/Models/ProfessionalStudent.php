@@ -12,7 +12,10 @@ class ProfessionalStudent extends Model
         'student_id',
         'professional_id',
         'type',
+        'signup_alert_at',
     ];
+
+    protected $casts = ['signup_alert_at' => 'datetime'];
 
     public function professional()
     {

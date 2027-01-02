@@ -731,6 +731,9 @@ class PersonalController extends Controller
     public function showStudent(User $student)
     {
         $this->validateStudentBelongsToPersonal($student);
+        // Abriu o aluno: some o aviso de novo cadastro do sininho
+        ProfessionalStudent::where('professional_id', Auth::id())->where('student_id', $student->id)
+            ->whereNotNull('signup_alert_at')->update(['signup_alert_at' => null]);
 
         $measurements = BodyMeasurement::where('student_id', $student->id)->latest()->get();
         $workouts = $student->workoutPlans()->with('days.exercises')->latest()->get();
